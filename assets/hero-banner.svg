@@ -1,30 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400">
-<rect width="1280" height="400" fill="#F6EFE4"/>
-<rect x="16" y="16" width="1248" height="368" rx="12" fill="#FAF5EC" stroke="#BDB099" stroke-width="1.5"/>
-<rect x="16" y="16" width="12" height="368" rx="6" fill="#494B2B"/>
-<text x="58" y="72" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" font-weight="700" letter-spacing="2" fill="#8B372C">ZERO-DEPENDENCY CLI · STDIO MCP SERVER · REGIONAL ARCHIVE HARNESS</text>
-<text x="58" y="128" font-family="Charter, Georgia, serif" font-size="52" font-weight="700" fill="#2B241D">Archivist Harness</text>
-<text x="58" y="164" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="19" fill="#63594B">Evidence-first genealogy guardrails built from 544 primary-cited ancestors across 13 generations.</text>
-<rect x="58" y="186" width="690" height="36" rx="6" fill="#EEE4D5" stroke="#BDB099" stroke-width="1"/>
-<text x="74" y="209" font-family="Menlo, Courier New, monospace" font-size="13.5" font-weight="600" fill="#494B2B">$ uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp</text>
-<rect x="58" y="248" width="282" height="114" rx="8" fill="#E4E3D1" stroke="#494B2B" stroke-width="1.5"/>
-<path d="M66 248 H332 A8 8 0 0 1 340 256 V253 H58 V256 A8 8 0 0 1 66 248 Z" fill="#494B2B"/>
-<text x="76" y="290" font-family="Charter, Georgia, serif" font-size="25" font-weight="700" fill="#494B2B">90.0% Hit@1</text>
-<text x="76" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">Up from 35.0% baseline</text>
-<text x="76" y="338" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">(MRR 0.564 -&gt; 0.946)</text>
-<rect x="356" y="248" width="282" height="114" rx="8" fill="#F4DCD6" stroke="#8B372C" stroke-width="1.5"/>
-<path d="M364 248 H630 A8 8 0 0 1 638 256 V253 H356 V256 A8 8 0 0 1 364 248 Z" fill="#8B372C"/>
-<text x="374" y="290" font-family="Charter, Georgia, serif" font-size="25" font-weight="700" fill="#8B372C">3x Freeze Gate</text>
-<text x="374" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">1 blind read / Tier-1 family</text>
-<text x="374" y="338" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">Stops LLM ink flip-flopping</text>
-<rect x="654" y="248" width="282" height="114" rx="8" fill="#F3E5C8" stroke="#8C5E1A" stroke-width="1.5"/>
-<path d="M662 248 H928 A8 8 0 0 1 936 256 V253 H654 V256 A8 8 0 0 1 662 248 Z" fill="#8C5E1A"/>
-<text x="672" y="290" font-family="Charter, Georgia, serif" font-size="25" font-weight="700" fill="#8C5E1A">Stage B Firewall</text>
-<text x="672" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">CONC UTF-8 + Living Shield</text>
-<text x="672" y="338" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">5 KiB .ged.patch.gz undo diffs</text>
-<rect x="952" y="248" width="282" height="114" rx="8" fill="#EEE4D5" stroke="#494B2B" stroke-width="1.5"/>
-<path d="M960 248 H1226 A8 8 0 0 1 1234 256 V253 H952 V256 A8 8 0 0 1 960 248 Z" fill="#494B2B"/>
-<text x="970" y="290" font-family="Charter, Georgia, serif" font-size="25" font-weight="700" fill="#494B2B">12 MCP Tools</text>
-<text x="970" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">100% Free · MIT · Local-Only</text>
-<text x="970" y="338" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" fill="#2B241D">Lusophone · Sinophone · Slavic</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="410" viewBox="0 0 1280 410">
+<rect width="1280" height="410" fill="#F6EFE4"/>
+<rect x="16" y="16" width="1248" height="378" rx="12" fill="#FAF5EC" stroke="#BDB099" stroke-width="1.5"/>
+<rect x="16" y="16" width="12" height="378" rx="6" fill="#494B2B"/>
+<text x="58" y="68" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.8" fill="#8B372C">FREE OPEN-SOURCE AI GENEALOGY LAB · ZERO DEPENDENCIES</text>
+<text x="58" y="124" font-family="Charter, Georgia, serif" font-size="50" font-weight="700" fill="#2B241D">Archivist Harness</text>
+<text x="58" y="160" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="18.5" fill="#63594B">Guardrails built from 544 proven ancestors across Portugal, China, and Russia.</text>
+<rect x="58" y="182" width="715" height="38" rx="6" fill="#EEE4D5" stroke="#BDB099" stroke-width="1"/>
+<text x="74" y="206" font-family="Menlo, Courier New, monospace" font-size="13.5" font-weight="600" fill="#494B2B">$ uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp</text>
+<rect x="58" y="246" width="282" height="122" rx="8" fill="#E4E3D1" stroke="#494B2B" stroke-width="1.6"/>
+<path d="M66 246 H332 A8 8 0 0 1 340 254 V252 H58 V254 A8 8 0 0 1 66 246 Z" fill="#494B2B"/>
+<text x="76" y="288" font-family="Charter, Georgia, serif" font-size="23" font-weight="700" fill="#494B2B">35% → 90% Lookups</text>
+<text x="76" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">Finds the right proof file</text>
+<text x="76" y="339" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">first time instead of drafts</text>
+<rect x="356" y="246" width="282" height="122" rx="8" fill="#F4DCD6" stroke="#8B372C" stroke-width="1.6"/>
+<path d="M364 246 H630 A8 8 0 0 1 638 254 V252 H356 V254 A8 8 0 0 1 364 246 Z" fill="#8B372C"/>
+<text x="374" y="288" font-family="Charter, Georgia, serif" font-size="23" font-weight="700" fill="#8B372C">2-Model Freeze Gate</text>
+<text x="374" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">Stops AI guessing blurry</text>
+<text x="374" y="339" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">handwriting in circles</text>
+<rect x="654" y="246" width="282" height="122" rx="8" fill="#F3E5C8" stroke="#8C5E1A" stroke-width="1.6"/>
+<path d="M662 246 H928 A8 8 0 0 1 936 254 V252 H654 V254 A8 8 0 0 1 662 246 Z" fill="#8C5E1A"/>
+<text x="672" y="288" font-family="Charter, Georgia, serif" font-size="23" font-weight="700" fill="#8C5E1A">Safe Tree Firewall</text>
+<text x="672" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">Drafts stay apart from your</text>
+<text x="672" y="339" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">tree · Living Privacy checks</text>
+<rect x="952" y="246" width="282" height="122" rx="8" fill="#EEE4D5" stroke="#494B2B" stroke-width="1.6"/>
+<path d="M960 246 H1226 A8 8 0 0 1 1234 254 V252 H952 V254 A8 8 0 0 1 960 246 Z" fill="#494B2B"/>
+<text x="970" y="288" font-family="Charter, Georgia, serif" font-size="23" font-weight="700" fill="#494B2B">12 Free AI Tools</text>
+<text x="970" y="318" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">100% Free · MIT · Local</text>
+<text x="970" y="339" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14" fill="#2B241D">Works with Claude / Gemini</text>
 </svg>

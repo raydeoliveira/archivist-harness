@@ -29,12 +29,12 @@ Asking a bare chatbot to research your family tree breaks down quickly. Without 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="assets/two-frontier-freeze-loop.gif" alt="Two-Frontier Paleographic Freeze Gate animation" width="100%"><br>
-      <sub><b>1. Two-Frontier Freeze Gate:</b> Excludes Flash/HTR from disputed votes, strips prior readings for a blind second family, auto-freezes ties, and settles only via external anchors.</sub>
+      <img src="assets/two-frontier-freeze-loop.gif" alt="Two-AI Handwriting Freeze Gate animation" width="100%"><br>
+      <sub><b>1. Two-AI Freeze Gate:</b> Zooms 3× cleanly, hides the first AI&apos;s guess before asking a second company, automatically freezes ties instead of re-guessing blurry ink, and settles only via a clearer external record.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="assets/scout-gatekeeper-pipeline.gif" alt="Stage A Scout to Stage B GEDCOM Firewall animation" width="100%"><br>
-      <sub><b>2. Scout → Stage B Firewall:</b> Local FTS5 + trap checks isolate scouts from master data behind <code>O_EXCL</code> leases and 5 KiB <code>.ged.patch.gz</code> undo diffs.</sub>
+      <img src="assets/scout-gatekeeper-pipeline.gif" alt="Explorer AI to Drafts to Safety Gate animation" width="100%"><br>
+      <sub><b>2. Explorer → Drafts → Safety Gate:</b> Checks past empty searches and mislabeled archive codes first, keeps drafts separate from your master tree behind age, privacy, and tiny Undo checks, and prints a clean morning brief.</sub>
     </td>
   </tr>
 </table>
