@@ -1,6 +1,6 @@
 # Archivist Harness
 
-> Zero-dependency, 100% free (MIT), local-first AI genealogy CLI and stdio MCP server built from 544 primary-cited direct ancestors across 13 generations (Portuguese, Russian, Chinese, and immigrant DNA triangulation).
+> Zero-dependency, 100% free (MIT), local-first AI genealogy CLI and stdio MCP server for primary-source verification, two-model handwriting freeze gates, byte-safe GEDCOM updates, and public archive trap checks.
 
 ## Quickstart for AI Agents
 

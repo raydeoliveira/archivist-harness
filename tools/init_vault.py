@@ -20,42 +20,42 @@ DEMO_GEDCOM = """0 HEAD
 1 SOUR ARCHIVIST_HARNESS_DEMO
 1 CHAR UTF-8
 0 @I1@ INDI
-1 NAME Manuel /Ferreira/
+1 NAME Manuel /Silva/
 1 SEX M
 1 BIRT
-2 DATE 14 MAY 1784
-2 PLAC Covoes, Cantanhede, Portugal
+2 DATE 14 MAY 1798
+2 PLAC River Parish, Portugal
 1 FAMS @F1@
 0 @I2@ INDI
-1 NAME Maria /da Cruz/
+1 NAME Maria /Costa/
 1 SEX F
 1 BIRT
-2 DATE 02 FEB 1788
+2 DATE 02 FEB 1802
 1 FAMS @F1@
 0 @I3@ INDI
-1 NAME Jose /Ferreira/
+1 NAME Jose /Silva/
 1 SEX M
 1 BIRT
-2 DATE 10 MAR 1811
+2 DATE 10 MAR 1826
 1 FAMC @F1@
 0 @F1@ FAM
 1 HUSB @I1@
 1 WIFE @I2@
 1 CHIL @I3@
 1 MARR
-2 DATE 24 FEB 1808
+2 DATE 24 FEB 1824
 0 @I4@ INDI
-1 NAME Ivan /Petrov/
+1 NAME Ivan /Sokolov/
 1 SEX M
 1 BIRT
-2 DATE 1852
-2 PLAC Vyksa, Nizhny Novgorod, Russia
+2 DATE 1860
+2 PLAC Mill Town, Russia
 0 @I5@ INDI
-1 NAME Chen /Wei-Ming/
+1 NAME Wei /Chen/
 1 SEX M
 1 BIRT
-2 DATE 1898
-2 PLAC Zhongshan, Guangdong, China
+2 DATE 1895
+2 PLAC Harbor County, Guangdong, China
 0 TRLR
 """
 
@@ -72,7 +72,7 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
             "| --- | --- | --- | --- | --- | --- |",
         ]
         if demo:
-            neg.append("| 2026-12-01 | Portugal / AUC Covoes | Marriages 1810-09 to 1811-02 (war hiatus) | Manual page scan | No acts during invasion | Check pre-invasion Feb 1808 & Jul 1811 stamped reconstructions |")
+            neg.append("| 2026-12-01 | Sample Parish / Civil & Church Books | Marriages 1810-1812 (missing pages) | Manual page scan | No acts found in gap | Check neighboring parish or 1800-1809 book |")
             neg.append("| 2026-12-02 | China / Provincial Library | Fictional Chen clan catalog | Reference librarian email | Honest zero in provincial collection | Verify village Hanzi with living elders first |")
         (target_dir / "Negative_Searches.md").write_text("\n".join(neg) + "\n", encoding="utf-8")
 
@@ -101,19 +101,19 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
             "claims": [
                 {
                     "claim_id": "C-DEMO-01",
-                    "title": "Synthetic demo marriage: Manuel Ferreira x Maria da Cruz (Covoes, 1808)",
+                    "title": "Synthetic demo marriage: Manuel Silva x Maria Costa (River Parish, 1824)",
                     "status": "supported",
                     "evidence_layers": {
-                        "source": "Synthetic Demo Registo de Casamento f. 12r",
-                        "literal_reading": "Manoel Ferz co Maria da Cruz",
+                        "source": "Synthetic Demo Parish Register p. 12",
+                        "literal_reading": "Manoel Sa co Maria Costa",
                         "relationship": "Explicit husband and wife",
                     },
                 },
                 {
                     "claim_id": "C-DEMO-02",
-                    "title": "Synthetic demo Vyksa parish bridge for Ivan Petrov (c. 1852)",
+                    "title": "Synthetic demo Mill Town parish bridge for Ivan Sokolov (c. 1860)",
                     "status": "hypothesis",
-                    "missing_test": "Check Yandex Archives confessional register or Petrov Vyksa revision list",
+                    "missing_test": "Check regional church register or Mill Town factory ledger",
                 },
             ] if demo else [],
         }
@@ -127,7 +127,7 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
                 "source_id": "S-DEMO-01",
                 "image_id": "demo_folio_12r",
                 "image_sha256": "a" * 64,
-                "field_scope": "Folio 12r witness surname 'S[antos/imoes]' beside entry 3",
+                "field_scope": "Page 12 witness surname 'S[ilva/ousa]' beside entry 3",
                 "status": "needs_second_frontier",
                 "frontier_attempts": [
                     {
@@ -136,7 +136,7 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
                         "tier": "tier_1_sota_paleography",
                         "benchmark_rank": 45,
                         "image_sha256": "a" * 64,
-                        "reading": "S[antos]",
+                        "reading": "S[ilva]",
                         "technique": "3x CLAHE crop + allograph exemplar check",
                         "confidence_level": "medium",
                         "confidence_score": 0.62,
@@ -145,9 +145,9 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
                         "weighed_in_adjudication": True,
                     }
                 ],
-                "candidate_readings": ["S[antos]"],
+                "candidate_readings": ["S[ilva]"],
                 "authoritative_assessment": {
-                    "default_reading": "S[antos]",
+                    "default_reading": "S[ilva]",
                     "model_id": "Gemini 4 Neon",
                     "confidence_level": "medium",
                     "confidence_score": 0.62,
@@ -165,7 +165,7 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
 
     if demo and not (target_dir / "stage_a" / "README_Sample_Dossier.md").exists():
         (target_dir / "stage_a" / "README_Sample_Dossier.md").write_text(
-            "# Stage A Sample Findings: Petrov & Chen Demo\n\n- Vyksa charcoal factory ledger lead for Ivan Petrov (1852).\n- Zhongshan village lead for Chen Wei-Ming (1898).\n",
+            "# Stage A Sample Findings: Sokolov & Chen Demo\n\n- Mill Town factory ledger lead for Ivan Sokolov (1860).\n- Harbor County village index lead for Wei Chen (1895).\n",
             encoding="utf-8",
         )
 

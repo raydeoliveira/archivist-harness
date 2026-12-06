@@ -9,7 +9,7 @@ Never collapse these six objects into one paragraph or database field:
 | Layer | Required Contents | Typical AI Failure Prevented |
 | --- | --- | --- |
 | **1. Source** | Archive name, collection/fonds, volume, folio/page, retrieval URL, access date, `SHA-256` hash, whether the full page + continuation were saved. | Confusing an index snippet, blog tree, or partial thumbnail with an original folio. |
-| **2. Literal Reading** | Verbatim letters including abbreviations (`Frz`, `Glz`) and `[illegible]` brackets, reader/model name, UTC date, technique (`3x CLAHE crop`), and crop recipe. | Quietly turning `Antam Dolinça` into a preferred ancestor spelling without logging the ambiguity. |
+| **2. Literal Reading** | Verbatim letters including abbreviations (`Frz`, `Glz`) and `[illegible]` brackets, reader/model name, UTC date, technique (`3x CLAHE crop`), and crop recipe. | Quietly turning `M[???] Silva` into a preferred ancestor spelling without logging the ambiguity. |
 | **3. Event-Person** | The individual inside that specific ceremony and their role: `child`, `father`, `mother`, `groom`, `bride`, `godparent`, `witness`, `informant`. | Assuming two men sharing a village name are one person. |
 | **4. Identity** | Explicit correlation (spouse + parents + place + age window + witnesses) proving that this record's event-person matches a numbered GEDCOM profile. | Merging distinct homonyms inside endogamous villages. |
 | **5. Relationship** | Exact parent/spouse clause classifying the edge as explicit firsthand testimony, secondhand report, or hypothesis. | Treating an inferred uncle or copied online hint as documented parentage. |

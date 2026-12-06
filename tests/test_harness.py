@@ -61,9 +61,9 @@ class HarnessTestSuite(unittest.TestCase):
             # Record first Tier-1 attempt (Gemini 4 Neon)
             pf.record_attempt(
                 v, span_id="SP1", source_id="S1", image_sha256=sha1, model_id="Gemini 4 Neon",
-                reading="Anes", technique="3x CLAHE crop + same-scribe exemplars",
+                reading="Silva", technique="3x CLAHE crop + same-scribe exemplars",
                 confidence_level="medium", confidence_score=0.65, confidence_rationale="Faded tail stroke",
-                field_scope="Entry 3 surname 'Anes/Ares' [Anes|Ares] pass 1",
+                field_scope="Entry 3 surname 'Silva/Sousa' [Silva|Sousa] pass 1",
             )
             # Same family blocked on second attempt
             dup = pf.check_preflight(v, span_id="SP1", image_sha256=sha1, model_id="Gemini 3.1 Pro", strict_preflight=True)
@@ -72,12 +72,12 @@ class HarnessTestSuite(unittest.TestCase):
             # Blind packet sanitizes bracketed guesses and quotes
             pkt = pf.generate_blind_packet(v, span_id="SP1", for_family="anthropic-claude-frontier")
             self.assertTrue(pkt["field_scope_sanitized"])
-            self.assertNotIn("Ares", pkt["blind_scope"])
+            self.assertNotIn("Sousa", pkt["blind_scope"])
 
             # Second independent Tier-1 family disagrees -> auto-freeze
             out2 = pf.record_attempt(
                 v, span_id="SP1", source_id="S1", image_sha256=sha1, model_id="Claude Opus 5.5",
-                reading="Ares", technique="3x CLAHE crop + allograph check",
+                reading="Sousa", technique="3x CLAHE crop + allograph check",
                 confidence_level="medium", confidence_score=0.61, confidence_rationale="No nasal tilde",
             )
             self.assertEqual(out2["span"]["status"], "frozen")
@@ -94,8 +94,8 @@ class HarnessTestSuite(unittest.TestCase):
             before = d / "before.ged"
             after = d / "after.ged"
             patch = d / "after.ged.patch.gz"
-            b_txt = "0 @I1@ INDI\n1 NAME Joao /Oliveira/\n1 BIRT\n2 DATE 1750\n0 TRLR\n"
-            a_txt = "0 @I1@ INDI\n1 NAME Joao /Oliveira/\n1 BIRT\n2 DATE 1752\n0 @I2@ INDI\n1 NAME Missing /Link/\n1 FAMC @F99@\n0 TRLR\n"
+            b_txt = "0 @I1@ INDI\n1 NAME Joao /Silva/\n1 BIRT\n2 DATE 1750\n0 TRLR\n"
+            a_txt = "0 @I1@ INDI\n1 NAME Joao /Silva/\n1 BIRT\n2 DATE 1752\n0 @I2@ INDI\n1 NAME Missing /Link/\n1 FAMC @F99@\n0 TRLR\n"
             before.write_text(b_txt, encoding="utf-8")
             after.write_text(a_txt, encoding="utf-8")
 
@@ -106,7 +106,7 @@ class HarnessTestSuite(unittest.TestCase):
 
             # Valid edit produces bit-exact patch
             good_after = d / "good_after.ged"
-            good_after.write_text("0 @I1@ INDI\n1 NAME Joao /Oliveira/\n1 BIRT\n2 DATE 1752\n0 TRLR\n", encoding="utf-8")
+            good_after.write_text("0 @I1@ INDI\n1 NAME Joao /Silva/\n1 BIRT\n2 DATE 1752\n0 TRLR\n", encoding="utf-8")
             sb = gh.stage_b_preflight(before_path=before, after_path=good_after, patch_out=patch)
             self.assertTrue(sb["pass"])
             restored = gh.reconstruct_before(good_after, patch)
@@ -123,7 +123,7 @@ class HarnessTestSuite(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             v = Path(td) / "vault"
             iv.initialize_vault(v, demo=False)
-            c1 = rt.claim_task(v, owner="scout-1", question="Check Covoes", resources=["canonical"], hours=1.0)
+            c1 = rt.claim_task(v, owner="scout-1", question="Check River Parish", resources=["canonical"], hours=1.0)
             with self.assertRaises(PermissionError):
                 rt.claim_task(v, owner="scout-2", question="Edit tree", resources=["canonical"], hours=1.0)
             # Live lease cannot be reconciled expired

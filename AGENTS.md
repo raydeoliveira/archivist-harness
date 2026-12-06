@@ -5,8 +5,8 @@ Follow this file as the single shared policy before researching, transcribing, o
 ## Core Rules (Non-Negotiable)
 
 1. **Free Primary Sources First ($0.00 Budget Rule):** Exhaust free national, provincial, municipal, church, university, and military archives *before* proposing paid websites, paid record copies, or on-site researchers. Never treat copied online user trees (FamilySearch Global Tree, Smart Matches, Geni, Filae) as proof.
-2. **Keep Six Epistemic Layers Separate (`docs/EVIDENCE_PROTOCOL.md`):**
-   - `Source`: exact archive, collection, volume, folio/page, URL, and `SHA-256` byte hash.
+2. **Keep Six Evidence Layers Separate (`docs/EVIDENCE_PROTOCOL.md`):**
+   - `Source`: exact archive, collection, volume, page, URL, and `SHA-256` byte hash.
    - `Literal Reading`: verbatim quill strokes with `[brackets]` over unclear/torn letters — separate from spelling normalization or translation.
    - `Event-Person`: named person and role in that single record.
    - `Identity`: explicit argument linking that record person to a tree ID.
@@ -27,7 +27,7 @@ Follow this file as the single shared policy before researching, transcribing, o
 ```bash
 python3 tools/init_vault.py --dir vault --demo          # Initialize clean vault (add --demo for sample data)
 python3 tools/vault_index.py build --vault vault        # Build SQLite FTS5 + CJK + GEDCOM CONC index
-python3 tools/vault_index.py search 'Pires' --vault vault
+python3 tools/vault_index.py search 'Silva' --vault vault
 python3 tools/research_tasks.py status --vault vault    # Inspect active & expired agent leases
 python3 tools/paleographic_freeze.py summary --vault vault
 python3 tools/paleo_crop.py audit-storage --vault vault

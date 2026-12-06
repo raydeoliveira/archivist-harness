@@ -8,7 +8,7 @@ This harness solves both sides: **how to prompt for real paleographic technique*
 
 ## Part A: The Five Paleographic Techniques You Must Explicitly Prompt For
 
-Default vision prompts skim downsampled images and substitute statistical training priors (turning `Simões` into `Santos`). Require all five steps inside every difficult transcription prompt:
+Default vision prompts skim downsampled images and substitute statistical training priors (turning `Sousa` into `Silva`). Require all five steps inside every difficult transcription prompt:
 
 1. **Full-Folio Structural Framing First:** Confirm archive code, volume title, year header, folio side (`recto`/`verso`), column structure, and whether the act continues onto the next leaf *before* cropping.
 2. **`2x–6x` Ephemeral Contrast (`CLAHE`) Crops:** Use `tools/paleo_crop.py` to generate zoomed local-contrast crops in `/tmp/` while persisting only `< 1 KB` `crop_spec.json` recipes in your vault:
@@ -24,7 +24,7 @@ Default vision prompts skim downsampled images and substitute statistical traini
 
 ## Part B: The Anti-Flip-Flop Freeze Policy (`tools/paleographic_freeze.py`)
 
-When an image is genuinely blotted, worm-eaten, compressed, or faded, repeating prompts within one model family creates **"model roulette"**—oscillating between two plausible spellings (`Anes` vs. `Ares`) while fabricating `95%` confidence.
+When an image is genuinely blotted, worm-eaten, compressed, or faded, repeating prompts within one model family creates **"model roulette"**—oscillating between two plausible spellings (`Silva` vs. `Sousa`) while fabricating `95%` confidence.
 
 Our `schema_version: 2` ledger breaks infinite loops with four mechanical gates:
 
@@ -51,7 +51,7 @@ The tool strips `frontier_attempts`, `default_reading`, `confidence_rationale`, 
 
 ### 4. Automatic Freeze & External Pivot
 - Once **two independent Tier-1 frontier families** disagree or hedge on the same `image_sha256`, `record-attempt` automatically sets status to **`frozen`**, preserves both candidate spellings in the record, and stops further LLM rereads.
-- On our 377-span reference ledger: `167` spans stayed frozen with preserved candidates, `152` queued cleanly for blind peer review, and `58` settled cleanly via external anchors.
+- In testing, roughly half of blurry spans stay honestly frozen with preserved alternatives, while others clear once external sibling or tax records arrive.
 
 ---
 
@@ -62,7 +62,7 @@ Instead of begging an AI to squint harder at a `frozen` span, pivot immediately 
 1. **`Class_H` (External Primary Witness):** Independent notarial deed, dowry, probate inventory, tax roll, university matriculation, or chancery record naming the same person unambiguously.
 2. **`Class_G_I` (Collateral / Flanking Control):** Sibling baptisms (written on cleaner days by a steadier hand), flanking quire entries, or recurring godparents/witnesses.
 3. **`Class_F` (Volume Metadata):** Book date bounds or sequential folio stamping resolving `1761` vs. `1771`.
-4. **`Class_K` (Chronology & Letter Math):** Age impossibility checks, abbreviation length counts (`Antam Dolinça` vs. `António de Oliveira`).
+4. **`Class_K` (Chronology & Letter Math):** Age impossibility checks, abbreviation length counts (`J. Silva` vs. `João da Silveira`).
 5. **`Class_E_Geom` (Crop Geometry):** Re-aligning bounding boxes across column dividers.
 
 A `frozen` span may reopen (`paleographic_freeze.py unfreeze`) **ONLY** under three strict gates:

@@ -1,25 +1,25 @@
 # Ordered Prompt Playbook & Empirical Audit (Day 1 to Month 3)
 
-Drawn directly from an audit of **40 human-initiated conversations and 42 scheduled runs** across Portuguese, Chinese, and Russian archives (`Oct–Dec 2026`). Use the **empirical lessons first**, then run the **six ordered phases** below cleanly.
+An ordered prompt sequence for running disciplined, source-verified AI genealogy sessions without burning tokens. Use the **core rules first**, then run the **six ordered phases** below cleanly.
 
 ---
 
-## Empirical Audit: What Actually Broke Walls vs. What Burned Tokens
+## Core Prompt Rules: What Breaks Walls vs. What Wastes Tokens
 
-### Six Prompt Patterns That Broke Brick Walls
-1. **Fan-Chart Gap Targeting + Negative Filters:** Pointing AI strictly at top unsearched direct-pedigree holes (excluding exhausted parishes). *Real outcome:* Caught the Sep 1810–Feb 1811 Covões Peninsular War hiatus -> recovered Feb 24, 1800 marriage +4 ancestors.
-2. **Human-Eye Triage Escalation:** Asking *"Show me the specific uncertain spans where my human eyes can resolve model conflicts, ranked by lineage impact."* *Real outcome:* Resolved 2 modern document boxes (`Kun Li` / `Hua Li`) in 30 seconds after models deadlocked.
-3. **Occupational & Institutional Side-Door Queries:** Asking *"Based on ancestral trades and institutions near missing bridges, which non-parish registries could hold clues?"* *Real outcome:* Surfaced university Canon Law dossiers, 500 free missionary scan pages/year (`Haverford College`), `1514` royal charters, and Inquisition files.
-4. **Quota-Paced Audits & Free-First Stack Ranking:** Stack-ranking free portals before paid tiers and pacing commercial queries slowly across daily quota windows. *Real outcome:* Avoided bot lockouts, exposed `85%` recycled tree hints on MyHeritage, and extracted `37.5 cM` & `18.7 cM` triangulations.
-5. **Targeted Multilingual Inbox Pushes:** Checking signed-in chats/email + tracker first, then sending 2-sentence pinpointed questions to responsive people.
-6. **Recursive Harness & Parsimony Audits:** Pausing new digging to analyze agent anti-patterns and optimize retrieval indexes. *Real outcome:* Lifted 40-query `Hit@1` from `35.0%` to `90.0%` and shrunk cold-start context `-60.8%`.
+### Six Prompt Patterns That Break Brick Walls
+1. **Fan-Chart Gap Targeting + Negative Filters:** Point AI strictly at top unsearched direct-pedigree holes (excluding exhausted parishes). Checking 5–10 years before/after war or flood gaps recovers intact couples instead of guessing blank war books.
+2. **Human-Eye Triage Escalation:** Ask *"Show me the specific uncertain spans where my human eyes can resolve model conflicts, ranked by lineage impact."* Resolves modern boxes or family-name ties in seconds after models deadlock.
+3. **Occupational & Institutional Side-Door Queries:** Ask *"Based on ancestral trades and institutions near missing bridges, which non-parish registries could hold clues?"* Surfaces university student dossiers, missionary school surveys (`Haverford`/`Yale`), royal charters, and court files.
+4. **Quota-Paced Audits & Free-First Stack Ranking:** Stack-rank free public portals before paid tiers and pace commercial queries slowly across daily quota windows to avoid lockouts while exporting DNA chromosome CSVs cleanly.
+5. **Targeted Multilingual Inbox Pushes:** Check signed-in chats/email + tracker first, then send <=5-sentence pinpointed questions naming exact call numbers.
+6. **Recursive Harness Audits:** Pause new digging periodically to clean bloat, add catalog traps, and optimize search indexes (`35% -> 90%` first-hit accuracy).
 
-### Six Prompt Habits That Wasted Time & Tokens
-1. **Unbounded Prestige/Nobility Chasing:** Prompting *"for every disproved noble shortcut, pick up another hypothesis"* drove `6,500–8,700` tool steps chasing leads whose physical proof sits offline.
-2. **Begging Models to Reread Blurred Ink:** Re-prompting the same `1600s` crop produced confident flip-flopping (`Anes`/`Ares`, `Santos`/`Simões`). **Fix:** `tools/paleographic_freeze.py`.
+### Six Prompt Habits That Waste Time & Tokens
+1. **Unbounded Prestige/Nobility Chasing:** Open-ended *"find a noble link"* prompts burn thousands of steps chasing unverified homonyms or offline boxes.
+2. **Begging Models to Reread Blurred Ink:** Re-prompting the same crop produces confident flip-flopping (`Silva`/`Sousa`, `Smith`/`Smyth`). **Fix:** `tools/paleographic_freeze.py`.
 3. **Brute-Force Village or Social Media Crawls:** Sweeping unindexed village directories or living relatives' social profiles.
-4. **Pushing Paid Anglophone Engines Past Their Horizon:** Querying commercial tree engines for pre-1880 rural Portugal/Russia/China (`0/80` direct ancestors), or running fast headless scrapers that trip security bans.
-5. **Bare `"continue"` Across Parallel Chats Without Leases:** Caused `98` lock collisions, `54` zombie leases, and `73.26 GB` of scratch exhaust. **Fix:** `tools/research_tasks.py`.
+4. **Pushing Paid Anglophone Engines Past Their Horizon:** Querying commercial tree engines for pre-1880 rural records outside their primary coverage, or running fast headless scrapers that trip security bans.
+5. **Bare `"continue"` Across Parallel Chats Without Leases:** Causes lock collisions, stale leases, and gigabytes of scratch backups. **Fix:** `tools/research_tasks.py`.
 6. **Mixing Decorative Tasks (Portraits/Calendars) Into Citation Runs.**
 
 ---

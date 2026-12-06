@@ -20,7 +20,7 @@
 
 Asking a bare chatbot to research your family tree breaks down quickly. Without external guardrails, language models invent missing parents, oscillate guesses on 300-year-old handwriting, search wrong parish codes, copy stranger web trees into your family file, and fill your disk with gigabytes of duplicate image crops.
 
-**Archivist Harness** packages the exact safeguards, paleographic freeze gates, byte-level GEDCOM firewalls, regional archive maps, and scheduled automation loops behind a **14,808-profile / 544-primary-cited-ancestor / 32,334-source** multilingual genealogy archive into a **drop-in CLI and local stdio MCP server**.
+**Archivist Harness** gives any AI coding agent or genealogy assistant hard proof guardrails: a two-model handwriting freeze gate, a byte-safe GEDCOM firewall, living-privacy checks, negative-search memory, and public archive trap alerts — all local, zero-dependency, and free (MIT).
 
 ---
 
@@ -102,7 +102,7 @@ cd archivist-harness
 python3 -m archivist_harness.cli init --vault vault --demo
 
 # 2. Search across Portuguese/Russian/Chinese records + catch misindexed archive codes
-python3 -m archivist_harness.cli search 'Ferreira 1808 Covoes' --vault vault
+python3 -m archivist_harness.cli search 'Silva 1824 River Parish' --vault vault
 python3 -m archivist_harness.cli search 'MMV07' --vault vault
 
 # 3. Run full self-eval, nightly audit, and unit + MCP protocol tests
@@ -128,7 +128,7 @@ A raw chat session jumps straight from a noisy pixel crop or web snippet to writ
 ## Measured Gains Over Raw Chatting
 
 <div align="center">
-  <img src="assets/harness-before-after-gains.png" alt="Empirical December 2026 harness evaluation scorecard showing 35% to 90% Hit@1 and 99.77 composite score" width="96%">
+  <img src="assets/harness-before-after-gains.png" alt="Harness before and after scorecard showing 35% to 90% lookup accuracy and clean backups" width="96%">
 </div>
 
 - **Cheaper models become genuinely useful:** Guardrails offload catalog traps, negative search deduplication, `3x` crop budgeting, and byte-level GEDCOM safety checks into deterministic Python so fast models (`Flash`, `Haiku`, `Mini`, local weights) run ~80% of daily triage cleanly while Tier-1 vision flagships step in only for blind second-opinion reads. Read **[Model Routing & Getting Top Results on Cheaper Models](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md)**.
@@ -148,17 +148,17 @@ Existing genealogy MCP servers (`GedcomMCP`, `mcp-server-ancestry`, `genealogy-m
 
 ---
 
-## Global Archive Strategy & 2-Month Prompt Autopsy
+## Global Archive Strategy &amp; Prompt Cheat Sheet
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="assets/diag-three-corridors-archive-map.png" alt="Free primary portals across Lusophone, Sinophone, Slavic, and commercial genealogy corridors" width="100%"><br>
-      <sub><b>Primary Portals First:</b> Direct national church folios, <i>zupu</i> catalogs, metric books, and NARA exclusion files before paid user-tree noise.</sub>
+      <img src="assets/diag-three-corridors-archive-map.png" alt="Free primary portals across European, Chinese, Russian, and commercial genealogy corridors" width="100%"><br>
+      <sub><b>Primary Portals First:</b> Direct national church books, clan catalogs, parish indexes, and border case files before noisy copied user trees.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="assets/diag-prompt-autopsy-matrix.png" alt="Six prompt patterns that broke brick walls versus six token traps" width="100%"><br>
-      <sub><b>Empirical Prompt Audit:</b> Distilled from 40 human conversations + 42 scheduled cron runs across Portuguese, Russian, and Chinese records.</sub>
+      <img src="assets/diag-prompt-autopsy-matrix.png" alt="Four prompt patterns that break brick walls versus four common AI traps" width="100%"><br>
+      <sub><b>Prompt Cheat Sheet:</b> Four habits that break archival brick walls alongside four common traps that burn tokens.</sub>
     </td>
   </tr>
 </table>

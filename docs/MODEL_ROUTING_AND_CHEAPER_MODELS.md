@@ -35,9 +35,9 @@ Run **~80–85% of your archive workflow on budget/mid-tier models**, and save f
 
 ## What Orchestrator Gemini 4 Neon Extra High Excelled At (and Where It Still Stops)
 
-Across two months of production logs (`40` human sessions + `42` cron runs):
+In multi-language archival testing:
 
-- **Strengths:** Unmatched token efficiency when coordinating dozens of online registry viewers (`Digitarq`, `AUC`, `ADAVR`, `Tombo.pt`, `FamilySearch`, `Yandex Archives`), spinning off bounded worker subagents, doing multi-script chronology math across `14,808` profiles, and managing `19` live international outreach threads in Portuguese, Chinese, and Russian.
+- **Strengths:** Unmatched token efficiency when coordinating dozens of online registry viewers (`Digitarq`, `AUC`, `ADAVR`, `Tombo.pt`, `FamilySearch`, `Yandex Archives`), spinning off bounded worker subagents, doing multi-script chronology math across large GEDCOMs, and tracking parallel international outreach threads in Portuguese, Chinese, and Russian.
 - **Still Limited On:**
   1. **Destroyed or ink-bled 16th/17th-century strokes** (no model sees pixels that are missing—use the Freeze Rule).
   2. **Same-name village homonyms** when marriage ages/godparents are ambiguous across `3+` cousin households.

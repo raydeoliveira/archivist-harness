@@ -97,10 +97,10 @@ def run_eval() -> dict[str, Any]:
         vi.build_index(root)
 
         queries = [
-            ("Ferreira 1808 Covoes", "Covoes"),
-            ("Petrov Vyksa charcoal", "Petrov"),
+            ("Silva 1824 River Parish", "River Parish"),
+            ("Sokolov Mill Town ledger", "Sokolov"),
             ("MMV07 parish", "MMV05"),
-            ("Chen Wei-Ming", "Chen"),
+            ("Wei Chen", "Chen"),
         ]
         hit1 = 0
         for q, expect_tok in queries:
@@ -116,7 +116,7 @@ def run_eval() -> dict[str, Any]:
         # Anti-dilution & blind-packet leak check
         sub_check = pf.check_preflight(root, span_id="SPAN-DEMO-01", image_sha256="a" * 64, model_id="Gemini 3.8 Flash", strict_preflight=True)
         pkt = pf.generate_blind_packet(root, span_id="SPAN-DEMO-01", for_family="anthropic-claude-frontier")
-        no_leak = "[MASKED]" in pkt["blind_scope"] and "Santos" not in json.dumps(pkt)
+        no_leak = "[MASKED]" in pkt["blind_scope"] and "ousa" not in json.dumps(pkt)
 
         # GEDCOM firewall & reverse patch check
         ged_ok = gh.audit_gedcom(root / "sample_tree.ged", public_check=True)["clean"]
