@@ -8,3 +8,6 @@ tmp/
 vault/
 living_shield_patterns.json
 .env
+dist/
+build/
+*.egg-info/

@@ -21,7 +21,23 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_TRAPS_PATH = REPO_ROOT / "config" / "archive_traps.json"
+
+
+def resolve_asset(rel_path: str) -> Path:
+    """Resolve bundled config, docs, or prompts across git checkouts and installed wheels."""
+    rel = Path(rel_path)
+    candidates = (
+        REPO_ROOT / rel,
+        REPO_ROOT / "archivist_harness" / "_data" / rel,
+        Path(__file__).resolve().parent / "_data" / rel,
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return REPO_ROOT / rel
+
+
+DEFAULT_TRAPS_PATH = resolve_asset("config/archive_traps.json")
 
 CANONICAL_SOURCE_KINDS: tuple[str, ...] = (
     "primary_archival_scan",

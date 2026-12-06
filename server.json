@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.raydeoliveira/archivist-harness",
+  "title": "Archivist Harness | AI Genealogy",
+  "description": "Zero-dependency genealogy CLI & MCP server with 3x paleography freeze gating and GEDCOM firewall.",
+  "version": "0.1.0",
+  "websiteUrl": "https://www.raymonddeoliveira.com/roots",
+  "repository": {
+    "url": "https://github.com/raydeoliveira/archivist-harness",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/raydeoliveira/archivist-harness/releases/download/v0.1.0/archivist-harness-0.1.0.mcpb",
+      "version": "0.1.0",
+      "fileSha256": "20320710f3c747230bd02adc2b53268434176297407aed488198fc7002d90103",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

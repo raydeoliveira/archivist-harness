@@ -1,0 +1,39 @@
+# Archivist Harness
+
+> Zero-dependency, 100% free (MIT), local-first AI genealogy CLI and stdio MCP server built from 544 primary-cited direct ancestors across 13 generations (Portuguese, Russian, Chinese, and immigrant DNA triangulation).
+
+## Quickstart for AI Agents
+
+- CLI capability inspection (`--describe --json`):
+  `uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist --describe --json`
+- Run stdio MCP server (JSON-RPC 2.0 over stdin/stdout):
+  `uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp`
+- Claude Code:
+  `claude mcp add archivist -- uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp`
+- Claude Desktop / Cursor / Antigravity / Codex `mcpServers`:
+  `command`: `"uvx"`, `args`: `["--from", "git+https://github.com/raydeoliveira/archivist-harness", "archivist-mcp"]`, optional `env.ARCHIVIST_VAULT` pointing to the user's private local vault directory.
+- Skills CLI:
+  `npx skills add raydeoliveira/archivist-harness`
+
+## Why Archivist Harness (Narrow Wedge)
+
+Existing genealogy MCP servers perform basic GEDCOM lookups or secondary web searches. Archivist Harness solves the four governance failures that break AI genealogists on real archives:
+1. Two-Frontier Paleographic Freeze Gate: prevents infinite LLM flip-flopping on faded handwriting by capping at one pass per Tier-1 model family per pixel SHA-256, enforcing 3x CLAHE crops in `/tmp/`, sanitizing blind second-opinion prompts, and auto-freezing disagreements.
+2. Stage B GEDCOM Firewall: catches raw UTF-8 `CONC` multi-byte continuation cuts, broken/unreciprocated `FAMC`/`FAMS`/`CHIL` links, ancestry cycles, Living Shield PII leaks, and saves bit-exact `.ged.patch.gz` reverse patches (>99% smaller than full snapshots).
+3. Bilingual & CJK Local Retrieval: pure stdlib SQLite FTS5 indexing with Latin accent folding, CJK 1-4 char tokens, authority ranking, and verified public catalog trap detection (`MMV07 -> MMV05`, `MMV13 -> MMV11`, `PAND04 -> PAND05`, `RGM/C/0016/368914 -> liv. 6`, `Chr 15q11-q13`).
+4. Concurrency & Free Primary Playbooks: `O_EXCL` task leases, overnight steward checks, and direct primary archive checklists across Lusophone, Sinophone, Russian/Slavic, and universal immigrant/DNA triangulation lines.
+
+## MCP Surface (12 Tools, 4 Prompts, 4 Resources)
+
+- Tools: `archivist_check_archive_traps`, `archivist_classify_paleo_model`, `archivist_audit_gedcom_text`, `archivist_get_playbook`, `archivist_init_vault`, `archivist_vault_search`, `archivist_paleo_preflight`, `archivist_paleo_record_attempt`, `archivist_paleo_blind_packet`, `archivist_paleo_settle_or_unfreeze`, `archivist_task_lease`, `archivist_steward_audit`.
+- Prompts: `start-genealogy-session`, `exhaust-free-primary-archives`, `paleography-blind-second-opinion`, `stage-b-gedcom-gate`.
+- Resources: `archivist://config/archive-traps`, `archivist://docs/evidence-protocol`, `archivist://docs/regional-playbooks`, `archivist://docs/limitations-escalation`.
+
+## Privacy Guarantee
+
+All computation runs locally against user files with zero network calls and zero telemetry. Never send living relatives' personal data to third-party public endpoints.
+
+## Related Writing
+
+- Roots Essay: https://www.raymonddeoliveira.com/roots
+- Repository: https://github.com/raydeoliveira/archivist-harness

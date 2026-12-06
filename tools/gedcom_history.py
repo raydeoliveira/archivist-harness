@@ -91,14 +91,14 @@ def reconstruct_before(after_path: Path, patch_path: Path) -> bytes:
     return restored
 
 
-def audit_gedcom(
-    ged_path: Path,
+def audit_gedcom_bytes(
+    raw_bytes: bytes,
     *,
     public_check: bool = False,
     living_cutoff_year: int = 1925,
     extra_patterns_path: Path | None = None,
+    label: str = "<inline>",
 ) -> dict[str, Any]:
-    raw_bytes = ged_path.read_bytes()
     # Check raw UTF-8 continuation boundary safety (CONC lines cutting mid-UTF8 codepoint)
     conc_utf8_warnings = 0
     raw_lines = raw_bytes.splitlines()
@@ -235,6 +235,7 @@ def audit_gedcom(
 
     clean = not (broken_pointers or reciprocity_errors or cycles or privacy_hits)
     return {
+        "source": label,
         "indi": len(indis),
         "fam": len(fams),
         "sour": len(sours),
@@ -245,6 +246,22 @@ def audit_gedcom(
         "privacy_hits": privacy_hits,
         "clean": clean,
     }
+
+
+def audit_gedcom(
+    ged_path: Path,
+    *,
+    public_check: bool = False,
+    living_cutoff_year: int = 1925,
+    extra_patterns_path: Path | None = None,
+) -> dict[str, Any]:
+    return audit_gedcom_bytes(
+        ged_path.read_bytes(),
+        public_check=public_check,
+        living_cutoff_year=living_cutoff_year,
+        extra_patterns_path=extra_patterns_path,
+        label=str(ged_path),
+    )
 
 
 def stage_b_preflight(

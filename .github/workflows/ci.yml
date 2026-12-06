@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit & MCP/CLI regression tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Run synthetic retrieval eval benchmark
+        run: python3 tools/steward.py eval
+      - name: Verify unified CLI capability manifest and stdio MCP handshake
+        run: |
+          python3 -m archivist_harness.cli --describe --json >/dev/null
+          printf '%s\n%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"ci","version":"1.0"},"capabilities":{}}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+            | python3 -B tools/archivist_mcp.py | grep -q '"archivist_check_archive_traps"'

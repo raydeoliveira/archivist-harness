@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "archivist-harness"
+version = "0.1.0"
+description = "Evidence-first AI genealogy CLI & stdio MCP server with 3x paleographic Two-Frontier Freeze gating, Stage B GEDCOM safety firewalls, CJK/Latin SQLite FTS5 indexing, and multi-script archive playbooks."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [
+  { name = "Raymond de Oliveira" }
+]
+requires-python = ">=3.11"
+dependencies = []
+keywords = [
+  "genealogy",
+  "mcp",
+  "model-context-protocol",
+  "gedcom",
+  "paleography",
+  "ai-agents",
+  "archival-research",
+  "sqlite-fts5"
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Sociology :: History",
+]
+
+[project.optional-dependencies]
+vision = ["pillow>=10.0"]
+
+[project.urls]
+Homepage = "https://www.raymonddeoliveira.com/roots"
+Repository = "https://github.com/raydeoliveira/archivist-harness"
+Issues = "https://github.com/raydeoliveira/archivist-harness/issues"
+
+[project.scripts]
+archivist = "archivist_harness.cli:main"
+archivist-mcp = "archivist_harness.cli:mcp_main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["archivist_harness", "tools"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"config" = "archivist_harness/_data/config"
+"docs" = "archivist_harness/_data/docs"
+"prompts" = "archivist_harness/_data/prompts"
