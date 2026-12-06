@@ -1,42 +1,49 @@
-# Archivist Harness
+<div align="center">
 
-**An open-source, zero-dependency Python 3 CLI, local stdio MCP server, and regional archive playbook for building an evidence-first AI genealogy lab.**
+<img src="assets/hero-banner.svg" alt="Archivist Harness — Zero-Dependency AI Genealogy CLI and Local Stdio MCP Server" width="100%">
 
-> **Install via `uvx`:** `uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp` · **Claude Code:** `claude mcp add archivist -- uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp` · **Skill:** `npx skills add raydeoliveira/archivist-harness` · **Companion Essay:** [raymonddeoliveira.com/roots](https://www.raymonddeoliveira.com/roots)
+<br><br>
 
 [![CI](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B_Stdlib-green.svg)](#quickstart-cli--mcp)
-[![MCP Stdio](https://img.shields.io/badge/MCP-12_Tools_%C2%B7_Stdio-purple.svg)](#connect-any-ai-agent-via-mcp)
-[![Living Shield](https://img.shields.io/badge/Privacy-Living_Shield-orange.svg)](docs/EVIDENCE_PROTOCOL.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-494B2B.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B_Stdlib-8C5E1A.svg)](#install--connect-any-agent)
+[![MCP Stdio](https://img.shields.io/badge/MCP-12_Tools_%C2%B7_4_Prompts_%C2%B7_4_Resources-8B372C.svg)](#mcp-tool-reference-12-tools)
+[![Living Shield](https://img.shields.io/badge/Privacy-Living_Shield_Local_Only-2B241D.svg)](#100-free-mit--local-first-privacy)
 
-Asking a bare chatbot to research your family tree breaks down quickly. Without external rules, models invent missing parents, misread 300-year-old ink, re-run dead searches, mix stranger web trees into your family file, and fill your hard drive with duplicate image crops.
+**100% Free · MIT · Zero Dependencies · Works with Claude Code, Claude Desktop, Antigravity, Cursor, Codex & Gemini**
 
-**Archivist Harness** packages the exact safeguards, paleographic freeze gates, GEDCOM safety firewalls, regional archive maps, and automation loops behind a **14,808-profile / 544-primary-cited-ancestor / 32,334-source** multilingual genealogy archive into a **100% free, MIT-licensed CLI & local stdio MCP server** for **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor**, **Codex**, **Gemini CLI**, or local models.
+[Quickstart (60s)](#install--connect-any-agent) · [How It Works](#how-it-works-in-10-seconds) · [Why Not GEDCOM-Only MCPs?](#why-archivist-harness-vs-gedcom-only-mcps) · [Archive Playbooks](#included-playbooks-prompts--automations) · [Companion Essay](https://www.raymonddeoliveira.com/roots)
 
----
-
-## Why Archivist Harness vs. GEDCOM-Only MCP Servers
-
-Existing genealogy MCP servers (`GedcomMCP`, `mcp-server-ancestry`, `genealogy-mcp`, `@eacpartners/genealogy-mcp`) focus on reading nodes in a GEDCOM file or querying web trees. **Archivist Harness** is orthogonal — pair it alongside any browser or tree tool to eliminate the four silent failure modes that ruin AI family history:
-
-| Failure Mode | Typical Genealogy MCP / Prompt | Archivist Harness Narrow Wedge |
-| --- | --- | --- |
-| **Paleographic flip-flopping** | Re-prompts the same faded scan endlessly with cheaper models, oscillating guesses | **Two-Frontier Freeze Gate (`paleographic_freeze.py`)**: 1 pass per Tier-1 family per pixel SHA-256, `3x` CLAHE crops in `/tmp/`, zero-leak blind packets, auto-freeze after disagreement |
-| **Silent GEDCOM corruption & leaks** | Overwrites `.ged` files blindly or misses broken links & living PII | **Stage B Firewall (`gedcom_history.py`)**: reciprocal `FAMC`/`FAMS`/`CHIL` checks, cycle checks, raw-byte **UTF-8 `CONC` split detection**, Living Shield public gate, and `3–8 KiB` bit-exact `.ged.patch.gz` undo diffs |
-| **Catalog typos & script drift** | Misreads `MMV07` or skips Chinese characters & Portuguese accents | **Hybrid FTS5 + Trap Oracle (`vault_index.py` + `archive_traps.json`)**: CJK 1–4 char n-grams + accent folding + built-in trap warnings (`MMV07 -> MMV05`, `PAND04 -> PAND05`, `Chr 15q11-q13`) |
-| **Multi-agent races & clutter** | Two agents overwrite the same file or duplicate 70 GB of `.before` trees | **`O_EXCL` Leases & Dream Steward (`research_tasks.py` + `steward.py`)**: resource-locked leases, negative-search logs, `< 1 KB` crop recipes, overnight audits |
+</div>
 
 ---
 
-## 100% Free, MIT, & Local-First Privacy
+Asking a bare chatbot to research your family tree breaks down quickly. Without external guardrails, language models invent missing parents, oscillate guesses on 300-year-old handwriting, search wrong parish codes, copy stranger web trees into your family file, and fill your disk with gigabytes of duplicate image crops.
 
-- **Zero accounts, zero paywalls, zero outbound network calls:** Everything in the CLI and MCP server runs locally against your files using pure Python 3.11+ stdlib (`0` required packages).
-- **Why local stdio instead of a paid cloud API?** Private genealogy vaults contain sensitive records of living relatives alongside gigabytes of parish images. Keep your family file on your own disk — star the repo, fork it, and PR your regional parish traps into [`config/archive_traps.json`](config/archive_traps.json).
+**Archivist Harness** packages the exact safeguards, paleographic freeze gates, byte-level GEDCOM firewalls, regional archive maps, and scheduled automation loops behind a **14,808-profile / 544-primary-cited-ancestor / 32,334-source** multilingual genealogy archive into a **drop-in CLI and local stdio MCP server**.
 
 ---
 
-## Connect Any AI Agent via MCP
+## How It Works in 10 Seconds
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/two-frontier-freeze-loop.gif" alt="Two-Frontier Paleographic Freeze Gate animation" width="100%"><br>
+      <sub><b>1. Two-Frontier Freeze Gate:</b> Excludes Flash/HTR from disputed votes, strips prior readings for a blind second family, auto-freezes ties, and settles only via external anchors.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/scout-gatekeeper-pipeline.gif" alt="Stage A Scout to Stage B GEDCOM Firewall animation" width="100%"><br>
+      <sub><b>2. Scout → Stage B Firewall:</b> Local FTS5 + trap checks isolate scouts from master data behind <code>O_EXCL</code> leases and 5 KiB <code>.ged.patch.gz</code> undo diffs.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Install & Connect Any Agent
+
+Pick whichever surface fits your workflow — nothing phones home, and zero `pip` packages are needed beyond Python 3.11+.
 
 ### Claude Code (One Command via `uvx`)
 
@@ -45,7 +52,10 @@ claude mcp add archivist -e ARCHIVIST_VAULT="$PWD/vault" -- \
   uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp
 ```
 
-### Claude Desktop, Cursor, Antigravity, or Codex (`mcpServers` JSON)
+### Other MCP Clients, CLI, & Skills
+
+<details>
+<summary><b>Claude Desktop · Cursor · Antigravity · Codex (<code>mcpServers</code> JSON)</b></summary>
 
 ```json
 {
@@ -61,53 +71,30 @@ claude mcp add archivist -e ARCHIVIST_VAULT="$PWD/vault" -- \
 }
 ```
 
-Or install the `.mcpb` desktop bundle from **[Releases](https://github.com/raydeoliveira/archivist-harness/releases)**, install the skill directly via `npx skills add raydeoliveira/archivist-harness`, inspect capabilities with `archivist --describe --json`, or build the included `Dockerfile` (`glama.json` + `server.json` ready).
+Or download the one-click `.mcpb` Desktop Bundle from **[Releases](https://github.com/raydeoliveira/archivist-harness/releases)**, inspect the repo via `glama.json` / `server.json`, or run the included `Dockerfile`.
 
-### Exposed MCP Surface (`12` Tools, `4` Prompts, `4` Resources)
+</details>
 
-| Tool | Category | What It Does |
-| --- | --- | --- |
-| `archivist_check_archive_traps` | Stateless | Catch catalog indexing traps (`MMV07 -> MMV05`, `MMV13 -> MMV11`, `PAND04 -> PAND05`, `RGM/C/0016/368914 -> liv. 6`, `Chr 15q11-q13`). |
-| `archivist_classify_paleo_model` | Stateless | Classify model ID into canonical family & paleography tier (`tier_1_sota_paleography` vs. sub-frontier). |
-| `archivist_audit_gedcom_text` | Stateless | Inline GEDCOM pointer, cycle, raw UTF-8 `CONC` byte-split, and Living Shield PII audit. |
-| `archivist_get_playbook` | Stateless | Retrieve evidence, `3x` paleography, routing, regional archive, or escalation markdown guides. |
-| `archivist_init_vault` | Vault | Non-destructively initialize vault layout (optional `demo: true`). |
-| `archivist_vault_search` | Vault | SQLite FTS5 Latin accent-folded + CJK n-gram search with automatic trap warnings. |
-| `archivist_paleo_preflight` | Freeze Gate | Check eligibility before rereading disputed ink (`1` pass/family/SHA-256). |
-| `archivist_paleo_record_attempt` | Freeze Gate | Log `3x` CLAHE reading; auto-freezes on 2 disagreeing Tier-1 families. |
-| `archivist_paleo_blind_packet` | Freeze Gate | Generate sanitized second-opinion prompt hiding first-family guesses & confidences. |
-| `archivist_paleo_settle_or_unfreeze` | Freeze Gate | Settle via 5 anchor classes or legally unfreeze via 3 explicit gates. |
-| `archivist_task_lease` | Coordination | `status`, `claim`, `checkpoint`, `release`, or `reconcile` `O_EXCL` task leases. |
-| `archivist_steward_audit` | Maintenance | Run nightly vault `audit`, `dream` brief, or synthetic retrieval `eval`. |
-
-- **MCP Prompts:** `start-genealogy-session`, `exhaust-free-primary-archives`, `paleography-blind-second-opinion`, `stage-b-gedcom-gate`
-- **MCP Resources:** `archivist://config/archive-traps`, `archivist://docs/evidence-protocol`, `archivist://docs/regional-playbooks`, `archivist://docs/limitations-escalation`
-
----
-
-## Proven Gains Over Raw Chatting
-
-Extracted from recursive harness upgrades on the reference *Family Heritage* archive (Dec 2026):
-
-| Metric | Before Harness | After Harness |
-| --- | --- | --- |
-| First-hit archival lookup accuracy (`Hit@1`, 40 queries) | `35.0%` (`14/40`) | **`90.0%` (`36/40`)**, `Hit@3 = 100%` |
-| Mean Reciprocal Rank (`MRR`) | `0.5642` | **`0.9458`** |
-| Multi-pillar harness evaluation score | Baseline clutter (`73.26 GB`, `2.45x` bloat) | **`99.77 / 100`** (`-60.8%` cold-start context) |
-| Master GEDCOM rollback history size | ~14 MiB full `.before` copies | **`3–8 KiB` bit-exact `.ged.patch.gz`** (`>99%` smaller) |
-| Parallel agent lock loss & zombie tasks | `98` collisions, `54` zombie leases | **`40/40` thread contention pass (`0` lost)** |
-| Paleographic "model roulette" ink loops | Infinite rereads on ambiguous ink | **Frozen cleanly after 2 frontier passes (`377` spans)** |
-
----
-
-## Quickstart (CLI & Source Checkout)
+<details>
+<summary><b>Zero-Clone CLI (<code>uvx</code>) &amp; Skills Install (<code>npx skills add</code>)</b></summary>
 
 ```bash
-# Run directly via uvx (no clone needed)
+# Inspect full machine-readable CLI & MCP schema
 uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist --describe --json
+
+# Check an archive code for known catalog indexing traps
 uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist traps "MMV07"
 
-# Or clone as a full research template + cron automations + playbooks
+# Install agent rules into .claude / .cursor / .codex / Antigravity
+npx skills add raydeoliveira/archivist-harness
+```
+
+</details>
+
+<details>
+<summary><b>Full GitHub Template Checkout (Vault Demo + Self-Eval + Regression Suite)</b></summary>
+
+```bash
 git clone https://github.com/raydeoliveira/archivist-harness.git
 cd archivist-harness
 
@@ -118,43 +105,92 @@ python3 -m archivist_harness.cli init --vault vault --demo
 python3 -m archivist_harness.cli search 'Ferreira 1808 Covoes' --vault vault
 python3 -m archivist_harness.cli search 'MMV07' --vault vault
 
-# 3. Inspect paleography freeze state & test anti-dilution gate (blocks sub-frontier Flash/HTR)
-python3 tools/paleographic_freeze.py summary --vault vault
-python3 tools/paleographic_freeze.py check --vault vault --span-id SPAN-DEMO-01 \
-  --image-sha256 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
-  --model 'Gemini 3.8 Flash' --strict-preflight || echo "Blocked as expected"
-
-# 4. Run full self-eval, nightly audit, and unit + MCP regression tests
+# 3. Run full self-eval, nightly audit, and unit + MCP protocol tests
 python3 tools/steward.py eval
 python3 tools/steward.py dream --vault vault
 python3 -m unittest discover -s tests -v
 ```
 
----
-
-## Why This Harness Helps Cheaper Models Most
-
-Frontier orchestrators (such as **Orchestrator Gemini 4 Neon Extra High**) shine at multi-language archive navigation and deep reasoning, but **most people cannot afford flagship reasoning on every step**.
-
-This harness replaces expensive prompt guesswork with **deterministic Python guardrails** so budget models (`Flash`, `Haiku`, `Sonnet`, `GPT-4o-mini`, `DeepSeek`, local weights) handle **80% of daily chores reliably**, while flagship models step in **only where vision and cross-script judgment truly count**. Read **[Model Routing and Getting Top Results on Cheaper Models](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md)**.
+</details>
 
 ---
 
-## Architecture: Scout, Gatekeeper & Freeze Loop
+## Why Chatbots Hallucinate Ancestors (6-Layer Evidence Model)
 
-```mermaid
-flowchart LR
-    U[User Gap / Fan Chart] --> S[Stage A Scout\nBudget or Flagship Model]
-    S -->|"Query FTS5 + Negative Log"| IDX[vault_index.py\n+ archive_traps.json]
-    S -->|"Unclear ink?"| CROP[paleo_crop.py\n3x CLAHE in /tmp]
-    CROP --> GATE{paleographic_freeze.py\n1 pass / Tier-1 family}
-    GATE -->|"Eligible"| READ[3x Paleography Read]
-    GATE -->|"2 families disagree"| FROZEN[Frozen Span\nPivot to External Anchor]
-    S -->|"Findings Markdown + Source SHA"| GK[Stage B Gatekeeper\nresearch_tasks.py lease]
-    GK --> FW[gedcom_history.py\nstage-b-preflight + .ged.patch.gz]
-    FW -->|"Clean"| MASTER[(Canonical Vault\nGEDCOM + Claims)]
-    SW[steward.py\naudit / dream] --> MASTER
-```
+<div align="center">
+  <img src="assets/evidence-six-layers.png" alt="Six-layer evidence staircase stopping LLM hallucination shortcuts" width="96%">
+</div>
+
+A raw chat session jumps straight from a noisy pixel crop or web snippet to writing a grandparent edge (**Layer 1 → Layer 6**). Archivist Harness keeps every intermediate layer inspectable and separate: exact pixel `SHA-256`, diplomatic characters with `[uncertain]` brackets, normalized translation, event participant vs. namesake separation, cross-document profile link, and Stage B verified GEDCOM integration.
+
+---
+
+## Measured Gains Over Raw Chatting
+
+<div align="center">
+  <img src="assets/harness-before-after-gains.png" alt="Empirical December 2026 harness evaluation scorecard showing 35% to 90% Hit@1 and 99.77 composite score" width="96%">
+</div>
+
+- **Cheaper models become genuinely useful:** Guardrails offload catalog traps, negative search deduplication, `3x` crop budgeting, and byte-level GEDCOM safety checks into deterministic Python so fast models (`Flash`, `Haiku`, `Mini`, local weights) run ~80% of daily triage cleanly while Tier-1 vision flagships step in only for blind second-opinion reads. Read **[Model Routing & Getting Top Results on Cheaper Models](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md)**.
+
+---
+
+## Why Archivist Harness vs. GEDCOM-Only MCPs
+
+Existing genealogy MCP servers (`GedcomMCP`, `mcp-server-ancestry`, `genealogy-mcp`, `@eacpartners/genealogy-mcp`) focus on reading nodes or querying secondary trees. **Archivist Harness** pairs orthogonally beside them to stop the four failure modes that corrupt serious family archives:
+
+| Failure Mode | Typical Genealogy MCP / Chat Prompt | Archivist Harness Governance Layer |
+| --- | --- | --- |
+| **Paleographic flip-flopping** | Re-prompts the same faded scan endlessly with cheaper models, oscillating guesses | **Two-Frontier Freeze Gate:** 1 blind read per Tier-1 family per pixel `SHA-256`, `3x` CLAHE crops in `/tmp/`, zero-leak blind packets, auto-freeze on disagreement |
+| **Silent GEDCOM & UTF-8 corruption** | Overwrites `.ged` files blindly or leaks living PII / splits multi-byte characters | **Stage B Firewall:** reciprocal `FAMC`/`FAMS`/`CHIL` checks, cycle checks, raw-byte **UTF-8 `CONC` split detection**, Living Shield public check, and 3–8 KiB `.ged.patch.gz` undo diffs |
+| **Catalog typos & script mismatch** | Searches misindexed codes (`MMV07`) or misses Chinese characters and accents | **CJK + Latin FTS5 & Trap Oracle:** CJK 1–4 char n-grams, Latin accent folding, tier weighting, and built-in traps (`MMV07 -> MMV05`, `PAND04 -> PAND05`, `Chr 15q11-q13`) |
+| **Agent races & storage bloat** | Concurrent agents overwrite shared files or store 70 GB of `.before` backups | **`O_EXCL` Leases & Dream Steward:** thread/PID resource locks, negative-search logs, `< 1 KB` crop recipes, and automated hygiene evals |
+
+---
+
+## Global Archive Strategy & 2-Month Prompt Autopsy
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/diag-three-corridors-archive-map.png" alt="Free primary portals across Lusophone, Sinophone, Slavic, and commercial genealogy corridors" width="100%"><br>
+      <sub><b>Primary Portals First:</b> Direct national church folios, <i>zupu</i> catalogs, metric books, and NARA exclusion files before paid user-tree noise.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/diag-prompt-autopsy-matrix.png" alt="Six prompt patterns that broke brick walls versus six token traps" width="100%"><br>
+      <sub><b>Empirical Prompt Audit:</b> Distilled from 40 human conversations + 42 scheduled cron runs across Portuguese, Russian, and Chinese records.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 100% Free, MIT, & Local-First Privacy
+
+- **Zero accounts, zero paywalls, zero telemetry, zero outbound network calls:** Everything in `archivist` and `archivist-mcp` runs offline on your local disk using Python 3.11+ stdlib (`0` required pip dependencies).
+- **Why local stdio instead of a hosted cloud endpoint?** Real genealogy vaults contain living relatives' personal records alongside private parish images. Keep your family file on your own machine — **star this repo**, fork it, and open a PR to add your regional parish catalog traps to [`config/archive_traps.json`](config/archive_traps.json).
+
+---
+
+## MCP Tool Reference (`12` Tools)
+
+| Tool | Scope | Purpose |
+| --- | --- | --- |
+| `archivist_check_archive_traps` | Stateless | Catch verified catalog typos (`MMV07 -> MMV05`, `MMV13 -> MMV11`, `PAND04 -> PAND05`, `RGM/C/0016/368914 -> liv. 6`, `Chr 15q11-q13`). |
+| `archivist_classify_paleo_model` | Stateless | Classify model string into canonical family and `tier_1_sota_paleography` vs. sub-frontier. |
+| `archivist_audit_gedcom_text` | Stateless | Validate pointers, `FAMC`/`FAMS`/`CHIL` reciprocity, cycles, UTF-8 `CONC` splits, and Living Shield PII. |
+| `archivist_get_playbook` | Stateless | Read bundled evidence, paleography, routing, regional archive, escalation, or ordered prompt guides. |
+| `archivist_init_vault` | Vault | Non-destructively initialize vault layout (optional `demo: true`). |
+| `archivist_vault_search` | Vault | SQLite FTS5 Latin accent-folded + CJK n-gram search with automatic trap warnings. |
+| `archivist_paleo_preflight` | Freeze Gate | Enforce `1` pass per Tier-1 model family per pixel `SHA-256` before vision reads. |
+| `archivist_paleo_record_attempt` | Freeze Gate | Log `3x` CLAHE attempt; auto-freezes span if two Tier-1 families disagree. |
+| `archivist_paleo_blind_packet` | Freeze Gate | Strip first-family guesses & confidences to build an uncontaminated second-opinion prompt. |
+| `archivist_paleo_settle_or_unfreeze` | Freeze Gate | Settle spans via 5 anchor classes (`Class_H`, `Class_G_I`, `Class_F`, `Class_K`, `Class_E_Geom`) or 3 legal gates. |
+| `archivist_task_lease` | Concurrency | `status`, `claim`, `checkpoint`, `release`, or `reconcile` `O_EXCL` agent locks. |
+| `archivist_steward_audit` | Maintenance | Run nightly vault `audit`, `dream` report, or synthetic retrieval `eval`. |
+
+- **MCP Prompts (`4`):** `start-genealogy-session`, `exhaust-free-primary-archives`, `paleography-blind-second-opinion`, `stage-b-gedcom-gate`
+- **MCP Resources (`4`):** `archivist://config/archive-traps`, `archivist://docs/evidence-protocol`, `archivist://docs/regional-playbooks`, `archivist://docs/limitations-escalation`
 
 ---
 
@@ -163,20 +199,20 @@ flowchart LR
 | Resource | What It Gives You & Your AI Agent |
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md), [`SKILL.md`](SKILL.md) & [`llms.txt`](llms.txt) | Drop-in agent & MCP discovery (`Claude Code`, `Claude Desktop`, `Codex`, `Gemini CLI`, `Antigravity`, `Cursor`). |
-| [`docs/REGIONAL_ARCHIVE_PLAYBOOKS.md`](docs/REGIONAL_ARCHIVE_PLAYBOOKS.md) | **Portugal/Lusophone (+ W. Europe)**, **China/Sinophone (+ E. Asian diaspora)**, **Russia/Post-Soviet (+ Slavic/E. Europe)**, **Universal Immigrant & DNA Triangulation**, plus an honest **commercial sites ranking (including a paid MyHeritage Complete audit)** & **Kinroll** backup lesson. |
-| [`docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md`](docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md) | The `3x` paleography recipe (`full spread -> high-DPI CLAHE crop -> same-scribe exemplars -> literal vs. normalized`) plus the `schema_version: 2` freeze policy, 5 solid-catching anchor classes, and 3 unfreeze gates. |
+| [`docs/REGIONAL_ARCHIVE_PLAYBOOKS.md`](docs/REGIONAL_ARCHIVE_PLAYBOOKS.md) | **Portugal/Lusophone (+ W. Europe)**, **China/Sinophone (+ E. Asian diaspora)**, **Russia/Post-Soviet (+ Slavic/E. Europe)**, **Universal Immigrant & DNA Triangulation**, plus an honest **commercial sites ranking (including a paid MyHeritage Complete audit)**. |
+| [`docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md`](docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md) | The `3x` paleography recipe (`full spread -> high-DPI CLAHE crop -> same-scribe exemplars -> literal vs. normalized`) plus the `schema_version: 2` freeze rules. |
 | [`docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md`](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md) | Token-efficiency guide comparing `Orchestrator Gemini 4 Neon Extra High`, blind cross-family flagships (`Claude Opus`, `GPT`), and low-cost budget models. |
-| [`docs/LIMITATIONS_AND_HUMAN_ESCALATION.md`](docs/LIMITATIONS_AND_HUMAN_ESCALATION.md) | Exact decision table separating what online AI solves at `$0` vs. when you **must** phone an elder, email an archivist, pay a fee, or hire boots on the ground. |
-| [`prompts/ORDERED_PROMPT_PLAYBOOK.md`](prompts/ORDERED_PROMPT_PLAYBOOK.md) | Day-1-to-Month-3 copy-paste prompt curriculum + the empirical audit of **6 prompt patterns that broke brick walls vs. 6 token traps** across two real months of logs. |
-| [`automations/`](automations/README.md) | Scheduled **Antigravity sidecars** & companion cron templates (`4x/day` bounded Scout, `3:00 AM` Integrator & Dream Steward, `9:30 AM` Multilingual Correspondence Patrol, Sunday Memory Compaction & First-Sunday Frontier Check). |
-| [`docs/EVIDENCE_PROTOCOL.md`](docs/EVIDENCE_PROTOCOL.md) | Six-layer BCG-inspired proof model (`Source -> Literal Reading -> Event-Person -> Identity -> Relationship -> Conclusion`) and **Living Shield** privacy rules. |
+| [`docs/LIMITATIONS_AND_HUMAN_ESCALATION.md`](docs/LIMITATIONS_AND_HUMAN_ESCALATION.md) | Decision boundary separating what online AI solves at `$0` from when you must phone an elder, request a diocesan box, pay a fee, or hire an onsite archivist. |
+| [`prompts/ORDERED_PROMPT_PLAYBOOK.md`](prompts/ORDERED_PROMPT_PLAYBOOK.md) | Day-1-to-Month-3 ordered prompt curriculum derived from two real months of research logs. |
+| [`automations/`](automations/README.md) | Scheduled **Antigravity sidecars** & cron templates (`4x/day` Scout, `3:00 AM` Integrator & Dream Steward, `9:30 AM` Multilingual Correspondence Patrol, Weekly Compaction). |
+| [`docs/EVIDENCE_PROTOCOL.md`](docs/EVIDENCE_PROTOCOL.md) | Six-layer proof standard (`Pixels -> Literal -> Normalized -> Event -> Identity -> Link`) and **Living Shield** rules. |
 
 ---
 
 ## Companion Writings & Author
 
-- **Live Pedigree Overview & Notes:** [raymonddeoliveira.com/roots](https://www.raymonddeoliveira.com/roots)
-- **Narrative Substack Series:** *The Rooted Vessel: Come Do Genealogy With Me* (Sundays — stories across Portugal, southern China, and Russia, DNA geometry, ranked archives, and human bridges)
-- **Technical Substack Companion Stack:** *The Archivist's Harness: Building an AI Genealogy Lab* (Thursdays — prompt autopsies, `3x` paleography, overnight sidecar loops, and the story behind this codebase)
+- **Live Pedigree Essay:** [raymonddeoliveira.com/roots](https://www.raymonddeoliveira.com/roots) — *The Eyes of Ten Thousand Ancestors*
+- **Narrative Substack (*The Rooted Vessel*):** 30 Sundays of archival storytelling across Portugal, southern China, and Russia alongside daily ancestral habits
+- **Technical Substack (*The Archivist's Harness*):** 6 companion dispatches on prompt autopsies, `3x` paleography, overnight sidecar loops, and agent harness engineering
 
-If this repository saves your research hours or keeps an AI agent from inventing a great-grandfather, **star the repo**, **connect it over MCP**, and customize [`config/archive_traps.json`](config/archive_traps.json) for your own ancestral parishes!
+If this repository saves your research hours or stops an AI agent from inventing a great-grandfather, **star the repo**, **connect it via `uvx` MCP**, and open a PR adding your parish's indexing traps to [`config/archive_traps.json`](config/archive_traps.json)!
