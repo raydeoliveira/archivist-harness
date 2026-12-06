@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Daily Steward audit, nightly Dream synthesis report, and harness self-eval suite.
+
+Runs cleanly with zero paid LLM API calls using local Python 3 stdlib verification.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+import tempfile
+from typing import Any
+
+TOOLS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS_DIR))
+import gedcom_history as gh  # noqa: E402
+import harness_io as hio  # noqa: E402
+import paleo_crop as pc  # noqa: E402
+import paleographic_freeze as pf  # noqa: E402
+import research_tasks as rt  # noqa: E402
+import vault_index as vi  # noqa: E402
+
+
+def run_audit(vault: Path) -> dict[str, Any]:
+    task_rep = rt.get_status(vault)
+    freeze_rep = pf.audit_drift(vault)
+    storage_rep = pc.audit_storage(vault)
+    idx_rep = vi.verify_index(vault) if vi.db_path_for(vault).exists() else {"ok": False, "reason": "index not built"}
+
+    unintegrated: list[str] = []
+    stage_a_dir = vault / "stage_a"
+    if stage_a_dir.exists():
+        for f in sorted(stage_a_dir.rglob("*.md")):
+            if "integrated" not in f.name.lower():
+                unintegrated.append(str(f.relative_to(vault)))
+
+    claims_path = vault / "claims.json"
+    claims_data = hio.read_json(claims_path, {"claims": []})
+    claims = claims_data.get("claims", [])
+    open_gaps = [
+        {"claim_id": c.get("claim_id"), "title": c.get("title"), "status": c.get("status")}
+        for c in claims
+        if c.get("status") in {"hypothesis", "unresolved", "qualified"}
+    ]
+
+    issues = 0
+    issues += len(task_rep["expired"])
+    issues += len(freeze_rep["issues"])
+    issues += 0 if storage_rep["clean"] else 1
+    issues += 0 if idx_rep.get("ok") else 1
+
+    return {
+        "vault": str(vault),
+        "issues_total": issues,
+        "tasks": task_rep,
+        "paleography": freeze_rep,
+        "storage": {"clean": storage_rep["clean"], "total_bytes": storage_rep["total_bytes"]},
+        "index": idx_rep,
+        "unintegrated_stage_a": unintegrated,
+        "open_proof_gaps": open_gaps,
+    }
+
+
+def write_dream_report(vault: Path) -> dict[str, Any]:
+    audit = run_audit(vault)
+    lines = [
+        f"# Daily Steward Dream Report ({hio.utc_stamp()})",
+        "",
+        f"- **Vault:** `{vault.name}`",
+        f"- **Health issues:** `{audit['issues_total']}`",
+        f"- **Active / Expired leases:** `{len(audit['tasks']['active'])}` active, `{len(audit['tasks']['expired'])}` expired",
+        f"- **Unintegrated Stage A notes:** `{len(audit['unintegrated_stage_a'])}`",
+        f"- **Open proof gaps:** `{len(audit['open_proof_gaps'])}`",
+        f"- **Paleographic blind queue by model family:** `{json.dumps(audit['paleography']['eligible_second_frontier_by_family'])}`",
+        "",
+        "## Top Next Bounded Targets",
+        "",
+    ]
+    for idx, gap in enumerate(audit["open_proof_gaps"][:5], 1):
+        lines.append(f"{idx}. `{gap['claim_id']}` ({gap['status']}) — {gap['title']}")
+    if not audit["open_proof_gaps"]:
+        lines.append("- Zero open proof gaps logged.")
+
+    out_md = vault / "Daily_Steward_Dream_Report.md"
+    out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return {"report_path": str(out_md), "audit": audit}
+
+
+def run_eval() -> dict[str, Any]:
+    """Run deterministic self-evaluation across synthetic vault retrieval, freeze gates, and GEDCOM firewall."""
+    import init_vault as iv  # noqa: E402
+
+    with tempfile.TemporaryDirectory(prefix="archivist_eval_") as tmp:
+        root = Path(tmp) / "vault"
+        iv.initialize_vault(root, demo=True)
+        vi.build_index(root)
+
+        queries = [
+            ("Ferreira 1808 Covoes", "Covoes"),
+            ("Petrov Vyksa charcoal", "Petrov"),
+            ("MMV07 parish", "MMV05"),
+            ("Chen Wei-Ming", "Chen"),
+        ]
+        hit1 = 0
+        for q, expect_tok in queries:
+            if q.startswith("MMV07"):
+                res = vi.search_vault(root, q)
+                if any(t["correction"] == expect_tok for t in res["trap_warnings"]):
+                    hit1 += 1
+            else:
+                res = vi.search_vault(root, q)
+                if res["results"] and expect_tok.lower() in (res["results"][0]["excerpt"] + res["results"][0]["relpath"]).lower():
+                    hit1 += 1
+
+        # Anti-dilution & blind-packet leak check
+        sub_check = pf.check_preflight(root, span_id="SPAN-DEMO-01", image_sha256="a" * 64, model_id="Gemini 3.8 Flash", strict_preflight=True)
+        pkt = pf.generate_blind_packet(root, span_id="SPAN-DEMO-01", for_family="anthropic-claude-frontier")
+        no_leak = "[MASKED]" in pkt["blind_scope"] and "Santos" not in json.dumps(pkt)
+
+        # GEDCOM firewall & reverse patch check
+        ged_ok = gh.audit_gedcom(root / "sample_tree.ged", public_check=True)["clean"]
+
+        pillars = {
+            "retrieval_hit1_and_traps": round(100.0 * hit1 / len(queries), 2),
+            "paleographic_anti_dilution": 100.0 if not sub_check["eligible"] else 0.0,
+            "blind_packet_zero_leak": 100.0 if no_leak else 0.0,
+            "gedcom_firewall": 100.0 if ged_ok else 0.0,
+        }
+        composite = round(sum(pillars.values()) / len(pillars), 2)
+        return {"composite_score": composite, "pillars": pillars}
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Daily Steward audit, Dream report, and self-eval")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    a = sub.add_parser("audit")
+    a.add_argument("--vault", default="vault")
+    a.add_argument("--fail-on-issues", action="store_true")
+
+    d = sub.add_parser("dream")
+    d.add_argument("--vault", default="vault")
+
+    sub.add_parser("eval")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    vault_raw, clean_argv = hio.extract_vault_arg(argv)
+    args = _build_parser().parse_args(clean_argv)
+    if args.cmd == "audit":
+        rep = run_audit(Path(vault_raw).resolve())
+        print(json.dumps(rep, indent=2))
+        if args.fail_on_issues and rep["issues_total"] > 0:
+            return 2
+        return 0
+    if args.cmd == "dream":
+        print(json.dumps(write_dream_report(Path(vault_raw).resolve()), indent=2))
+        return 0
+    if args.cmd == "eval":
+        res = run_eval()
+        print(json.dumps(res, indent=2))
+        return 0 if res["composite_score"] == 100.0 else 2
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

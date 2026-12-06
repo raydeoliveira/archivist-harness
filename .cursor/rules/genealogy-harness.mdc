@@ -1,0 +1,7 @@
+---
+description: Canonical genealogical research & anti-hallucination harness rules
+globs: ["**/*"]
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md` and `docs/EVIDENCE_PROTOCOL.md` before researching, transcribing old handwriting, or modifying GEDCOM/claim files. Never guess omitted parents, never reread frozen ink spans on the same SHA-256 pixels, log exhausted books in `Negative_Searches.md`, and separate Stage A findings from Stage B canonical GEDCOM edits validated with `tools/gedcom_history.py stage-b-preflight`.

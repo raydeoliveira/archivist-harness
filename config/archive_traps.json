@@ -1,0 +1,40 @@
+{
+  "_comment": "Known archival catalog indexing traps and warning rules. Add your own regional catalog quirks here.",
+  "traps": [
+    {
+      "pattern": "\\bMMV07\\b",
+      "code": "MMV07",
+      "correction": "MMV05",
+      "region": "Portugal (Coimbra / Montemor-o-Velho)",
+      "detail": "Public AUC catalog trap: Liceia is indexed under PT/AUC/PAR/MMV05, NOT MMV07."
+    },
+    {
+      "pattern": "\\bMMV13\\b",
+      "code": "MMV13",
+      "correction": "MMV11",
+      "region": "Portugal (Coimbra / Montemor-o-Velho)",
+      "detail": "Public AUC catalog trap: Tentugal is indexed under PT/AUC/PAR/MMV11, NOT MMV13."
+    },
+    {
+      "pattern": "\\bPAND04\\b",
+      "code": "PAND04",
+      "correction": "PAND05",
+      "region": "Portugal (Aveiro / Anadia)",
+      "detail": "Public ADAVR catalog trap: Avelas de Cima is PT/ADAVR/PAND05 (PAND04 is Avelas de Caminho)."
+    },
+    {
+      "pattern": "RGM/C/0016/368914",
+      "code": "PT/TT/RGM/C/0016/368914",
+      "correction": "PT/TT/RGM/C/0006/380283",
+      "region": "Portugal (ANTT DigitArq Registo Geral de Merces)",
+      "detail": "DigitArq catalog typo (liv. 16 -> liv. 6): check livro 6 / 380283 if livro 16 yields an empty or mismatched volume."
+    },
+    {
+      "pattern": "\\b15q11[-–]q13\\b",
+      "code": "Chromosome 15q11-q13 / Centromeres",
+      "correction": "Verify >= 15 cM across >= 3 triangulated cousins outside excess-IBD / centromere regions",
+      "region": "DNA Segment Geometry",
+      "detail": "Low SNP density near 15q11-q13 and centromeric gaps (e.g. ~24 Mb span on Chr 1) inflate small false segments."
+    }
+  ]
+}
