@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Scrubbed personal genealogy references across demo vaults, docs, tests, and shared visual assets while keeping neutral synthetic fixtures (`Silva / Costa`, `Sokolov`, `Chen`).
+- Redesigned diagrams for instant plain-English readability and slowed animated GIF dwell pacing (5.5–7.5s per frame).
+
 ## 0.1.0
 
 - First installable release (`archivist` unified CLI + `archivist-mcp` zero-dependency stdio MCP server).

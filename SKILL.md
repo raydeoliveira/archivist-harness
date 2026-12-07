@@ -5,7 +5,7 @@ description: Zero-dependency evidence-first AI genealogy CLI and stdio MCP serve
 
 # archivist-harness
 
-100% free, MIT-licensed, local-first genealogy governance harness (`python >= 3.11`, zero runtime dependencies). Version `0.1.0`.
+100% free, MIT-licensed, local-first genealogy governance harness (`python >= 3.11`, zero runtime dependencies). Version `0.1.1`.
 
 ## Discovery & Quick Invocation
 
