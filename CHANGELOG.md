@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released yet
+
+- Eight new rules in `config/lessons.json`, now 51. They come from a day of correcting three online trees: claims that live on in captions, second cards that are second people, sites that say "too many requests", saves that hang, waiting lists that grow old, pages that haven't loaded, counts that miss people, and years written in words.
+- `family/OPEN_LINES.md` and `open_lines.csv` are new. They now list 255 people. Parents were found for about 25 people of the old list, and their own parents are the next open question.
+- The guides for relatives name the parents of Marcelina Francisca, who were found in the wedding entry of 21 November 1729.
+
 ## 0.2.0
 
 This version turns the mistakes of two months into rules and programs.

@@ -525,6 +525,100 @@
         "handoff"
       ],
       "severity": "normal"
+    },
+    {
+      "id": "withdrawn-claims-live-on",
+      "title": "A withdrawn claim lives on in captions and texts",
+      "rule": "When you withdraw a claim in the tree, look for it on every website too: in biographies, picture titles, keywords and name fields.",
+      "why": "A claim of officer rank and old arms was withdrawn in a research tree in November. Seven weeks later about 190 biographies and nine picture pages on two websites still said it. One rank even stood in a surname field.",
+      "guard": "Write down the old wording when you withdraw it. Search each site's export for it, and read the picture pages.",
+      "steps": [
+        "write",
+        "publish"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "second-card-second-child",
+      "title": "A second card can be a second person",
+      "rule": "Before you copy a date to another card with the same name, read the notes on both cards. The other one can be a later child who got the same name.",
+      "why": "154 cards had a date that had been withdrawn on another card of the same name. After reading them, 25 were wrong, 107 were right and 22 stayed open. Copying the change to all of them would have spoiled 107 cards.",
+      "guard": "For each card name the record that its own date comes from. If there is none, leave it and mark it as open.",
+      "steps": [
+        "write",
+        "link"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "slow-down-when-told",
+      "title": "Slow down when a site says \"too many requests\"",
+      "rule": "Pause everything you run on that site, go on more slowly, and do the most important corrections first. Never switch to another address to get around the limit.",
+      "why": "One site refused five times in a morning. Each run had its own clock, so together they were too fast. A pause of ten minutes was too short, because the allowance came back slowly.",
+      "guard": "All runs share one pace and one pause. Write down when a refusal came and after how many requests.",
+      "steps": [
+        "publish",
+        "search"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "look-before-you-repeat",
+      "title": "After a hang, look before you repeat",
+      "rule": "When a save hangs or ends in an error, open the record and look. The change has often gone through.",
+      "why": "Three removals, one link and two added people were logged as errors, but the site had saved them. Repeating an \"add\" would have put the same person into the tree twice.",
+      "guard": "Read the record back after each change, and again before each repeat.",
+      "steps": [
+        "publish",
+        "write"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "compare-the-waiting-list",
+      "title": "Compare waiting corrections with the newest tree",
+      "rule": "When the tree changes while corrections for a website are waiting, compare the whole waiting list with the new tree before you go on.",
+      "why": "A tree changed five times in one day while more than a thousand corrections waited. One couple had been renamed on a site in the morning and was wrong again by noon.",
+      "guard": "Keep the tree's hash with the list. If the hash is different, check every item again.",
+      "steps": [
+        "publish"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "not-loaded-is-not-empty",
+      "title": "A page that hasn't loaded looks empty",
+      "rule": "Don't read \"no parents\" or \"no results\" from a page until something that is always there has appeared.",
+      "why": "Ten steps of one run were skipped because a profile page hadn't finished loading and showed no relatives.",
+      "guard": "Wait for a fixed part of the page, such as the person's own name, and compare it with the person you asked for.",
+      "steps": [
+        "publish",
+        "search"
+      ],
+      "severity": "normal"
+    },
+    {
+      "id": "count-by-record-type",
+      "title": "Count records by their type",
+      "rule": "Count people by record type, not by the look of their numbers or names. Compare the totals before and after every change.",
+      "why": "A count that looked for one form of number missed 12 people. A search by surname missed hundreds of people whose whole name stood in the field for given names.",
+      "guard": "Count the INDI records. Test a search with a person who is certainly there.",
+      "steps": [
+        "write",
+        "publish"
+      ],
+      "severity": "normal"
+    },
+    {
+      "id": "number-words-letter-by-letter",
+      "title": "Read a number in words letter by letter",
+      "rule": "When a year is written in words, type the letters first and turn them into a number afterwards.",
+      "why": "\"Sessenta e um\" was read as \"setenta e um\", so a death of 1961 stood in a tree as 1971.",
+      "guard": "Read the word again at full size, and compare the year with the entries before and after it.",
+      "steps": [
+        "read"
+      ],
+      "severity": "normal"
     }
   ]
 }

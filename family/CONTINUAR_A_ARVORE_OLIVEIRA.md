@@ -30,14 +30,14 @@ Mande o que tiver para [contact@raymonddeoliveira.com](mailto:contact@raymonddeo
 
 ## As perguntas em aberto mais próximas
 
-São os pontos mais próximos onde os papéis acabam. A lista completa, com 243 pessoas por freguesia, está em [OPEN_LINES.md](OPEN_LINES.md) (em inglês, mas são quase só nomes e datas).
+São os pontos mais próximos onde os papéis acabam. A lista completa, com 255 pessoas por freguesia, está em [OPEN_LINES.md](OPEN_LINES.md) (em inglês, mas são quase só nomes e datas).
 
 | Faltam os pais de | O que sabemos | O que já se tentou e o que falta |
 |---|---|---|
 | **Manuel de Oliveira**, do Casal dos Oliveiras (Cadima), e **Maria Josefa**, dos Barrins (Tocha) | A filha Iria foi batizada a 16 de janeiro de 1724 e o filho António a 17 de julho de 1729. Ela foi sepultada, já viúva, a 7 de janeiro de 1754. | Perderam-se os casamentos da Tocha de 1708 a 1723. Em Cadima não apareceu o casamento (1702 a 1742). Faltam testamentos, livros de notas e assentos que chamem a um deles irmão, irmã, tio ou tia. |
 | **Manuel Marques** e **Maria Marques**, das Cochadas (Tocha) | Casaram antes de julho de 1725. Ele morreu a 29 de maio de 1737. | Pode ser da Pocariça. Um menino batizado lá em 1700 tem o mesmo nome, mas é outro homem, que lá casou em 1726. Falta verificar um batismo de 24 de abril de 1701. |
 | **Bernardo Jorge Mendes** e **Isabel Mendes Loureira** | Casaram na Tocha a 23 de março de 1724. O assento é curto e não diz os pais. | Ele pode ser o Bernardo batizado em Cadima em março de 1706, filho de Domingos Jorge e de Maria Ana Jorge, do Camarnoso. Ainda nada liga os dois. |
-| **Marcelina Francisca**, da Queixada da Raposa (Tocha) | Casou com António Rodrigues em novembro de 1729 e morreu a 16 de setembro de 1747. | O óbito diz que ela e o marido fizeram testamento. Ainda não foi encontrado. |
+| **Manuel Fernandes Salhadas** e **Maria Jorge**, da Queixada da Raposa (Tocha) | Pais de Marcelina Francisca, que casou com António Rodrigues a 21 de novembro de 1729. Ele já tinha morrido a 10 de março de 1732. O batismo de uma neta, em 1763, diz que Maria era de Mira. | O casamento deles ainda não foi encontrado. Os casamentos da Tocha de 1708 a 1723 perderam-se. O óbito de Marcelina diz que ela e o marido fizeram testamento, que também ainda não foi encontrado. |
 | **Francisco António**, «o Frade», e **Francisca Gomes**, da Palhagueira (Cadima) | Ela morreu a 3 de janeiro de 1736 e ele, muito provavelmente, a 22 de janeiro de 1744. | Ele deixou testamento. Ainda não foi encontrado. |
 | A mãe de **Simoa Ribeira**, de Montemor-o-Velho | Simoa casou em Cadima a 28 de setembro de 1699 e morreu a 12 de dezembro de 1743. O pai era João Francisco Liteiro. | O assento do casamento dela não diz o nome da mãe. Os casamentos de duas irmãs apontam para uma Ana Ribeira. Leram-se os livros que restam da vila e o batismo não apareceu. |
 | **José Francisco Felício**, de Labrengos (Covões), e **Maria Francisca**, da Poutena (Vilarinho do Bairro) | O filho Ascenso foi batizado a 15 de outubro de 1713. | O casamento não está nos livros de Vilarinho do Bairro (1696 a 1747) nem nos de Covões (1652 a 1721), tanto quanto se conseguiu ler. |

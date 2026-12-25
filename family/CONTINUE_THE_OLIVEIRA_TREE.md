@@ -31,14 +31,14 @@ Send what you have to [contact@raymonddeoliveira.com](mailto:contact@raymonddeol
 
 ## The nearest open questions
 
-These are the closest places where the paper trail stops. The full list, with 243 people sorted by parish, is in [OPEN_LINES.md](OPEN_LINES.md). The same list is in [open_lines.csv](open_lines.csv).
+These are the closest places where the paper trail stops. The full list, with 255 people sorted by parish, is in [OPEN_LINES.md](OPEN_LINES.md). The same list is in [open_lines.csv](open_lines.csv).
 
 | Whose parents are missing | What we know | What has been tried, and what is left |
 |---|---|---|
 | **Manuel de Oliveira** of Casal dos Oliveiras (Cadima) and **Maria Josefa** of Barrins (Tocha) | Daughter Iria baptized 16 January 1724, son António 17 July 1729. She was buried as a widow on 7 January 1754. | The Tocha weddings from 1708 to 1723 are lost. No wedding was found in Cadima (1702 to 1742). Left: wills, notary books, and weddings or baptisms that call one of them a brother, sister, uncle or aunt. |
 | **Manuel Marques** and **Maria Marques** of Cochadas (Tocha) | Married before July 1725. He died 29 May 1737. | He may be from Pocariça. A boy baptized there in 1700 has the right name but is another man, who married there in 1726. A baptism of 24 April 1701 is untested. |
 | **Bernardo Jorge Mendes** and **Isabel Mendes Loureira** | Married at Tocha on 23 March 1724. The entry is short and names no parents. | He may be the Bernardo baptized at Cadima in March 1706, son of Domingos Jorge and Maria Ana Jorge of Camarnoso. Nothing links the two yet. |
-| **Marcelina Francisca** of Queixada da Raposa (Tocha) | Married António Rodrigues in November 1729, died 16 September 1747. | Her burial says she and her husband made a will. It hasn't been found. |
+| **Manuel Fernandes Salhadas** and **Maria Jorge** of Queixada da Raposa (Tocha) | Parents of Marcelina Francisca, who married António Rodrigues on 21 November 1729. He was dead by 10 March 1732. The baptism of a granddaughter in 1763 says Maria came from Mira. | Their own wedding hasn't been found. The Tocha weddings from 1708 to 1723 are lost. Marcelina's burial says she and her husband made a will. It hasn't been found either. |
 | **Francisco António**, called "o Frade", and **Francisca Gomes** of Palhagueira (Cadima) | She died 3 January 1736, he very probably on 22 January 1744. | He left a will. It hasn't been found. |
 | The mother of **Simoa Ribeira**, from Montemor-o-Velho | Simoa married at Cadima on 28 September 1699 and died 12 December 1743. Her father was João Francisco Liteiro. | Her own wedding doesn't name her mother. Two of her sisters' weddings point to an Ana Ribeira. The surviving books of the town were read without finding a baptism. |
 | **José Francisco Felício** of Labrengos (Covões) and **Maria Francisca** of Poutena (Vilarinho do Bairro) | Their son Ascenso was baptized 15 October 1713. | Their wedding isn't in the books of Vilarinho do Bairro (1696 to 1747) or Covões (1652 to 1721) as far as we could read them. |
