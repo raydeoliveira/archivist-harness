@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "archivist-harness"
-version = "0.1.1"
-description = "Evidence-first AI genealogy CLI & stdio MCP server with 3x paleographic Two-Frontier Freeze gating, Stage B GEDCOM safety firewalls, CJK/Latin SQLite FTS5 indexing, and multi-script archive playbooks."
+version = "0.2.0"
+description = "Evidence-first AI genealogy CLI & stdio MCP server: a gate before each risky step, a check for probable errors in family trees, a log for readings of old handwriting, safe GEDCOM changes, and Latin/CJK search."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [

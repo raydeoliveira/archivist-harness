@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -85,7 +86,9 @@ class HarnessTestSuite(unittest.TestCase):
             # Same-SHA unfreeze attempt fails; distinct-SHA better_capture succeeds
             with self.assertRaises(ValueError):
                 pf.unfreeze_span(v, span_id="SP1", gate="better_capture", justification="Retry same image", new_image_sha256=sha1)
-            unf = pf.unfreeze_span(v, span_id="SP1", gate="better_capture", justification="Higher-DPI archival rescan", new_image_sha256=sha2)
+            unf = pf.unfreeze_span(
+                v, span_id="SP1", gate="better_capture", justification="Higher-DPI archival rescan", new_image_sha256=sha2, word_px_before=40, word_px_now=140,
+            )
             self.assertEqual(unf["status"], "needs_second_frontier")
 
     def test_gedcom_reverse_patch_and_firewall(self):
@@ -142,6 +145,9 @@ class HarnessTestSuite(unittest.TestCase):
 
         eval_res = st.run_eval()
         self.assertEqual(eval_res["composite_score"], 100.0)
+        self.assertIn("nothing about your research", eval_res["meaning"])
+        with mock.patch.object(st.gh, "audit_gedcom_bytes", return_value={"clean": True, "structure_ok": True}):
+            self.assertEqual(st.run_eval()["pillars"]["gedcom_firewall"], 0.0)
 
 
 if __name__ == "__main__":

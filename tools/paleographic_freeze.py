@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Two-Frontier-Model Paleographic Freeze Gate (schema_version: 2).
+"""The ledger of disputed readings: who has read which passage, and when it is closed (schema_version: 2).
 
-Prevents infinite LLM ink flip-flopping ('model roulette') and sub-frontier tie
-dilution across disputed primary manuscripts:
-- Caps attempts at 1 clean blind read per distinct Tier-1 frontier model family per SHA-256.
-- Blocks sub-frontier (Flash, Haiku, Sonnet, Mini, local) & standalone HTR models from
-  weighing down or tie-diluting Tier-1 flagship readings (--strict-preflight).
-- Auto-freezes unresolved spans after >= 2 distinct Tier-1 families read the same image.
-- Sanitizes blind packets so prior model guesses never leak into second-family prompts.
-- Restricts unfreezing strictly to frontier_advance, better_capture (new SHA-256), or external_evidence.
+Reading the same ink again and again brings new guesses, not new facts. So:
+- Each strong model family reads one picture of a passage once, without seeing the earlier reading.
+- Smaller models and programs for handwriting are refused for a disputed passage (--no-strict-preflight allows them).
+- After two families the passage is closed: `frozen` when they differ, `agreed_not_settled` when they agree.
+  Two readers of one picture are one witness.
+- Only another record settles a passage (`settle`), never another reader.
+- A closed passage opens again for a newer, stronger model (frontier_advance), or for a picture in which the same word is
+  wider in pixels (better_capture).
+- A blind reader gets the place on the page and nothing else (`blind-packet`).
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import secrets
 import sys
 from typing import Any
 
@@ -28,11 +30,20 @@ ALLOWED_ANCHOR_CLASSES = (
     "Class_H",       # External primary witness (deed, will, university matrix, probate)
     "Class_G_I",     # Collateral / flanking acts in same quire, siblings, godparents
     "Class_F",       # Volume metadata, folio stamping, official year bounds
-    "Class_K",       # Chronological arithmetic & same-scribe letter-count checks
+    "Class_K",       # Arithmetic of dates and ages; the shape or number of letters alone is one more look at the picture
     "Class_E_Geom",  # Spatial geometry / bounding-box line connector alignment
 )
 
 ALLOWED_UNFREEZE_GATES = ("frontier_advance", "better_capture", "external_evidence")
+
+STRONG_TIER = "tier_1_sota_paleography"
+OPEN = "needs_second_frontier"
+CLOSED = {
+    "frozen": "two model families read it differently",
+    "agreed_not_settled": "two model families agree, but no other record confirms it",
+    "settled_by_consensus": "two model families agree, but no other record confirms it",  # written by versions before 0.2
+    "settled_by_anchor": "settled by another record",
+}
 
 
 def classify_model(model_id: str) -> tuple[str, str, int]:
@@ -55,7 +66,7 @@ def classify_model(model_id: str) -> tuple[str, str, int]:
     # Family assignment
     if "gemini" in low:
         family = "google-gemini-frontier"
-    elif "claude" in low or "opus" in low or "sonnet" in low or "haiku" in low:
+    elif any(word in low for word in ("claude", "fable", "opus", "sonnet", "haiku")):
         family = "anthropic-claude-frontier"
     elif "gpt" in low or "o3" in low or "o4" in low or "openai" in low:
         family = "openai-gpt-frontier"
@@ -76,42 +87,47 @@ def classify_model(model_id: str) -> tuple[str, str, int]:
     if re.search(r"\b(?:flash|lite|mini|nano|haiku|sonnet|instant|fast|8b|7b)\b", low):
         return family, "tier_2_sub_frontier", 10
 
-    # Explicit Tier-1 flagship generations & rough benchmark rank ordering
+    # Explicit Tier-1 flagship generations & rough benchmark rank ordering. A newer version of a strong line stays strong.
+    found = re.search(r"(?:gemini|opus|claude|gpt)[- ]?(\d{1,2}(?:[.-]\d)?)(?!\d)", low)
+    version = float(found[1].replace("-", ".")) if found else 0.0
     if family == "google-gemini-frontier":
-        if "4" in low and ("neon" in low or "hydrogen" in low or "ultra" in low or "pro" in low):
-            return family, "tier_1_sota_paleography", 45
-        if "3.5" in low or "3.1" in low or "pro" in low:
-            return family, "tier_1_sota_paleography", 35
+        if version >= 5 or version >= 4 and re.search(r"neon|hydrogen|ultra|pro", low):
+            return family, STRONG_TIER, 45
+        if version in (3.1, 3.5) or "pro" in low:
+            return family, STRONG_TIER, 35
         return family, "tier_2_sub_frontier", 15
 
     if family == "anthropic-claude-frontier":
+        if "fable" in low:
+            return family, STRONG_TIER, 44
         if "opus" in low:
-            if "5.5" in low or "5" in low:
-                return family, "tier_1_sota_paleography", 44
-            return family, "tier_1_sota_paleography", 38
+            return family, STRONG_TIER, 44 if version >= 5 else 38
         return family, "tier_2_sub_frontier", 15
 
     if family == "openai-gpt-frontier":
-        if re.search(r"gpt-[567]", low) and "mini" not in low and "nano" not in low:
-            return family, "tier_1_sota_paleography", 43
+        if version >= 5:
+            return family, STRONG_TIER, 43
         if "o3" in low and "mini" not in low:
-            return family, "tier_1_sota_paleography", 37
+            return family, STRONG_TIER, 37
         return family, "tier_2_sub_frontier", 15
 
     return family, "tier_2_sub_frontier", 15
 
 
-def _ledger_path(vault: Path) -> Path:
-    return vault / "Paleographic_Freeze_Ledger.json"
+def ledger_path(vault: Path) -> Path:
+    return hio.require_vault(vault) / "Paleographic_Freeze_Ledger.json"
 
 
 def load_ledger(vault: Path) -> dict[str, Any]:
-    path = _ledger_path(vault)
-    if not path.exists():
+    path = ledger_path(vault)
+    data = hio.read_records(path, "spans", "span_id")
+    if data is None:
         return {"schema_version": 2, "spans": [], "counts_by_status": {}, "total_spans": 0}
-    data = hio.read_json(path, {})
+    for span in data["spans"]:
+        attempts = span.get("frontier_attempts") or []
+        if not isinstance(attempts, list) or not all(isinstance(a, dict) for a in attempts):
+            raise ValueError(f"The readings of {span['span_id']} in {path} are damaged. Repair or restore the file before you go on.")
     data.setdefault("schema_version", 2)
-    data.setdefault("spans", [])
     return data
 
 
@@ -125,7 +141,7 @@ def _recompute_counts(ledger: dict[str, Any]) -> dict[str, Any]:
 
 
 def save_ledger(vault: Path, ledger: dict[str, Any]) -> None:
-    path = _ledger_path(vault)
+    path = ledger_path(vault)
     with hio.file_lock(path):
         _recompute_counts(ledger)
         hio.write_json_atomic(path, ledger)
@@ -138,19 +154,79 @@ def _find_span(ledger: dict[str, Any], span_id: str) -> dict[str, Any] | None:
     return None
 
 
-def _blind_sanitize_scope(scope: str) -> str:
-    """Strip candidate bracketed/quoted readings and model-pass leaks from blind scope descriptions."""
-    text = str(scope or "").strip()
-    text = re.sub(r"\[[^\]]*\]", "[MASKED]", text)
-    text = re.sub(r"['\"“”‘’][^'\"“”‘’]{1,40}['\"“”‘’]", "[MASKED]", text)
-    text = re.sub(
-        r"\b(?:model|pass|gemini|claude|opus|gpt|confidence|score|reading)\b[^,;.]*",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(r"\s{2,}", " ", text).strip(" .;,-")
-    return text or "Disputed handwriting span"
+def _full_sha(value: str, name: str = "image_sha256") -> str:
+    """The hash in one spelling. `ABC...` and `abc...` are the same picture."""
+    low = str(value or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", low):
+        raise ValueError(f"{name} must be a full 64-character hex SHA-256 string")
+    return low
+
+
+def picture_hashes(span: dict[str, Any]) -> set[str]:
+    """Every picture on which this passage was read or cropped, now or earlier."""
+    values = [span.get("image_sha256"), *(a.get("image_sha256") for a in span.get("frontier_attempts") or [])]
+    return {str(value).lower() for value in values if value}
+
+
+def strong_attempts(span: dict[str, Any]) -> list[dict[str, Any]]:
+    return [a for a in span.get("frontier_attempts") or [] if a.get("tier") == STRONG_TIER]
+
+
+def closed_on_picture(ledger: dict[str, Any], image_sha256: str, *, leave_out: tuple[str, ...] = ()) -> list[str]:
+    """IDs of the closed passages on one picture."""
+    return [
+        s["span_id"] for s in ledger["spans"]
+        if s.get("status") in CLOSED and s.get("span_id") not in leave_out and image_sha256.lower() in picture_hashes(s)
+    ]
+
+
+_COUNTED = frozenset("act entry entries line lines row rows column columns page leaf folio word words".split())
+_PLACE_WORDS = _COUNTED | frozenset(
+    "margin half left right top bottom upper lower middle first second third fourth fifth sixth seventh eighth ninth tenth last next "
+    "above below beside between under over side recto verso number in on at of the to from and near".split()
+)
+
+
+def neutral_scope(span: dict[str, Any]) -> str:
+    """Where the passage stands on the page. Names, dates, kinds of event and earlier readings are masked."""
+    text = re.sub(r"\[[^\]]*\]?|['\"“”‘’«»][^'\"“”‘’«»]{1,80}['\"“”‘’«»]", " ", str(span.get("field_scope") or ""))
+    kept: list[str] = []
+    for word in re.findall(r"\w+", text.lower()):
+        after_place = bool(kept) and (kept[-1] in _COUNTED or kept[-1] in {"to", "and"} and kept[-2:-1] != [] and kept[-2].isdigit())
+        fits = after_place and int(word) < 100 if word.isdigit() else word in _PLACE_WORDS
+        if fits or kept[-1:] != ["[MASKED]"]:
+            kept.append(word if fits else "[MASKED]")
+    return " ".join(kept) if any(word in _PLACE_WORDS and len(word) > 3 for word in kept) else "the whole picture"
+
+
+_READER_TALK = frozenset(
+    "claude chatgpt gpt gemini fable opus sonnet haiku neon flash llm ai htr ocr model models reader readers reading readings read pass passes "
+    "opinion opinions consensus frontier family families tier blind high medium low confidence independent independently first second third two "
+    "three both same all pixel pixels image images picture pictures crop crops scan scans enlarged enlargement zoom page and the with from that "
+    "by of on in at to is was it as for a an this these gives gave give says said also result results other another again after new newer latest "
+    "best strong stronger every each no not or but letter letters shape shapes stroke strokes count counts length abbreviation abbreviations "
+    "ink hand handwriting scribe clerk".split()
+)
+
+
+def names_a_record(source_ref: str) -> bool:
+    """False when a "proof" speaks only of a model, a second reading or an agreement."""
+    words = re.findall(r"[^\W\d_]{2,}", source_ref.lower())
+    return any(w not in _READER_TALK and not re.match(r"converge|agree|confirm|unanim|match", w) for w in words)
+
+
+def readings_that_count(span: dict[str, Any], family: str, model_id: str = "") -> list[dict[str, Any]]:
+    """Earlier strong readings by this model family. After a frontier_advance only the later ones count, and those of the same model."""
+    opened = [u.get("attempts_before", 0) for u in span.get("unfreeze_history") or [] if u.get("gate") == "frontier_advance"]
+    return [
+        a for number, a in enumerate(span.get("frontier_attempts") or [])
+        if a.get("tier") == STRONG_TIER and a.get("family") == family
+        and (number >= max(opened, default=0) or str(a.get("model_id", "")).lower() == model_id.lower())
+    ]
+
+
+def _read_on(attempts: list[dict[str, Any]], image_sha256: str) -> bool:
+    return any(str(a.get("image_sha256", "")).lower() == image_sha256 for a in attempts)
 
 
 def check_preflight(
@@ -161,12 +237,15 @@ def check_preflight(
     model_id: str,
     strict_preflight: bool = True,
     require_tier1_peer: bool = False,
+    other_than: tuple[str, ...] = (),
 ) -> dict[str, Any]:
+    """May this model read this passage on this picture? `other_than` names closed passages that are not meant."""
+    image_sha256 = _full_sha(image_sha256)
     family, tier, rank = classify_model(model_id)
     ledger = load_ledger(vault)
     span = _find_span(ledger, span_id)
 
-    if strict_preflight and tier != "tier_1_sota_paleography":
+    if strict_preflight and tier != STRONG_TIER:
         return {
             "eligible": False,
             "reason": f"Model {model_id!r} classified as {tier}; strict-preflight requires tier_1_sota_paleography.",
@@ -176,10 +255,19 @@ def check_preflight(
         }
 
     if span is None:
+        if closed := closed_on_picture(ledger, image_sha256, leave_out=tuple(other_than)):
+            return {
+                "eligible": False,
+                "reason": f"{span_id} is not in the ledger, but this picture holds closed passages: {', '.join(closed)}. If you mean one of them, "
+                "do not reread it. If yours is another passage, name the closed ones with other_than.",
+                "family": family,
+                "tier": tier,
+                "closed_on_this_picture": closed,
+            }
         return {"eligible": True, "reason": "New span eligible for initial Tier-1 reading.", "family": family, "tier": tier, "rank": rank}
 
-    status = span.get("status", "needs_second_frontier")
-    if status in {"frozen", "settled_by_anchor"}:
+    status = span.get("status", OPEN)
+    if status in CLOSED:
         return {
             "eligible": False,
             "reason": f"Span {span_id} is {status!r}; do not reread same pixels. Pivot to an external anchor or unfreeze via 3-gate rule.",
@@ -188,8 +276,8 @@ def check_preflight(
             "status": status,
         }
 
-    attempts = [a for a in span.get("frontier_attempts", []) if a.get("tier") == "tier_1_sota_paleography"]
-    if any(a.get("family") == family and a.get("image_sha256") == image_sha256 for a in attempts):
+    attempts = strong_attempts(span)
+    if _read_on(readings_that_count(span, family, model_id), image_sha256):
         return {
             "eligible": False,
             "reason": f"Family {family!r} already attempted span {span_id} on SHA-256 {image_sha256[:12]} (1-pass-per-family cap).",
@@ -198,7 +286,7 @@ def check_preflight(
             "status": status,
         }
 
-    if require_tier1_peer and attempts and tier != "tier_1_sota_paleography":
+    if require_tier1_peer and attempts and tier != STRONG_TIER:
         return {
             "eligible": False,
             "reason": f"Peer comparison requires a benchmark-comparable Tier-1 flagship model, got {tier}.",
@@ -221,26 +309,28 @@ def record_attempt(
     reading: str,
     technique: str,
     confidence_level: str,
-    confidence_score: float,
     confidence_rationale: str,
+    confidence_score: float | None = None,
+    could_also_be: str = "",
     field_scope: str = "",
     master_path: str = "",
 ) -> dict[str, Any]:
-    if not re.fullmatch(r"[0-9a-fA-F]{64}", image_sha256 or ""):
-        raise ValueError("image_sha256 must be a full 64-character hex SHA-256 string")
+    """Log one reading. The number in `confidence_score` is optional: such numbers stood at 0.9 on wrong years. Name the second candidate instead."""
+    image_sha256 = _full_sha(image_sha256)
     if confidence_level not in {"high", "medium", "low"}:
         raise ValueError("confidence_level must be one of: high, medium, low")
-    if not (0.0 <= confidence_score <= 1.0):
+    if confidence_score is not None and not (0.0 <= confidence_score <= 1.0):
         raise ValueError("confidence_score must be between 0.0 and 1.0")
     if not any(k in (technique or "").lower() for k in ("crop", "clahe", "3x", "6x", "allograph", "folio")):
         raise ValueError("technique must explicitly document cropped/3x/allograph paleographic method")
 
     family, tier, rank = classify_model(model_id)
-    path = _ledger_path(vault)
+    path = ledger_path(vault)
 
     with hio.file_lock(path):
         ledger = load_ledger(vault)
         span = _find_span(ledger, span_id)
+        closed_here = closed_on_picture(ledger, image_sha256) if span is None else []
         if span is None:
             span = {
                 "span_id": span_id,
@@ -249,7 +339,7 @@ def record_attempt(
                 "image_sha256": image_sha256,
                 "master_path": master_path,
                 "field_scope": field_scope,
-                "status": "needs_second_frontier",
+                "status": OPEN,
                 "frontier_attempts": [],
                 "sub_frontier_notes": [],
                 "candidate_readings": [],
@@ -257,7 +347,7 @@ def record_attempt(
             }
             ledger["spans"].append(span)
 
-        if span.get("status") in {"frozen", "settled_by_anchor"}:
+        if span.get("status") in CLOSED:
             raise PermissionError(f"Span {span_id} is {span['status']}; run unfreeze with valid gate first.")
 
         attempt = {
@@ -269,98 +359,108 @@ def record_attempt(
             "reading": reading.strip(),
             "technique": technique.strip(),
             "confidence_level": confidence_level,
-            "confidence_score": round(float(confidence_score), 3),
+            "confidence_score": None if confidence_score is None else round(float(confidence_score), 3),
+            "could_also_be": could_also_be.strip(),
             "confidence_rationale": confidence_rationale.strip(),
             "extracted_at_utc": hio.utc_stamp(),
-            "weighed_in_adjudication": tier == "tier_1_sota_paleography",
+            "weighed_in_adjudication": tier == STRONG_TIER,
         }
 
-        if tier != "tier_1_sota_paleography":
+        if tier != STRONG_TIER:
             span.setdefault("sub_frontier_notes", []).append(attempt)
             _recompute_counts(ledger)
             hio.write_json_atomic(path, ledger)
             return {"span": span, "note": "Logged outside Tier-1 adjudication (weighed_in_adjudication=false)."}
 
-        prior_same_sha = [
-            a for a in span.get("frontier_attempts", [])
-            if a.get("tier") == "tier_1_sota_paleography" and a.get("image_sha256") == image_sha256
-        ]
-        if any(a.get("family") == family for a in prior_same_sha):
+        if _read_on(readings_that_count(span, family, model_id), image_sha256):
             raise PermissionError(f"Family {family} already recorded a pass on SHA-256 {image_sha256[:12]}.")
 
         span.setdefault("frontier_attempts", []).append(attempt)
         if reading.strip() and reading.strip() not in span.setdefault("candidate_readings", []):
             span["candidate_readings"].append(reading.strip())
 
-        # Authoritative default tracks highest benchmark-ranked Tier-1 attempt
-        t1_all = [a for a in span["frontier_attempts"] if a.get("tier") == "tier_1_sota_paleography"]
-        best = max(t1_all, key=lambda a: (int(a.get("benchmark_rank", 0)), float(a.get("confidence_score", 0.0))))
-        span["authoritative_assessment"] = {
-            "default_reading": best["reading"],
-            "model_id": best["model_id"],
-            "confidence_level": best["confidence_level"],
-            "confidence_score": best["confidence_score"],
-            "extracted_at_utc": best["extracted_at_utc"],
-        }
+        # A later, stronger or more confident reading is not a correction. While readings differ there is no default.
+        if len({r.casefold() for r in span["candidate_readings"]}) > 1:
+            span["authoritative_assessment"] = {"default_reading": "", "disputed": True, "candidates": list(span["candidate_readings"])}
+        elif not (span.get("authoritative_assessment") or {}).get("default_reading"):
+            span["authoritative_assessment"] = {
+                "default_reading": attempt["reading"],
+                "disputed": False,
+                "model_id": model_id,
+                "confidence_level": confidence_level,
+                "confidence_score": attempt["confidence_score"],
+                "extracted_at_utc": attempt["extracted_at_utc"],
+            }
 
-        distinct_families = {a["family"] for a in t1_all if a.get("image_sha256") == image_sha256}
-        distinct_readings = {a["reading"].strip().lower() for a in t1_all if a.get("image_sha256") == image_sha256}
-
-        if len(distinct_families) >= 2:
-            if len(distinct_readings) == 1 and best["confidence_level"] == "high":
-                span["status"] = "settled_by_consensus"
-            else:
-                span["status"] = "frozen"
-                span["freeze_reason"] = (
-                    f"Auto-frozen after {len(distinct_families)} distinct Tier-1 frontier families recorded competing/hedged readings on {image_sha256[:12]}."
-                )
-        else:
-            span["status"] = "needs_second_frontier"
+        here = [a for a in strong_attempts(span) if str(a.get("image_sha256", "")).lower() == image_sha256]
+        span["status"] = OPEN
+        if len({a["family"] for a in here}) >= 2:
+            differ = len({a["reading"].strip().casefold() for a in here}) > 1
+            span["status"] = "frozen" if differ else "agreed_not_settled"
+            span["freeze_reason"] = f"{CLOSED[span['status']].capitalize()} (picture {image_sha256[:12]}). Settle it with another record."
 
         _recompute_counts(ledger)
         hio.write_json_atomic(path, ledger)
+        if closed_here:
+            return {"span": span, "note": f"This picture also holds closed passages: {', '.join(closed_here)}. If yours is one of them, this reading does not count."}
         return {"span": span}
 
 
 def generate_blind_packet(vault: Path, *, span_id: str, for_family: str) -> dict[str, Any]:
+    """A request for a second reader. Only `neutral_prompt` and the picture under the name `send_as` may be sent."""
     ledger = load_ledger(vault)
     span = _find_span(ledger, span_id)
     if span is None:
         raise KeyError(f"Unknown span_id: {span_id}")
-    if span.get("status") in {"frozen", "settled_by_anchor"}:
+    if span.get("status") in CLOSED:
         raise PermissionError(f"Span {span_id} is already {span['status']}; no second-family blind pass allowed.")
 
-    attempts = span.get("frontier_attempts", [])
-    if any(a.get("family") == for_family and a.get("image_sha256") == span.get("image_sha256") for a in attempts):
-        raise PermissionError(f"Family {for_family} already ran on span {span_id} ({span.get('image_sha256','')[:12]}).")
+    current = str(span.get("image_sha256", "")).lower()
+    if _read_on(readings_that_count(span, for_family), current):
+        raise PermissionError(f"Family {for_family} already ran on span {span_id} ({current[:12]}).")
 
-    clean_scope = _blind_sanitize_scope(span.get("field_scope", ""))
+    scope = neutral_scope(span)
     return {
+        "neutral_prompt": (
+            f"Transcribe what you see in this picture, line by line, exactly as written. Place: {scope}. "
+            "Put doubtful letters in [brackets]. For each doubtful word or number write what else it could be, and compare it with "
+            "3 clear words by the same hand. Write \"not stated\" where you expect something that is not there. "
+            "Rate each line: high, medium or low."
+        ),
+        "send_as": f"passage-{secrets.token_hex(4)}.png",
+        "keep_to_yourself": "Send only neutral_prompt and the picture, saved under the name in send_as. Every other field gives something away.",
         "span_id": span_id,
         "for_family": for_family,
         "source_id": span.get("source_id", ""),
         "image_id": span.get("image_id", ""),
-        "image_sha256": span.get("image_sha256", ""),
+        "image_sha256": current,
         "master_path": span.get("master_path", ""),
-        "blind_scope": clean_scope,
+        "blind_scope": scope,
         "field_scope_sanitized": True,
-        "neutral_prompt": (
-            f"Inspect ONLY the provided unannotated archival image ({span.get('image_id', 'folio')}) "
-            f"for {clean_scope}. Quote 3 legible same-scribe words for tricky glyphs, transcribe the literal ink "
-            "keeping uncertain letters in [brackets], separate modern spelling, and rate ink confidence (high/medium/low)."
-        ),
     }
 
 
 def settle_by_anchor(vault: Path, *, span_id: str, anchor_class: str, reading: str, source_ref: str, notes: str = "") -> dict[str, Any]:
+    """Close a passage with another record. The agreement of a second reader is refused as proof."""
     if anchor_class not in ALLOWED_ANCHOR_CLASSES:
         raise ValueError(f"anchor_class must be one of {ALLOWED_ANCHOR_CLASSES}")
-    path = _ledger_path(vault)
+    if not reading.strip():
+        raise ValueError("Give the reading that the other record settles.")
+    if not names_a_record(source_ref):
+        raise ValueError(
+            f"{source_ref.strip()!r} names a reader or an agreement, not a record. Two readers of one picture are one witness. "
+            "Name the other act, the dates before and after it in the book, or the sharper picture."
+        )
+    path = ledger_path(vault)
     with hio.file_lock(path):
         ledger = load_ledger(vault)
         span = _find_span(ledger, span_id)
         if span is None:
             raise KeyError(f"Unknown span_id: {span_id}")
+        if anchor_class == "Class_H" and any(sha in source_ref.lower() for sha in picture_hashes(span)):
+            raise ValueError("Class_H needs another record. This source is the picture of the passage itself.")
+        if span.get("anchor_resolution"):
+            span.setdefault("earlier_resolutions", []).append(span["anchor_resolution"])
         span["status"] = "settled_by_anchor"
         span["anchor_resolution"] = {
             "anchor_class": anchor_class,
@@ -369,37 +469,53 @@ def settle_by_anchor(vault: Path, *, span_id: str, anchor_class: str, reading: s
             "notes": notes.strip(),
             "settled_utc": hio.utc_stamp(),
         }
+        span["authoritative_assessment"] = {"default_reading": reading.strip(), "settled_by": source_ref.strip(), "disputed": False}
         _recompute_counts(ledger)
         hio.write_json_atomic(path, ledger)
         return span
 
 
-def unfreeze_span(vault: Path, *, span_id: str, gate: str, justification: str, new_image_sha256: str = "") -> dict[str, Any]:
+def unfreeze_span(
+    vault: Path, *, span_id: str, gate: str, justification: str, new_image_sha256: str = "", word_px_before: int = 0, word_px_now: int = 0
+) -> dict[str, Any]:
+    """Open a closed passage for one more reading. Its earlier status and resolution stay in the history."""
     if gate not in ALLOWED_UNFREEZE_GATES:
         raise ValueError(f"gate must be one of {ALLOWED_UNFREEZE_GATES}")
     if len((justification or "").strip()) < 10:
         raise ValueError("Provide a concrete justification explaining benchmark/capture/external grounds.")
-    path = _ledger_path(vault)
+    if gate == "external_evidence":
+        raise ValueError("Another record settles a passage; it does not open it for a new reading. Use settle with the anchor class, the reading and the source, so that the proof is kept.")
+    if gate == "better_capture" and not 0 < word_px_before < word_px_now:
+        raise ValueError(
+            "A better picture shows the same word wider in pixels. Measure one word of the passage in both pictures and give "
+            "--word-px-before and --word-px-now; the second must be larger. A file with another hash can be a copy of the same picture."
+        )
+    path = ledger_path(vault)
     with hio.file_lock(path):
         ledger = load_ledger(vault)
         span = _find_span(ledger, span_id)
         if span is None:
             raise KeyError(f"Unknown span_id: {span_id}")
-        if span.get("status") != "frozen":
-            raise ValueError(f"Span {span_id} is {span.get('status')}, not frozen.")
+        status = span.get("status")
+        if status not in CLOSED and gate != "better_capture":
+            raise ValueError(f"Span {span_id} is {status}, not closed.")
         if gate == "better_capture":
-            if not re.fullmatch(r"[0-9a-fA-F]{64}", new_image_sha256 or ""):
-                raise ValueError("better_capture requires a new 64-hex --new-image-sha256")
-            if new_image_sha256.lower() == str(span.get("image_sha256", "")).lower():
+            sha = _full_sha(new_image_sha256, "better_capture requires a new --new-image-sha256; it")
+            if sha in picture_hashes(span):
                 raise ValueError("better_capture rejects the same image SHA-256")
-            span["image_sha256"] = new_image_sha256
-        span["status"] = "needs_second_frontier" if gate != "external_evidence" else "settled_by_anchor"
+            span["image_sha256"] = sha
         span.setdefault("unfreeze_history", []).append({
             "gate": gate,
             "justification": justification.strip(),
-            "new_image_sha256": new_image_sha256 or None,
+            "new_image_sha256": new_image_sha256.strip().lower() or None,
+            "word_px": [word_px_before, word_px_now] if gate == "better_capture" else None,
+            "earlier_status": status,
+            "attempts_before": len(span.get("frontier_attempts") or []),
             "unfrozen_utc": hio.utc_stamp(),
         })
+        span["status"] = OPEN
+        if span.get("anchor_resolution"):
+            span.setdefault("earlier_resolutions", []).append(span.pop("anchor_resolution"))
         _recompute_counts(ledger)
         hio.write_json_atomic(path, ledger)
         return span
@@ -416,8 +532,10 @@ def audit_drift(vault: Path) -> dict[str, Any]:
         status = sp.get("status", "")
         if not sp.get("source_id"):
             issues.append({"span_id": sid, "issue": "missing source_id"})
-        if status == "needs_second_frontier":
-            tried = {a.get("family") for a in sp.get("frontier_attempts", []) if a.get("tier") == "tier_1_sota_paleography"}
+        if status == "settled_by_anchor" and not names_a_record(str((sp.get("anchor_resolution") or {}).get("source_ref", ""))):
+            issues.append({"span_id": sid, "issue": "called settled, but the proof is only another reader; it needs another record"})
+        if status == OPEN:
+            tried = {a.get("family") for a in sp.get("frontier_attempts", []) if a.get("tier") == STRONG_TIER}
             for fam in families:
                 if fam not in tried:
                     by_family_backlog.setdefault(fam, []).append(sid)
@@ -431,15 +549,16 @@ def audit_drift(vault: Path) -> dict[str, Any]:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Two-Frontier-Model Paleographic Freeze Gate (--vault PATH accepted anywhere)")
+    p = argparse.ArgumentParser(prog="archivist paleo", description="Disputed readings: who has read a passage, and whether it is closed (--vault PATH accepted anywhere).")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     ck = sub.add_parser("check")
     ck.add_argument("--span-id", required=True)
     ck.add_argument("--image-sha256", required=True)
     ck.add_argument("--model", required=True)
-    ck.add_argument("--strict-preflight", action="store_true")
+    ck.add_argument("--strict-preflight", action=argparse.BooleanOptionalAction, default=True, help="Refuse every model that is not among the strongest readers. This is the default.")
     ck.add_argument("--require-tier1-peer", action="store_true")
+    ck.add_argument("--other-than", action="append", default=[], metavar="SPAN", help="Closed passage on this picture that is not meant.")
 
     rec = sub.add_parser("record-attempt")
     rec.add_argument("--span-id", required=True)
@@ -450,8 +569,9 @@ def _build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--reading", required=True)
     rec.add_argument("--technique", required=True)
     rec.add_argument("--confidence-level", required=True, choices=["high", "medium", "low"])
-    rec.add_argument("--confidence-score", required=True, type=float)
-    rec.add_argument("--confidence-rationale", required=True)
+    rec.add_argument("--confidence-rationale", required=True, help="Which letters are clear, which are not.")
+    rec.add_argument("--could-also-be", default="", metavar="TEXT", help="The second candidate, for example the other year that these letters allow.")
+    rec.add_argument("--confidence-score", type=float, help="Optional number from 0 to 1. It proves nothing.")
     rec.add_argument("--field-scope", default="")
     rec.add_argument("--master-path", default="")
 
@@ -471,7 +591,9 @@ def _build_parser() -> argparse.ArgumentParser:
     uf.add_argument("--span-id", required=True)
     uf.add_argument("--gate", required=True, choices=list(ALLOWED_UNFREEZE_GATES))
     uf.add_argument("--justification", required=True)
-    uf.add_argument("--new-image-sha256", default="")
+    uf.add_argument("--new-image-sha256", default="", help="For better_capture: hash of the sharper picture.")
+    uf.add_argument("--word-px-before", type=int, default=0, metavar="PIXELS", help="For better_capture: width of one word of the passage in the old picture.")
+    uf.add_argument("--word-px-now", type=int, default=0, metavar="PIXELS", help="Width of the same word in the new picture.")
 
     ls = sub.add_parser("list")
     ls.add_argument("--status", default="")
@@ -483,6 +605,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+@hio.refusals_as_text
 def main(argv: list[str] | None = None) -> int:
     vault_raw, clean_argv = hio.extract_vault_arg(argv)
     args = _build_parser().parse_args(clean_argv)
@@ -496,8 +619,9 @@ def main(argv: list[str] | None = None) -> int:
             model_id=args.model,
             strict_preflight=args.strict_preflight,
             require_tier1_peer=args.require_tier1_peer,
+            other_than=tuple(args.other_than),
         )
-        print(json.dumps(res, indent=2))
+        print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("eligible") else 2
 
     if args.cmd == "record-attempt":
@@ -513,6 +637,7 @@ def main(argv: list[str] | None = None) -> int:
             confidence_level=args.confidence_level,
             confidence_score=args.confidence_score,
             confidence_rationale=args.confidence_rationale,
+            could_also_be=args.could_also_be,
             field_scope=args.field_scope,
             master_path=args.master_path,
         )
@@ -543,6 +668,8 @@ def main(argv: list[str] | None = None) -> int:
             gate=args.gate,
             justification=args.justification,
             new_image_sha256=args.new_image_sha256,
+            word_px_before=args.word_px_before,
+            word_px_now=args.word_px_now,
         )
         print(json.dumps(sp, indent=2, ensure_ascii=False))
         return 0
@@ -554,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.status and sp.get("status") != args.status:
                 continue
             if args.eligible_for:
-                tried = {a.get("family") for a in sp.get("frontier_attempts", []) if a.get("tier") == "tier_1_sota_paleography"}
+                tried = {a.get("family") for a in sp.get("frontier_attempts", []) if a.get("tier") == STRONG_TIER}
                 if args.eligible_for in tried:
                     continue
             out.append({

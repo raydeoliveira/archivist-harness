@@ -10,35 +10,66 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 TOOLS_DIR = ROOT_DIR / "tools"
-if str(TOOLS_DIR) not in sys.path:
-    sys.path.insert(0, str(TOOLS_DIR))
+sys.path[:0] = [str(folder) for folder in (TOOLS_DIR, ROOT_DIR) if str(folder) not in sys.path]
 
 from archivist_harness import __version__  # noqa: E402
 from archivist_harness import mcp_server as mcp  # noqa: E402
 import gedcom_history as gh  # noqa: E402
 import harness_io as hio  # noqa: E402
 import init_vault as iv  # noqa: E402
+import lessons as ls  # noqa: E402
 import paleo_crop as pc  # noqa: E402
 import paleographic_freeze as pf  # noqa: E402
+import preflight as gate  # noqa: E402
+import quote_check as qc  # noqa: E402
 import research_tasks as rt  # noqa: E402
 import steward as st  # noqa: E402
+import tree_check as tc  # noqa: E402
 import vault_index as vi  # noqa: E402
 
+# Commands that have their own options: `archivist NAME --help` shows them.
+FORWARDED = {
+    "before": gate.main, "tree-check": tc.main, "lessons": ls.main, "gedcom": gh.main, "task": rt.main, "paleo": pf.main,
+    "crop": pc.main, "steward": st.main, "quote-check": qc.main,
+}
+TAKES_JSON = {"before", "tree-check", "lessons", "quote-check"}
+TAKES_VAULT = {"before", "task", "paleo", "crop", "steward"}
 
 CLI_COMMANDS: list[dict[str, str]] = [
-    {"name": "mcp", "summary": "Run newline-delimited stdio JSON-RPC 2.0 MCP server (12 tools, 4 prompts, 4 resources)."},
-    {"name": "init", "summary": "Initialize a local genealogy vault (optionally with --demo data)."},
-    {"name": "search", "summary": "Search the vault with CJK/Latin SQLite FTS5 + archive-trap checks."},
-    {"name": "traps", "summary": "Check a query or shelfmark against known archival catalog indexing traps."},
-    {"name": "classify-model", "summary": "Classify a model ID into family, paleographic tier, and rank."},
-    {"name": "audit-gedcom", "summary": "Audit a GEDCOM file for pointer/cycle/CONC-UTF8/Living-Shield issues."},
-    {"name": "playbook", "summary": "Print a bundled evidence, paleography, model-routing, or regional archive playbook."},
-    {"name": "paleo", "summary": "Forward directly to tools/paleographic_freeze.py subcommands."},
-    {"name": "crop", "summary": "Forward directly to tools/paleo_crop.py subcommands."},
-    {"name": "gedcom", "summary": "Forward directly to tools/gedcom_history.py subcommands."},
-    {"name": "task", "summary": "Forward directly to tools/research_tasks.py subcommands."},
-    {"name": "steward", "summary": "Forward directly to tools/steward.py subcommands."},
+    {"name": "init", "summary": "Make a local genealogy vault (with --demo: sample data).", "example": "archivist init --vault vault --demo"},
+    {"name": "lessons", "summary": "The few rules that matter for one step: search, read, link, write, publish or handoff.",
+     "example": "archivist lessons --step read"},
+    {"name": "before", "summary": "A gate to run before a risky step: search, read, link, write or publish. Answers GO (0), STOP (2) or ASK (3).",
+     "example": "archivist before search --register CNT14/3 --years 1700-1710 --person 'Rosa Papoila'"},
+    {"name": "tree-check", "summary": "Probable errors in a GEDCOM file: children on the wrong marriage, copied dates, impossible ages, duplicates, living people.",
+     "example": "archivist tree-check vault/sample_tree.ged"},
+    {"name": "quote-check", "summary": "Compare quotations in a note, a report or a tree with the text that you typed from the page.",
+     "example": "archivist quote-check --page typed_page.txt --quote 'filho de Tomé Papoila'"},
+    {"name": "search", "summary": "Search the vault (Latin and Chinese text) and check for known shelf-code traps.",
+     "example": "archivist search 'Silva 1824' --vault vault"},
+    {"name": "task", "summary": "Reserve, checkpoint and close work, so that two agents never do the same: claim, checkpoint, release, reconcile-expired, status.",
+     "example": "archivist task claim --owner ana --question 'Baptisms 1700-1710' --resource register:CNT14/3"},
+    {"name": "paleo", "summary": "Log readings of old handwriting and close disputed passages: check, record-attempt, blind-packet, settle, unfreeze, list, summary, audit-drift.",
+     "example": "archivist paleo summary --vault vault"},
+    {"name": "crop", "summary": "Enlarged crops of page pictures (needs Pillow): crop, materialize; and audit-storage, which finds files that do not belong in the vault.",
+     "example": "archivist crop audit-storage --vault vault"},
+    {"name": "gedcom", "summary": "Undo files and checks for a new version of a tree: create-patch, verify-patch, audit-gedcom, stage-b-preflight.",
+     "example": "archivist gedcom audit-gedcom vault/sample_tree.ged"},
+    {"name": "audit-gedcom", "summary": "Short form of `gedcom audit-gedcom`: broken links, loops, cut letters, and with --public-check living people.",
+     "example": "archivist audit-gedcom vault/sample_tree.ged --public-check"},
+    {"name": "steward", "summary": "Look after the vault: audit, dream (writes a daily report), eval (tests the harness itself).", "example": "archivist steward audit --vault vault"},
+    {"name": "traps", "summary": "Check a text for shelf codes that are known to be wrong for a place.", "example": "archivist traps 'Liceia MMV07'"},
+    {"name": "classify-model", "summary": "Is this AI model strong enough to read old handwriting?", "example": "archivist classify-model claude-fable-5-2"},
+    {"name": "playbook", "summary": "Print a guide: evidence, handwriting, choice of model, or regional archives.", "example": "archivist playbook evidence_protocol"},
+    {"name": "mcp", "summary": f"Run the local MCP server on stdio ({len(mcp.TOOLS)} tools, {len(mcp.PROMPTS)} prompts, {len(mcp.RESOURCES)} resources).",
+     "example": "archivist mcp"},
 ]
+EXIT_CODES = {
+    "0": "done, or GO",
+    "1": "done, and problems were found",
+    "2": "STOP, refused or not possible; the reason is printed",
+    "3": "ASK: a person must decide",
+}
 
 
 def describe_manifest() -> dict[str, Any]:
@@ -51,7 +82,7 @@ def describe_manifest() -> dict[str, Any]:
         "mcp_tools": [{"name": t["name"], "title": t["title"], "annotations": t["annotations"]} for t in mcp.TOOLS],
         "mcp_prompts": [p["name"] for p in mcp.PROMPTS],
         "mcp_resources": [r["uri"] for r in mcp.RESOURCES],
-        "exit_codes": {"0": "success", "1": "runtime error", "2": "validation or policy block"},
+        "exit_codes": EXIT_CODES,
     }
 
 
@@ -59,6 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="archivist",
         description="Evidence-first AI genealogy CLI and local stdio MCP server.",
+        epilog="Exit codes: " + "; ".join(f"{code} = {meaning}" for code, meaning in EXIT_CODES.items()) + ".",
     )
     p.add_argument("--version", action="store_true", help="Print package version and exit.")
     p.add_argument("--describe", action="store_true", help="Print machine-readable command & MCP capability schema.")
@@ -68,12 +100,12 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("mcp", help="Run newline-delimited JSON-RPC 2.0 MCP server on stdio.")
 
     p_init = sub.add_parser("init", help="Initialize a local genealogy vault.")
-    p_init.add_argument("--vault", default="vault")
+    p_init.add_argument("--vault", default=hio.default_vault())
     p_init.add_argument("--demo", action="store_true")
 
     p_search = sub.add_parser("search", help="Search the local vault SQLite FTS5 index.")
     p_search.add_argument("query")
-    p_search.add_argument("--vault", default="vault")
+    p_search.add_argument("--vault", default=hio.default_vault())
     p_search.add_argument("--limit", type=int, default=8)
     p_search.add_argument("--rebuild", action="store_true")
 
@@ -86,26 +118,42 @@ def _build_parser() -> argparse.ArgumentParser:
     p_aud = sub.add_parser("audit-gedcom", help="Audit a GEDCOM file offline.")
     p_aud.add_argument("gedcom")
     p_aud.add_argument("--public-check", action="store_true")
-    p_aud.add_argument("--living-cutoff", type=int, default=1925)
+    p_aud.add_argument("--living-cutoff", type=int, metavar="YEAR")
 
     p_pb = sub.add_parser("playbook", help="Read a bundled protocol or regional playbook.")
     p_pb.add_argument("topic", choices=sorted(mcp.PLAYBOOK_TOPICS.keys()))
     p_pb.add_argument("--section", default="")
 
-    for fwd_name in ("paleo", "crop", "gedcom", "task", "steward"):
-        sub.add_parser(fwd_name, help=f"Forward remaining arguments to {fwd_name} CLI.")
+    summaries = {c["name"]: c["summary"] for c in CLI_COMMANDS}
+    for name in FORWARDED:
+        sub.add_parser(name, help=summaries[name].replace("%", "%%"))
     return p
 
 
-def _forward_tool(cmd: str, rest: list[str]) -> int:
-    mapping = {"paleo": pf.main, "crop": pc.main, "gedcom": gh.main, "task": rt.main, "steward": st.main}
-    return int(mapping[cmd](rest))
+def _forwarded(raw: list[str]) -> tuple[str, list[str]] | None:
+    """The command and its arguments. --json and --vault may stand before the command as well."""
+    lead = list(raw)
+    options: list[str] = []
+    while lead and lead[0] not in FORWARDED:
+        if lead[0] == "--json" or lead[0].startswith("--vault="):
+            options.append(lead.pop(0))
+        elif lead[0] == "--vault" and len(lead) > 1:
+            options.append(f"--vault={lead[1]}")
+            del lead[:2]
+        else:
+            return None
+    if not lead:
+        return None
+    name, rest = lead[0], lead[1:]
+    rest += [o for o in options if name in (TAKES_JSON if o == "--json" else TAKES_VAULT)]
+    return name, rest
 
 
+@hio.refusals_as_text
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
-    if raw and raw[0] in {"paleo", "crop", "gedcom", "task", "steward"}:
-        return _forward_tool(raw[0], raw[1:])
+    if call := _forwarded(raw):
+        return int(FORWARDED[call[0]](call[1]))
 
     parser = _build_parser()
     args = parser.parse_args(raw)
@@ -120,14 +168,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
     if args.cmd == "mcp":
-        return mcp.serve()
+        return mcp.main()
     if args.cmd == "init":
         res = iv.initialize_vault(Path(args.vault), demo=args.demo)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
     if args.cmd == "search":
-        v = Path(args.vault)
-        if args.rebuild or not vi.db_path_for(v).exists():
+        v = hio.require_vault(Path(args.vault))
+        if args.rebuild:
             vi.build_index(v)
         print(json.dumps(vi.search_vault(v, args.query, limit=args.limit), indent=2, ensure_ascii=False))
         return 0
@@ -142,10 +190,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "audit-gedcom":
         rep = gh.audit_gedcom(Path(args.gedcom), public_check=args.public_check, living_cutoff_year=args.living_cutoff)
         print(json.dumps(rep, indent=2, ensure_ascii=False))
-        return 0 if rep["clean"] else 2
+        return gh.audit_exit_code(rep)
     if args.cmd == "playbook":
         rel, _ = mcp.PLAYBOOK_TOPICS[args.topic]
-        content = hio.resolve_asset(rel).read_text(encoding="utf-8")
+        content = hio.read_text_verified(hio.resolve_asset(rel))
         if args.section:
             content = mcp._filter_markdown_sections(content, args.section)
         print(content)
@@ -154,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def mcp_main() -> int:
-    return mcp.serve()
+    return mcp.main()
 
 
 if __name__ == "__main__":

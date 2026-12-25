@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 from typing import Any
@@ -22,22 +23,23 @@ import research_tasks as rt  # noqa: E402
 import vault_index as vi  # noqa: E402
 
 
+def _is_entered(note: Path) -> bool:
+    """A finding counts as entered in the tree when its first lines hold "Status: entered", or its name "integrated"."""
+    if "integrated" in note.name.lower():
+        return True
+    head = "\n".join(hio.read_text_verified(note).splitlines()[:20])
+    return bool(re.search(r"^[\s*_#-]*status[\s*_]*:[\s*_]*(?:entered|integrated)\b", head, re.IGNORECASE | re.MULTILINE))
+
+
 def run_audit(vault: Path) -> dict[str, Any]:
     task_rep = rt.get_status(vault)
     freeze_rep = pf.audit_drift(vault)
     storage_rep = pc.audit_storage(vault)
     idx_rep = vi.verify_index(vault) if vi.db_path_for(vault).exists() else {"ok": False, "reason": "index not built"}
 
-    unintegrated: list[str] = []
-    stage_a_dir = vault / "stage_a"
-    if stage_a_dir.exists():
-        for f in sorted(stage_a_dir.rglob("*.md")):
-            if "integrated" not in f.name.lower():
-                unintegrated.append(str(f.relative_to(vault)))
+    unintegrated = [str(f.relative_to(vault)) for f in sorted((vault / "stage_a").rglob("*.md")) if not _is_entered(f)]
 
-    claims_path = vault / "claims.json"
-    claims_data = hio.read_json(claims_path, {"claims": []})
-    claims = claims_data.get("claims", [])
+    claims = (hio.read_records(vault / "claims.json", "claims", "claim_id") or {"claims": []})["claims"]
     open_gaps = [
         {"claim_id": c.get("claim_id"), "title": c.get("title"), "status": c.get("status")}
         for c in claims
@@ -70,7 +72,7 @@ def write_dream_report(vault: Path) -> dict[str, Any]:
         f"- **Vault:** `{vault.name}`",
         f"- **Health issues:** `{audit['issues_total']}`",
         f"- **Active / Expired leases:** `{len(audit['tasks']['active'])}` active, `{len(audit['tasks']['expired'])}` expired",
-        f"- **Unintegrated Stage A notes:** `{len(audit['unintegrated_stage_a'])}`",
+        f"- **Stage A notes without the line \"Status: entered\":** `{len(audit['unintegrated_stage_a'])}`",
         f"- **Open proof gaps:** `{len(audit['open_proof_gaps'])}`",
         f"- **Paleographic blind queue by model family:** `{json.dumps(audit['paleography']['eligible_second_frontier_by_family'])}`",
         "",
@@ -83,12 +85,12 @@ def write_dream_report(vault: Path) -> dict[str, Any]:
         lines.append("- Zero open proof gaps logged.")
 
     out_md = vault / "Daily_Steward_Dream_Report.md"
-    out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    hio.write_text_atomic(out_md, "\n".join(lines) + "\n", allow_shrink=True)
     return {"report_path": str(out_md), "audit": audit}
 
 
 def run_eval() -> dict[str, Any]:
-    """Run deterministic self-evaluation across synthetic vault retrieval, freeze gates, and GEDCOM firewall."""
+    """Test the tools themselves on an invented vault: search, closed passages, the blind packet and the check of a tree."""
     import init_vault as iv  # noqa: E402
 
     with tempfile.TemporaryDirectory(prefix="archivist_eval_") as tmp:
@@ -118,45 +120,46 @@ def run_eval() -> dict[str, Any]:
         pkt = pf.generate_blind_packet(root, span_id="SPAN-DEMO-01", for_family="anthropic-claude-frontier")
         no_leak = "[MASKED]" in pkt["blind_scope"] and "ousa" not in json.dumps(pkt)
 
-        # GEDCOM firewall & reverse patch check
-        ged_ok = gh.audit_gedcom(root / "sample_tree.ged", public_check=True)["clean"]
+        # The invented tree passes, and with a person who may be living it does not
+        tree = hio.read_verified(root / "sample_tree.ged")
+        living = tree.replace(b"0 TRLR", b"0 @LIVING@ INDI\n1 NAME Rui /Melro/\n1 BIRT\n2 DATE 2001\n0 TRLR")
+        good, bad = (gh.audit_gedcom_bytes(raw, public_check=True) for raw in (tree, living))
+        ged_ok = good["clean"] and not bad["structure_ok"]
 
         pillars = {
             "retrieval_hit1_and_traps": round(100.0 * hit1 / len(queries), 2),
             "paleographic_anti_dilution": 100.0 if not sub_check["eligible"] else 0.0,
-            "blind_packet_zero_leak": 100.0 if no_leak else 0.0,
+            "blind_packet": 100.0 if no_leak else 0.0,
             "gedcom_firewall": 100.0 if ged_ok else 0.0,
         }
         composite = round(sum(pillars.values()) / len(pillars), 2)
-        return {"composite_score": composite, "pillars": pillars}
+        meaning = "A test of the tools on an invented vault. It says nothing about your research."
+        return {"composite_score": composite, "meaning": meaning, "pillars": pillars}
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Daily Steward audit, Dream report, and self-eval")
+    p = argparse.ArgumentParser(prog="archivist steward", description="Daily Steward audit, Dream report, and self-eval (--vault PATH accepted anywhere)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("audit")
-    a.add_argument("--vault", default="vault")
-    a.add_argument("--fail-on-issues", action="store_true")
+    a = sub.add_parser("audit", help="Exit 0: no problems. Exit 1: problems were found.")
+    a.add_argument("--fail-on-issues", action="store_true", help="Exit 2 instead of 1 when there are problems.")
 
-    d = sub.add_parser("dream")
-    d.add_argument("--vault", default="vault")
+    sub.add_parser("dream")
 
     sub.add_parser("eval")
     return p
 
 
+@hio.refusals_as_text
 def main(argv: list[str] | None = None) -> int:
     vault_raw, clean_argv = hio.extract_vault_arg(argv)
     args = _build_parser().parse_args(clean_argv)
     if args.cmd == "audit":
         rep = run_audit(Path(vault_raw).resolve())
-        print(json.dumps(rep, indent=2))
-        if args.fail_on_issues and rep["issues_total"] > 0:
-            return 2
-        return 0
+        print(json.dumps(rep, indent=2, ensure_ascii=False))
+        return 0 if not rep["issues_total"] else 2 if args.fail_on_issues else 1
     if args.cmd == "dream":
-        print(json.dumps(write_dream_report(Path(vault_raw).resolve()), indent=2))
+        print(json.dumps(write_dream_report(Path(vault_raw).resolve()), indent=2, ensure_ascii=False))
         return 0
     if args.cmd == "eval":
         res = run_eval()

@@ -1,29 +1,37 @@
 #!/usr/bin/env python3
-"""Local SQLite FTS5 weighted archival search index with CJK & GEDCOM CONC support.
+"""Local search in a vault: SQLite FTS5 over notes, tables, GEDCOM files and file names.
 
-Indexes text/markdown/JSON/GEDCOM content and filenames locally, boosts primary
-dossiers above operational clutter, rejoins GEDCOM CONC UTF-8 continuations cleanly
-in memory without altering source bytes, tokenizes CJK runs, and warns on archive traps.
-Pure Python 3 standard library only.
+- The index follows the files: every search first adds new and changed files and drops deleted ones.
+- A search never answers "0 results" when it could not search. A broken index is an error, and files that were left out
+  are named in `not_searched`.
+- GEDCOM files are indexed record by record, other texts in overlapping blocks of 60 lines. Accents do not matter.
+  Chinese text is indexed in pieces of one to four characters.
+Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
 import sys
 import unicodedata
-from typing import Any
+from typing import Any, Iterator
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
+import gedcom_model as gm  # noqa: E402
 import harness_io as hio  # noqa: E402
 
-TEXT_EXTS = {".md", ".txt", ".json", ".ged", ".csv", ".tsv"}
-MAX_TEXT_BYTES = 16 * 1024 * 1024
-CJK_RE = re.compile(r"[\u4e00-\u9fff]{2,}")
+TEXT_EXTS = {".md", ".txt", ".json", ".ged", ".gedcom", ".csv", ".tsv"}
+MAX_TEXT_BYTES = 64 * 1024 * 1024  # a tree is always indexed, whatever its size
+BLOCK_LINES, BLOCK_STEP = 60, 50
+CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]+")
+LAYOUT = 2  # raise this number when the tables change; an index with another number is built again
+_REBUILD = "Build it again: archivist search QUERY --rebuild"
 
 
 def fold_accents(text: str) -> str:
@@ -33,15 +41,10 @@ def fold_accents(text: str) -> str:
 
 def augment_cjk_tokens(text: str) -> str:
     """Emit overlapping 1..4 char CJK substrings alongside original text for SQLite FTS5."""
-    extras: list[str] = []
-    for run in CJK_RE.findall(text):
-        n = len(run)
-        for length in range(1, min(5, n + 1)):
-            for i in range(0, n - length + 1):
-                extras.append(run[i : i + length])
-    if not extras:
-        return text
-    return text + "\n" + " ".join(extras[:2000])
+    pieces = dict.fromkeys(
+        run[i:i + length] for run in CJK_RE.findall(text) for length in range(1, min(4, len(run)) + 1) for i in range(len(run) - length + 1)
+    )
+    return text + "\n" + " ".join(pieces) if pieces else text
 
 
 def split_filename_words(rel_path: str) -> str:
@@ -50,19 +53,6 @@ def split_filename_words(rel_path: str) -> str:
     stem = re.sub(r"([A-Za-z])(\d)", r"\1 \2", stem)
     stem = re.sub(r"(\d)([A-Za-z])", r"\1 \2", stem)
     return fold_accents(stem)
-
-
-def join_gedcom_conc(raw_bytes: bytes) -> str:
-    """Rejoin GEDCOM CONC continuations cleanly BEFORE UTF-8 decoding."""
-    lines = raw_bytes.splitlines()
-    joined: list[bytes] = []
-    for line in lines:
-        m = re.match(rb"^\d+\s+CONC\s?(.*)$", line)
-        if m and joined:
-            joined[-1] = joined[-1] + m.group(1)
-        else:
-            joined.append(line)
-    return b"\n".join(joined).decode("utf-8", errors="replace")
 
 
 def classify_tier(rel_path: str) -> tuple[str, float]:
@@ -81,176 +71,284 @@ def db_path_for(vault: Path) -> Path:
     return vault / "research_index.sqlite"
 
 
-def build_index(vault: Path) -> dict[str, Any]:
-    db_file = db_path_for(vault)
-    if db_file.exists():
-        db_file.unlink()
+@dataclass(frozen=True)
+class Block:
+    """A piece of a file that is found as one: a GEDCOM record or some lines of a note."""
 
-    conn = sqlite3.connect(str(db_file))
+    line: int
+    text: str
+
+
+def _gedcom_blocks(raw: bytes) -> Iterator[Block]:
+    """One block for each level-0 record, with CONC lines joined, at its true line number."""
+    text, _ = gm.decode_gedcom(raw)
+    first, lines = 1, []
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.startswith("0 ") and lines:
+            yield Block(first, "\n".join(lines))
+            first, lines = number, []
+        joined = re.match(r"\s*\d+\s+CONC ?(.*)$", line)
+        if joined and lines:
+            lines[-1] += joined[1]
+        else:
+            lines.append(line)
+    if lines:
+        yield Block(first, "\n".join(lines))
+
+
+def _text_blocks(raw: bytes) -> Iterator[Block]:
     try:
-        conn.execute(
-            """
-            CREATE VIRTUAL TABLE search USING fts5(
-                relpath,
-                filename_tokens,
-                role,
-                body,
-                start_line UNINDEXED,
-                tier_weight UNINDEXED
-            )
-            """
-        )
-        conn.execute(
-            "CREATE TABLE meta (relpath TEXT PRIMARY KEY, sha256 TEXT, bytes INTEGER, role TEXT)"
-        )
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", errors="replace")
+    lines = text.splitlines()
+    for start in range(0, len(lines), BLOCK_STEP):
+        yield Block(start + 1, "\n".join(lines[start:start + BLOCK_LINES]))
+        if start + BLOCK_LINES >= len(lines):
+            return
 
-        files_indexed = 0
-        chunks_indexed = 0
-        for f in sorted(vault.rglob("*")):
-            if not f.is_file() or f.name.endswith(".lock") or f.name.startswith("."):
-                continue
-            if f == db_file or f.name.endswith(".sqlite") or ".git" in f.parts:
-                continue
-            rel = str(f.relative_to(vault))
-            sz = f.stat().st_size
-            fhash = hio.sha256_file(f)
-            role, weight = classify_tier(rel)
-            ftoks = split_filename_words(rel)
-            conn.execute("INSERT INTO meta VALUES (?, ?, ?, ?)", (rel, fhash, sz, role))
-            files_indexed += 1
 
-            # Always add a filename-intent row (start_line = 0)
-            conn.execute(
-                "INSERT INTO search VALUES (?, ?, ?, ?, ?, ?)",
-                (rel, ftoks, role, ftoks, 0, weight),
-            )
-            chunks_indexed += 1
+def _vault_files(vault: Path) -> dict[str, os.stat_result]:
+    found = {}
+    for path in sorted(vault.rglob("*")):
+        rel = path.relative_to(vault)
+        if any(part.startswith(".") for part in rel.parts) or path.name.endswith((".lock", ".sqlite", ".sqlite-journal")) or not path.is_file():
+            continue
+        found[rel.as_posix()] = path.stat()
+    return found
 
-            if f.suffix.lower() in TEXT_EXTS and sz <= MAX_TEXT_BYTES and sz > 0:
-                if f.suffix.lower() == ".ged":
-                    text = join_gedcom_conc(f.read_bytes())
-                else:
-                    text = f.read_text(encoding="utf-8", errors="replace")
-                lines = text.splitlines()
-                step = 60
-                for start in range(0, len(lines), step):
-                    block = "\n".join(lines[start : start + step])
-                    searchable = augment_cjk_tokens(fold_accents(block))
-                    conn.execute(
-                        "INSERT INTO search VALUES (?, ?, ?, ?, ?, ?)",
-                        (rel, ftoks, role, searchable, start + 1, weight),
-                    )
-                    chunks_indexed += 1
-        conn.commit()
+
+def _connect(db_file: Path, *, read_only: bool = False) -> sqlite3.Connection:
+    if read_only:
+        return sqlite3.connect(db_file.resolve().as_uri() + "?mode=ro", uri=True)
+    return sqlite3.connect(str(db_file))
+
+
+def _create_tables(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "CREATE VIRTUAL TABLE search USING fts5(relpath, filename_tokens, role, body, start_line UNINDEXED, tier_weight UNINDEXED, original UNINDEXED)"
+    )
+    conn.execute(f"PRAGMA user_version = {LAYOUT}")
+    # first_row and last_row are the rows of this file in `search`. A file without a hash was not read; `problem` says why.
+    conn.execute(
+        "CREATE TABLE meta (relpath TEXT PRIMARY KEY, bytes INTEGER, mtime_ns INTEGER, sha256 TEXT, problem TEXT, first_row INTEGER, last_row INTEGER)"
+    )
+
+
+def _add_file(conn: sqlite3.Connection, vault: Path, rel: str, stat: os.stat_result) -> None:
+    path, suffix = vault / rel, Path(rel).suffix.lower()
+    role, weight = classify_tier(rel)
+    names = split_filename_words(rel)
+    blocks, sha, problem = [Block(0, names)], "", ""
+    if suffix in TEXT_EXTS:
+        is_tree = suffix in {".ged", ".gedcom"}
+        if stat.st_size > MAX_TEXT_BYTES and not is_tree:
+            problem = f"larger than {MAX_TEXT_BYTES // 1024 ** 2} MiB"
+        else:
+            try:
+                raw = hio.read_verified(path)
+            except OSError as exc:
+                problem = f"could not be read: {exc}"
+            else:
+                sha = hio.sha256_bytes(raw)
+                blocks += _gedcom_blocks(raw) if is_tree else _text_blocks(raw)
+    first = conn.execute("SELECT COALESCE(MAX(rowid), 0) + 1 FROM search").fetchone()[0]
+    conn.executemany(
+        "INSERT INTO search VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ((rel, names, role, augment_cjk_tokens(fold_accents(b.text)), b.line, weight, b.text) for b in blocks),
+    )
+    conn.execute(
+        "INSERT INTO meta VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (rel, stat.st_size, stat.st_mtime_ns, sha, problem, first, first + len(blocks) - 1),
+    )
+
+
+def build_index(vault: Path) -> dict[str, Any]:
+    """Build the index beside the old one and replace it in one step."""
+    db_file, files = db_path_for(hio.require_vault(vault)), _vault_files(vault)
+    fresh = db_file.with_name(f".{db_file.name}.{os.getpid()}.tmp")
+    fresh.unlink(missing_ok=True)
+    try:
+        conn = _connect(fresh)
+        try:
+            _create_tables(conn)
+            for rel, stat in files.items():
+                _add_file(conn, vault, rel, stat)
+            conn.commit()
+            chunks = conn.execute("SELECT COUNT(*) FROM search").fetchone()[0]
+            left_out = _not_searched(conn)
+        finally:
+            conn.close()
+        os.replace(fresh, db_file)
+    finally:
+        fresh.unlink(missing_ok=True)
+    return {"vault": str(vault), "db_path": str(db_file), "files_indexed": len(files), "chunks_indexed": chunks, "not_searched": left_out}
+
+
+def _layout(db_file: Path) -> int:
+    conn = _connect(db_file)
+    try:
+        return conn.execute("PRAGMA user_version").fetchone()[0]
     finally:
         conn.close()
 
-    return {"vault": str(vault), "db_path": str(db_file), "files_indexed": files_indexed, "chunks_indexed": chunks_indexed}
+
+def _refresh(vault: Path) -> None:
+    """Add new and changed files and drop deleted ones."""
+    db_file = db_path_for(vault)
+    with hio.file_lock(db_file):
+        if not db_file.exists() or _layout(db_file) != LAYOUT:
+            build_index(vault)
+            return
+        conn = _connect(db_file)
+        try:
+            known = {row[0]: row[1:] for row in conn.execute("SELECT relpath, bytes, mtime_ns, problem, first_row, last_row FROM meta")}
+            files = _vault_files(vault)
+            for rel, (size, mtime, problem, first, last) in known.items():
+                now = files.get(rel)
+                if now and (now.st_size, now.st_mtime_ns) == (size, mtime) and not problem.startswith("could not"):
+                    del files[rel]
+                    continue
+                conn.execute("DELETE FROM search WHERE rowid BETWEEN ? AND ?", (first, last))
+                conn.execute("DELETE FROM meta WHERE relpath = ?", (rel,))
+            for rel, stat in files.items():
+                _add_file(conn, vault, rel, stat)
+            conn.commit()
+        finally:
+            conn.close()
 
 
-def _safe_fts_query(raw: str) -> str:
-    folded = fold_accents(raw or "").strip()
-    tokens = [t for t in re.split(r'[^0-9A-Za-z\u4e00-\u9fff]+', folded) if t]
-    if not tokens:
-        return '""'
-    return " AND ".join(f'"{t}"' for t in tokens)
+def _not_searched(conn: sqlite3.Connection) -> list[str]:
+    return [f"{rel}: {problem}" for rel, problem in conn.execute("SELECT relpath, problem FROM meta WHERE problem <> '' ORDER BY relpath")]
+
+
+def _query_words(raw: str) -> list[str]:
+    """The words of a query in the pieces under which they are indexed. Works for every script."""
+    words = []
+    for word in re.findall(r"[^\W_]+", fold_accents(raw or "")):
+        for part in re.split(f"({CJK_RE.pattern})", word):
+            if CJK_RE.fullmatch(part) and len(part) > 4:
+                words += [part[i:i + 4] for i in range(len(part) - 3)]
+            elif part:
+                words.append(part)
+    return words
+
+
+def _best_rows(conn: sqlite3.Connection, words: list[str], joiner: str) -> dict[str, list[tuple[float, int]]]:
+    """relpath -> (score, row), best first. bm25 is negative, and lower is better, so a weight above 1 lifts a file."""
+    found: dict[str, list[tuple[float, int]]] = {}
+    rows = conn.execute(
+        "SELECT relpath, bm25(search, 2.0, 5.0, 0.5, 1.0) * tier_weight, rowid FROM search WHERE search MATCH ?",
+        (joiner.join(f'"{word}"' for word in words),),
+    )
+    for rel, score, row in rows:
+        found.setdefault(rel, []).append((score, row))
+    for places in found.values():
+        places.sort()
+    return found
+
+
+def _show(block: str, words: list[str], is_tree: bool) -> tuple[int, str]:
+    """(offset of the line that fits best, excerpt)."""
+    lines = block.splitlines() or [""]
+    folded = [fold_accents(line).lower() for line in lines]
+    best = max(range(len(lines)), key=lambda i: (sum(w.lower() in folded[i] for w in words), -i))
+    head = " | ".join(lines[:2]) + " ... " if is_tree and best > 1 else ""
+    return best, hio.clean_excerpt(head + " | ".join(line.strip() for line in lines[best:best + 4] if line.strip()), 240, fallback="")
 
 
 def search_vault(vault: Path, query: str, *, limit: int = 8) -> dict[str, Any]:
-    db_file = db_path_for(vault)
-    if not db_file.exists():
-        build_index(vault)
-
+    words = _query_words(query)
+    if not words:
+        raise ValueError("The query holds no word to search for.")
+    if limit < 1:
+        raise ValueError("limit must be at least 1.")
+    hio.require_vault(vault)
     traps = hio.detect_archive_traps(query)
-    fts_expr = _safe_fts_query(query)
-    conn = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
     try:
-        rows = conn.execute(
-            """
-            SELECT relpath, role, start_line, body, tier_weight,
-                   bm25(search, 2.0, 5.0, 0.5, 1.0) AS raw_bm25
-            FROM search
-            WHERE search MATCH ?
-            ORDER BY (raw_bm25 / tier_weight) ASC
-            LIMIT ?
-            """,
-            (fts_expr, max(limit * 4, 24)),
-        ).fetchall()
-    except sqlite3.OperationalError:
-        rows = []
-    finally:
-        conn.close()
-
-    seen: set[str] = set()
-    results: list[dict[str, Any]] = []
-    for r in rows:
-        rel = r["relpath"]
-        if rel in seen:
-            continue
-        seen.add(rel)
-        results.append({
-            "relpath": rel,
-            "role": r["role"],
-            "start_line": int(r["start_line"]),
-            "excerpt": hio.clean_excerpt(r["body"], 160),
-        })
-        if len(results) >= limit:
-            break
-
-    return {"query": query, "trap_warnings": traps, "count": len(results), "results": results}
+        _refresh(vault)
+        conn = _connect(db_path_for(vault), read_only=True)
+        try:
+            all_words = True
+            found = _best_rows(conn, words, " AND ")
+            if not found and len(words) > 1:
+                all_words, found = False, _best_rows(conn, words, " OR ")
+            results = []
+            for rel, places in sorted(found.items(), key=lambda item: item[1][0])[:limit]:
+                role, start, original = conn.execute("SELECT role, start_line, original FROM search WHERE rowid = ?", (places[0][1],)).fetchone()
+                offset, excerpt = _show(original, words, rel.lower().endswith((".ged", ".gedcom")))
+                results.append({"relpath": rel, "role": role, "start_line": int(start), "line": int(start) + offset if start else 0, "excerpt": excerpt})
+                if len(places) > 1:
+                    lines = [conn.execute("SELECT start_line FROM search WHERE rowid = ?", (row,)).fetchone()[0] for _, row in places[1:11]]
+                    results[-1] |= {"places_in_file": len(places), "other_lines": sorted(lines)}
+            left_out = _not_searched(conn)
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError as exc:
+        raise ValueError(f"The search index is broken ({exc}). Nothing was searched. {_REBUILD}") from exc
+    answer: dict[str, Any] = {"query": query, "trap_warnings": traps, "count": len(results), "files_found": len(found), "results": results}
+    if left_out:
+        answer["not_searched"] = left_out
+    if not all_words and results:
+        answer["note"] = "No entry holds all the words. These hold some of them."
+    if not results:
+        answer["note"] = "Nothing found. Test the search with a name that you know is in the vault. An empty answer is not proof."
+    return answer
 
 
 def verify_index(vault: Path) -> dict[str, Any]:
-    db_file = db_path_for(vault)
+    """Compare the index with the files: changed, missing and new files."""
+    db_file = db_path_for(hio.require_vault(vault))
     if not db_file.exists():
         return {"ok": False, "reason": "research_index.sqlite not built yet"}
-    conn = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)
-    stale: list[str] = []
     try:
-        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
-        rows = conn.execute("SELECT relpath, sha256 FROM meta").fetchall()
-        for rel, expected in rows:
-            target = vault / rel
-            if not target.exists() or hio.sha256_file(target) != expected:
-                stale.append(rel)
-    finally:
-        conn.close()
-    return {"ok": integrity == "ok" and not stale, "integrity": integrity, "stale_files": stale}
+        conn = _connect(db_file, read_only=True)
+        try:
+            integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+            rows = conn.execute("SELECT relpath, bytes, mtime_ns, sha256 FROM meta").fetchall()
+            left_out = _not_searched(conn)
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError as exc:
+        return {"ok": False, "reason": f"The index is broken ({exc}). {_REBUILD}"}
+    files = _vault_files(vault)
+    stale = [
+        rel for rel, size, mtime, sha in rows
+        if rel not in files or files[rel].st_size != size or files[rel].st_mtime_ns != mtime and (not sha or hio.sha256_file(vault / rel) != sha)
+    ]
+    new = sorted(set(files) - {row[0] for row in rows})
+    return {"ok": integrity == "ok" and not stale and not new, "integrity": integrity, "stale_files": stale, "new_files": new, "not_searched": left_out}
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Local SQLite FTS5 genealogy vault search")
+    p = argparse.ArgumentParser(description="Local SQLite FTS5 genealogy vault search (--vault PATH accepted anywhere)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    b = sub.add_parser("build")
-    b.add_argument("--vault", default="vault")
+    sub.add_parser("build")
 
     s = sub.add_parser("search")
     s.add_argument("query")
-    s.add_argument("--vault", default="vault")
     s.add_argument("--limit", type=int, default=8)
 
-    v = sub.add_parser("verify")
-    v.add_argument("--vault", default="vault")
+    sub.add_parser("verify")
     return p
 
 
+@hio.refusals_as_text
 def main(argv: list[str] | None = None) -> int:
     vault_raw, clean_argv = hio.extract_vault_arg(argv)
     args = _build_parser().parse_args(clean_argv)
     vault = Path(vault_raw).resolve()
+    code = 0
     if args.cmd == "build":
-        print(json.dumps(build_index(vault), indent=2))
-        return 0
-    if args.cmd == "search":
-        print(json.dumps(search_vault(vault, args.query, limit=args.limit), indent=2, ensure_ascii=False))
-        return 0
-    if args.cmd == "verify":
-        rep = verify_index(vault)
-        print(json.dumps(rep, indent=2))
-        return 0 if rep["ok"] else 2
-    return 1
+        result = build_index(vault)
+    elif args.cmd == "search":
+        result = search_vault(vault, args.query, limit=args.limit)
+    else:
+        result = verify_index(vault)
+        code = 0 if result["ok"] else 1
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return code
 
 
 if __name__ == "__main__":
