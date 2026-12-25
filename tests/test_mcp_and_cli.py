@@ -58,7 +58,7 @@ class McpAndCliTestSuite(unittest.TestCase):
         ])
         self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4, 5, 6, 7, 8, 9])
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "archivist-harness")
-        self.assertEqual(len(replies[2]["result"]["tools"]), 12)
+        self.assertEqual(len(replies[2]["result"]["tools"]), 16)
         self.assertEqual(len(replies[3]["result"]["prompts"]), 4)
         self.assertIn("MMV05", replies[4]["result"]["messages"][0]["content"]["text"])
         self.assertEqual(len(replies[5]["result"]["resources"]), 4)
@@ -131,7 +131,7 @@ class McpAndCliTestSuite(unittest.TestCase):
     def test_cli_describe_manifest(self):
         manifest = cli.describe_manifest()
         self.assertEqual(manifest["name"], "archivist-harness")
-        self.assertEqual(len(manifest["mcp_tools"]), 12)
+        self.assertEqual(len(manifest["mcp_tools"]), 16)
         self.assertEqual(len(manifest["mcp_prompts"]), 4)
         self.assertEqual(len(manifest["mcp_resources"]), 4)
 

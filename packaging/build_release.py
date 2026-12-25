@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Build Archivist Harness's deterministic source ZIP, desktop .mcpb bundle, and SHA256SUMS.txt.
+"""Build the release files: source ZIP, desktop bundle (.mcpb) and SHA256SUMS.txt.
 
-Run: python3 packaging/build_release.py --output-dir /tmp/archivist-release-0.1.0
-Note: Intentionally excludes server.json and packaging/homebrew/ from the source archive
-to prevent circular SHA-256 hashes when writing release digests into those manifests.
+Run: python3 packaging/build_release.py --output-dir /tmp/archivist-release
+
+With --stamp it also writes the version, the addresses and the new digests into server.json and the Homebrew formula.
+Do that last, when no other file will change, and upload exactly the files that it built. These two manifests are left
+out of the source ZIP, because a file cannot hold its own digest. --stamp refuses while a document names another version
+or another number of tools.
 """
 from __future__ import annotations
 
@@ -11,12 +14,19 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import tomllib
+from typing import Any
 import zipfile
 
 PROJECT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(folder) for folder in (PROJECT, PROJECT / "tools") if str(folder) not in sys.path]
+
+import harness_io as hio  # noqa: E402
+from archivist_harness import mcp_server as mcp  # noqa: E402
 
 RUNTIME_DIRS = ("archivist_harness", "tools", "config", "docs", "prompts")
 SOURCE_TOP_FILES = (
@@ -35,6 +45,10 @@ SOURCE_TOP_FILES = (
     "packaging/build_release.py",
 )
 SOURCE_EXTRA_DIRS = (".cursor", "skills", "tests", "automations")
+IF_PRESENT = ("START_HERE.md", "family")
+LEFT_OUT = (".github/", ".gitignore", "assets/", "packaging/homebrew/", "server.json")  # on purpose
+SERVER_JSON, FORMULA = PROJECT / "server.json", PROJECT / "packaging/homebrew/archivist-harness.rb"
+RELEASES = "https://github.com/raydeoliveira/archivist-harness/releases/download"
 
 
 def _iter_files(rel_dirs: tuple[str, ...]) -> list[str]:
@@ -49,22 +63,35 @@ def _iter_files(rel_dirs: tuple[str, ...]) -> list[str]:
     return paths
 
 
+def source_paths() -> list[str]:
+    """Every file of the source ZIP. A new top-level file must be added here by hand, so that no private file slips in."""
+    extra = [name for name in IF_PRESENT if (PROJECT / name).is_file()]
+    folders = tuple(name for name in IF_PRESENT if (PROJECT / name).is_dir())
+    return sorted({*SOURCE_TOP_FILES, *extra, *_iter_files((*RUNTIME_DIRS, *SOURCE_EXTRA_DIRS, *folders))})
+
+
+def project_version() -> str:
+    version = str(tomllib.loads((PROJECT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"])
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version, re.ASCII):
+        raise ValueError("Expected three-part numeric version in pyproject.toml")
+    return version
+
+
 def manifest(version: str) -> bytes:
+    """The manifest of the desktop bundle. Tools and counts come from the server, so they are never out of date."""
     entry = "server/tools/archivist_mcp.py"
-    description = (
-        "Evidence-first AI genealogy harness with 3x paleographic Two-Frontier Freeze gating, "
-        "Stage B GEDCOM safety firewalls, CJK/Latin FTS5 indexing, and archive-trap checks."
-    )
     data = {
         "manifest_version": "0.3",
         "name": "archivist-harness",
         "display_name": "Archivist Harness",
         "version": version,
-        "description": description,
+        "description": (
+            "Genealogy with AI models, and programs that stop the usual mistakes: a gate before each risky step, a check for probable "
+            "errors in family trees, a log for readings of old handwriting, and a local search."
+        ),
         "long_description": (
-            "Zero-dependency Python 3.11+ local MCP server exposing 12 genealogy governance tools, "
-            "4 workflow prompts, and 4 bundled archival/protocol playbooks. Runs 100% locally with "
-            "zero outbound network calls so living family records never leave your machine."
+            f"Local MCP server in plain Python 3.11+ without dependencies: {len(mcp.TOOLS)} tools, {len(mcp.PROMPTS)} workflow prompts and "
+            f"{len(mcp.RESOURCES)} bundled guides. The server makes no network calls. What it answers is read by the AI model that you use."
         ),
         "author": {"name": "Raymond de Oliveira"},
         "license": "MIT",
@@ -79,22 +106,21 @@ def manifest(version: str) -> bytes:
                 "platform_overrides": {"win32": {"command": "python"}},
             },
         },
-        "tools": [
-            {"name": "archivist_check_archive_traps", "description": "Detect known archival catalog indexing traps."},
-            {"name": "archivist_classify_paleo_model", "description": "Classify AI models into Tier-1 vs. sub-frontier paleography tiers."},
-            {"name": "archivist_audit_gedcom_text", "description": "Byte-level Stage B GEDCOM pointer, cycle, CONC UTF-8, and Living Shield audit."},
-            {"name": "archivist_get_playbook", "description": "Read bundled evidence, paleography, routing, and regional archive playbooks."},
-            {"name": "archivist_init_vault", "description": "Initialize a local genealogy vault non-destructively."},
-            {"name": "archivist_vault_search", "description": "SQLite FTS5 Latin + CJK search with archive-trap warnings."},
-            {"name": "archivist_paleo_preflight", "description": "Enforce Two-Frontier Freeze eligibility before vision rereads."},
-            {"name": "archivist_paleo_record_attempt", "description": "Log cropped 3x paleographic readings and auto-freeze disagreements."},
-            {"name": "archivist_paleo_blind_packet", "description": "Generate zero-leak blind second-opinion paleography packets."},
-            {"name": "archivist_paleo_settle_or_unfreeze", "description": "Settle spans by catching anchor or unfreeze via 3 legal gates."},
-            {"name": "archivist_task_lease", "description": "Manage O_EXCL resource-locked agent task leases."},
-            {"name": "archivist_steward_audit", "description": "Run vault audits, dream reports, or retrieval benchmark evals."},
-        ],
+        "tools": [{"name": tool["name"], "description": tool["description"]} for tool in mcp.TOOLS],
     }
-    return (json.dumps(data, indent=2) + "\n").encode("utf-8")
+    return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def outdated_statements(texts: dict[str, str], version: str) -> list[str]:
+    """Documents that name another version or another number of tools than the program has."""
+    truth = {
+        r"\bversion\W{1,4}(\d+\.\d+\.\d+)": version, r"\b(\d+)\s+(?:MCP\s+)?tools\b": str(len(mcp.TOOLS)),
+        r"\b(\d+)\s+(?:MCP\s+|workflow\s+)?prompts\b": str(len(mcp.PROMPTS)), r"\b(\d+)\s+(?:MCP\s+)?resources\b": str(len(mcp.RESOURCES)),
+    }
+    return [
+        f"{name}: \"{' '.join(found[0].split())}\", but it is {right}"
+        for name, text in texts.items() for pattern, right in truth.items() for found in re.finditer(pattern, text, re.IGNORECASE) if found[1] != right
+    ]
 
 
 def _write_zip(target: Path, entries: dict[str, bytes]) -> None:
@@ -113,20 +139,13 @@ def build(output: Path) -> dict[str, dict[str, str | int]]:
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Select a new or empty output directory.")
 
-    pyproject = tomllib.loads((PROJECT / "pyproject.toml").read_text(encoding="utf-8"))
-    version = str(pyproject["project"]["version"])
-    if not all(part.isascii() and part.isdigit() for part in version.split(".")) or len(version.split(".")) != 3:
-        raise ValueError("Expected three-part numeric version in pyproject.toml")
-
-    runtime_paths = _iter_files(RUNTIME_DIRS)
-    source_paths = sorted(set([*SOURCE_TOP_FILES, *runtime_paths, *_iter_files(SOURCE_EXTRA_DIRS)]))
-
+    version = project_version()
     source_files: dict[str, bytes] = {}
-    for rel in source_paths:
+    for rel in source_paths():
         p = PROJECT / rel
         if p.resolve() != p or not p.is_file():
             raise ValueError(f"Missing or symlinked release input: {rel}")
-        source_files[rel] = p.read_bytes()
+        source_files[rel] = hio.read_verified(p)
 
     stem = f"archivist-harness-{version}"
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -139,7 +158,7 @@ def build(output: Path) -> dict[str, dict[str, str | int]]:
         _write_zip(zip_path, {f"{stem}/{rel}": data for rel, data in source_files.items()})
 
         mcpb_path = staged / f"{stem}.mcpb"
-        mcpb_entries = {f"server/{rel}": source_files[rel] for rel in runtime_paths}
+        mcpb_entries = {f"server/{rel}": source_files[rel] for rel in _iter_files(RUNTIME_DIRS)}
         mcpb_entries["manifest.json"] = manifest(version)
         mcpb_entries["LICENSE"] = source_files["LICENSE"]
         _write_zip(mcpb_path, mcpb_entries)
@@ -159,16 +178,38 @@ def build(output: Path) -> dict[str, dict[str, str | int]]:
     }
 
 
-def main() -> int:
+def stamp(version: str, built: dict[str, dict[str, Any]], server_json: Path = SERVER_JSON, formula: Path = FORMULA) -> None:
+    """Write version, address and digest of the new files into both manifests."""
+    data = json.loads(server_json.read_text(encoding="utf-8"))
+    address = f"{RELEASES}/v{version}/"
+    data["version"] = data["packages"][0]["version"] = version
+    data["packages"][0] |= {"identifier": address + built["mcpb"]["name"], "fileSha256": built["mcpb"]["sha256"]}
+    text = formula.read_text(encoding="utf-8")
+    for field, value in (("url", address + built["zip"]["name"]), ("sha256", built["zip"]["sha256"]), ("version", version)):
+        text, changed = re.subn(rf'^(  {field}) ".*"$', rf'\1 "{value}"', text, flags=re.MULTILINE)
+        if changed != 1:
+            raise ValueError(f"The formula must have one line for {field}; it has {changed}.")
+    hio.write_json_atomic(server_json, data)
+    hio.write_text_atomic(formula, text)
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build archivist-harness release artifacts and SHA256SUMS.txt.")
     parser.add_argument("--output-dir", required=True, type=Path, help="New or empty directory outside checkout.")
-    args = parser.parse_args()
+    parser.add_argument("--stamp", action="store_true", help="Also write version, addresses and digests into server.json and the Homebrew formula.")
+    args = parser.parse_args(argv)
     try:
+        version = project_version()
+        outdated = outdated_statements({rel: (PROJECT / rel).read_text(encoding="utf-8") for rel in source_paths() if rel.endswith((".md", ".mdc", ".txt")) and rel != "CHANGELOG.md"}, version)
+        if args.stamp and outdated:
+            raise ValueError("Correct these documents first:\n  " + "\n  ".join(outdated))
         res = build(args.output_dir)
+        if args.stamp:
+            stamp(version, res)
     except (OSError, ValueError) as exc:
         sys.stderr.write(f"build_release: {exc}\n")
         return 1
-    print(json.dumps({"output_dir": str(args.output_dir.resolve()), "artifacts": res}, indent=2))
+    print(json.dumps({"output_dir": str(args.output_dir.resolve()), "artifacts": res, "stamped": args.stamp, "outdated_statements": outdated}, indent=2, ensure_ascii=False))
     return 0
 
 

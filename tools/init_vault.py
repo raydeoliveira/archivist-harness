@@ -66,15 +66,17 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
 
     if not (target_dir / "Negative_Searches.md").exists():
         neg = [
-            "# Exhausted & Negative Search Log",
+            "# Searches Without a Result",
             "",
-            "| Date | Region / Archive | Volume / Query | Method | Outcome | Next Discriminating Move |",
+            "An empty search covers only these pictures, this size and these names. Another question may need the same book again.",
+            "",
+            "| Date | Register | Years, first and last picture | How, and at what size | Result, and for which names | What it does not rule out |",
             "| --- | --- | --- | --- | --- | --- |",
         ]
         if demo:
-            neg.append("| 2026-12-01 | Sample Parish / Civil & Church Books | Marriages 1810-1812 (missing pages) | Manual page scan | No acts found in gap | Check neighboring parish or 1800-1809 book |")
-            neg.append("| 2026-12-02 | China / Provincial Library | Fictional Chen clan catalog | Reference librarian email | Honest zero in provincial collection | Verify village Hanzi with living elders first |")
-        (target_dir / "Negative_Searches.md").write_text("\n".join(neg) + "\n", encoding="utf-8")
+            neg.append("| 2026-12-01 | Sample Parish, marriages | 1810-1812, pictures 1-64 | page by page at full size | not found, for Manuel Silva and Maria Costa | pictures 33 and 34 are unreadable; a wedding in the parish of the bride |")
+            neg.append("| 2026-12-02 | Sample provincial library, clan catalogue | whole catalogue, by surname | question to the librarian | no book of the clan Chen from this village | books that stand under another village name |")
+        hio.write_text_atomic(target_dir / "Negative_Searches.md", "\n".join(neg) + "\n")
 
     if not (target_dir / "Correspondence_Tracker.md").exists():
         corr = [
@@ -85,14 +87,14 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
         ]
         if demo:
             corr.append("| T-DEMO-01 | Parish Archivist (Sample) | Portuguese | 2026-11-20 | Pending reply | Wait 21 days before polite follow-up |")
-        (target_dir / "Correspondence_Tracker.md").write_text("\n".join(corr) + "\n", encoding="utf-8")
+        hio.write_text_atomic(target_dir / "Correspondence_Tracker.md", "\n".join(corr) + "\n")
 
     shield_ex = target_dir / "Living_Shield_Config.example.json"
     if not shield_ex.exists():
         hio.write_json_atomic(shield_ex, {
-            "_note": "Copy to living_shield_patterns.json (kept in .gitignore) and add regexes for living relatives' names, emails, or addresses.",
-            "living_cutoff_year": 1925,
+            "_note": "Copy to living_shield_patterns.json (kept in .gitignore) and add regular expressions for the names, e-mail addresses and streets of living relatives. allowed_patterns are harmless matches.",
             "forbidden_patterns": ["ExampleLivingPersonName", "123 Example Street"],
+            "allowed_patterns": [],
         })
 
     if not (target_dir / "claims.json").exists():
@@ -139,7 +141,6 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
                         "reading": "S[ilva]",
                         "technique": "3x CLAHE crop + allograph exemplar check",
                         "confidence_level": "medium",
-                        "confidence_score": 0.62,
                         "confidence_rationale": "Terminal descender ink is faded across water stain.",
                         "extracted_at_utc": hio.utc_stamp(),
                         "weighed_in_adjudication": True,
@@ -150,7 +151,6 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
                     "default_reading": "S[ilva]",
                     "model_id": "Gemini 4 Neon",
                     "confidence_level": "medium",
-                    "confidence_score": 0.62,
                 },
             })
         hio.write_json_atomic(target_dir / "Paleographic_Freeze_Ledger.json", {
@@ -161,21 +161,22 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
         })
 
     if demo and not (target_dir / "sample_tree.ged").exists():
-        (target_dir / "sample_tree.ged").write_text(DEMO_GEDCOM, encoding="utf-8")
+        hio.write_text_atomic(target_dir / "sample_tree.ged", DEMO_GEDCOM)
 
     if demo and not (target_dir / "stage_a" / "README_Sample_Dossier.md").exists():
-        (target_dir / "stage_a" / "README_Sample_Dossier.md").write_text(
-            "# Stage A Sample Findings: Sokolov & Chen Demo\n\n- Mill Town factory ledger lead for Ivan Sokolov (1860).\n- Harbor County village index lead for Wei Chen (1895).\n",
-            encoding="utf-8",
+        hio.write_text_atomic(
+            target_dir / "stage_a" / "README_Sample_Dossier.md",
+            "# Stage A Sample Findings: Sokolov & Chen Demo\n\nStatus: open\n\n- Mill Town factory ledger lead for Ivan Sokolov (1860).\n- Harbor County village index lead for Wei Chen (1895).\n",
         )
 
     idx_info = vi.build_index(target_dir)
     return {"vault": str(target_dir), "demo": demo, "index": idx_info}
 
 
+@hio.refusals_as_text
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Initialize clean Archivist Harness genealogy vault")
-    p.add_argument("--dir", default="vault", help="Target vault directory")
+    p.add_argument("--dir", "--vault", default=hio.default_vault(), help="Target vault directory")
     p.add_argument("--demo", action="store_true", help="Populate 100% synthetic sample records to test every CLI command immediately")
     args = p.parse_args(argv)
     res = initialize_vault(Path(args.dir).resolve(), demo=args.demo)

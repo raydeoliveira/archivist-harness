@@ -1,26 +1,32 @@
 {
-  "_comment": "Known archival catalog indexing traps and warning rules. Add your own regional catalog quirks here.",
+  "_comment": "Known archival catalog indexing traps and warning rules. Add your own regional catalog quirks here. place = the place for which the code is wrong. right_for = places for which the same code is right (no warning then).",
   "traps": [
     {
       "pattern": "\\bMMV07\\b",
       "code": "MMV07",
       "correction": "MMV05",
       "region": "Portugal (Coimbra / Montemor-o-Velho)",
-      "detail": "Public AUC catalog trap: Liceia is indexed under PT/AUC/PAR/MMV05, NOT MMV07."
+      "detail": "Public AUC catalog trap: Liceia is indexed under PT/AUC/PAR/MMV05, NOT MMV07.",
+      "place": "Liceia"
     },
     {
       "pattern": "\\bMMV13\\b",
       "code": "MMV13",
       "correction": "MMV11",
       "region": "Portugal (Coimbra / Montemor-o-Velho)",
-      "detail": "Public AUC catalog trap: Tentugal is indexed under PT/AUC/PAR/MMV11, NOT MMV13."
+      "detail": "Public AUC catalog trap: Tentugal is indexed under PT/AUC/PAR/MMV11, NOT MMV13.",
+      "place": "Tentugal"
     },
     {
       "pattern": "\\bPAND04\\b",
       "code": "PAND04",
       "correction": "PAND05",
       "region": "Portugal (Aveiro / Anadia)",
-      "detail": "Public ADAVR catalog trap: Avelas de Cima is PT/ADAVR/PAND05 (PAND04 is Avelas de Caminho)."
+      "detail": "Public ADAVR catalog trap: Avelas de Cima is PT/ADAVR/PAND05 (PAND04 is Avelas de Caminho).",
+      "place": "Avelas de Cima",
+      "right_for": [
+        "Avelas de Caminho"
+      ]
     },
     {
       "pattern": "RGM/C/0016/368914",

@@ -1,24 +1,33 @@
 #!/usr/bin/env python3
-"""Shared atomic file locking, safe JSON I/O, hashing, controlled vocabularies, and trap checks.
+"""Shared verified reads, atomic writes, file locking, hashing, controlled vocabularies, and trap checks.
+
+Two rules hold for every file the tools touch:
+- A read that returns fewer bytes than the file system reports is a failed read, never an empty file.
+  Cloud folders (Google Drive, iCloud, OneDrive, Dropbox) do this without any error.
+- An empty or much smaller version never replaces a file with content, unless the caller says so.
 
 Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
 import random
 import re
+import shlex
+import shutil
 import socket
 import sys
 import tempfile
 import threading
 import time
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,10 +87,63 @@ _KIND_EXACT_ALIASES: dict[str, str] = {
 }
 
 
-def extract_vault_arg(argv: list[str] | None, default: str = "vault") -> tuple[str, list[str]]:
+def default_vault() -> str:
+    """The vault folder when none is named: `ARCHIVIST_VAULT`, else `vault`. Same rule as the MCP server."""
+    return os.environ.get("ARCHIVIST_VAULT") or "vault"
+
+
+def require_vault(vault: Path) -> Path:
+    """The vault folder, or an error. A mistyped path must never answer "nothing found" or "you may go on"."""
+    if not Path(vault).is_dir():
+        raise FileNotFoundError(f"There is no vault folder at {vault}. Name it with --vault, or make one with: archivist init")
+    return Path(vault)
+
+
+def refusals_as_text(main: Callable[..., int]) -> Callable[..., int]:
+    """A refusal is a normal answer of a tool: one sentence and exit code 2, not a Python traceback."""
+
+    @functools.wraps(main)
+    def wrapped(argv: list[str] | None = None) -> int:
+        use_utf8_output()
+        try:
+            return main(argv)
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
+            print(f"NOT DONE: {reason_of(exc)}", file=sys.stderr)
+            return 2
+
+    return wrapped
+
+
+def use_utf8_output() -> None:
+    """A Windows console can refuse a letter like "ã" or "陳" after the work is done, and then the answer is lost."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
+def how_to_call() -> str:
+    """All printed commands begin with `archivist`. Say how to run them from a checkout, where that command does not exist."""
+    if shutil.which("archivist"):
+        return ""
+    return f"The command archivist is not installed here. Write instead: python3 {shlex.quote(str(REPO_ROOT / 'archivist_harness' / 'cli.py'))}"
+
+
+def count(number: int, one: str, many: str = "") -> str:
+    """"1 person", "2 people": the number with the right word."""
+    return f"{number:,} {one if number == 1 else many or one + 's'}"
+
+
+def reason_of(exc: BaseException) -> str:
+    """The message of an exception in plain words."""
+    if isinstance(exc, FileNotFoundError) and exc.filename:
+        return f"{exc.filename} was not found. Check the path. In a cloud folder, wait and look again."
+    return str(exc.args[0]) if isinstance(exc, KeyError) and exc.args else str(exc) or type(exc).__name__
+
+
+def extract_vault_arg(argv: list[str] | None, default: str | None = None) -> tuple[str, list[str]]:
     """Allow `--vault PATH` or `--vault=PATH` anywhere before or after subcommands."""
     raw = list(sys.argv[1:] if argv is None else argv)
-    vault_val = default
+    vault_val = default or default_vault()
     rest: list[str] = []
     i = 0
     while i < len(raw):
@@ -107,37 +169,154 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
+class ShortReadError(OSError):
+    """Fewer bytes were read than the file system reports, or the file kept changing."""
+
+
+class UnsafeWriteError(ValueError):
+    """A write that would lose content or overwrite somebody else's change."""
+
+
+READ_ATTEMPTS = 5
+READ_WAIT_SECONDS = 0.4
+SMALL_FILE_BYTES = 256
+_BLANK_PAYLOADS = (b"", b"{}", b"[]", b"null", b'""')
+
+
+def _read_once(path: Path) -> bytes:
+    with path.open("rb") as fh:
+        return fh.read()
+
+
+def _hash_once(path: Path) -> tuple[str, int]:
+    h, count = hashlib.sha256(), 0
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
-    return h.hexdigest()
+            count += len(chunk)
+    return h.hexdigest(), count
+
+
+def _until_complete(path: Path, read: Callable[[Path], tuple[Any, int]], attempts: int, wait: float) -> Any:
+    """Repeat `read` until it saw exactly as many bytes as the file system reports."""
+    count = size = 0
+    for attempt in range(max(1, attempts)):
+        if attempt:
+            time.sleep(wait * 2 ** (attempt - 1))
+        before = path.stat()
+        result, count = read(path)
+        after = path.stat()
+        size = after.st_size
+        if count == size and (before.st_size, before.st_mtime_ns) == (size, after.st_mtime_ns):
+            return result
+    if count == size:
+        raise ShortReadError(f"{path} kept changing during {attempts} reads. Somebody is writing it. Wait, then try again.")
+    raise ShortReadError(
+        f"Read only {count:,} of {size:,} bytes of {path} in {attempts} tries. The file is NOT empty or damaged: "
+        "the cloud folder has not delivered it. Wait or make it available offline, then try again. "
+        "Do not write this file back and do not report it as empty."
+    )
+
+
+def read_verified(path: Path, *, attempts: int = READ_ATTEMPTS, wait: float = READ_WAIT_SECONDS) -> bytes:
+    """Read a whole file or raise `ShortReadError`. Never returns a short read."""
+
+    def read(target: Path) -> tuple[bytes, int]:
+        data = _read_once(target)
+        return data, len(data)
+
+    return _until_complete(Path(path), read, attempts, wait)
+
+
+def read_text_verified(path: Path, **options: Any) -> str:
+    return read_verified(path, **options).decode("utf-8-sig")
+
+
+def sha256_file(path: Path) -> str:
+    """SHA-256 of a whole file. Raises `ShortReadError` rather than hash a part of it."""
+    return _until_complete(Path(path), _hash_once, READ_ATTEMPTS, READ_WAIT_SECONDS)
 
 
 def read_json(path: Path, default: Any = None) -> Any:
     if not path.exists():
         return default
-    return json.loads(path.read_text(encoding="utf-8"))
+    text = read_text_verified(path)
+    if not text.strip():
+        raise ValueError(f"{path} exists but holds no data. Restore it from a backup before you go on; do not start a new one.")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path} is not valid JSON ({exc}). Repair or restore it before you go on.") from exc
 
 
-def write_json_atomic(path: Path, payload: Any, *, indent: int = 2) -> None:
+def read_records(path: Path, key: str, name: str) -> dict[str, Any] | None:
+    """A JSON file with a list of records under `key`, each with a `name`. None when there is no file; a damaged list is refused."""
+    data = read_json(path)
+    if data is None and not path.exists():
+        return None
+    records = data.get(key) if isinstance(data, dict) else None
+    if not isinstance(records, list):
+        raise ValueError(f"{path} holds no list of {key}. Repair or restore it before you go on.")
+    for number, record in enumerate(records, 1):
+        if not (isinstance(record, dict) and isinstance(record.get(name), str) and record[name].strip()):
+            raise ValueError(f"Entry {number} in {path} has no {name}. Repair or restore the file before you go on.")
+    return data
+
+
+def _refuse_loss(path: Path, payload: bytes) -> None:
+    old_size = path.stat().st_size if path.exists() else 0
+    blank = payload.strip() in _BLANK_PAYLOADS
+    much_smaller = old_size >= SMALL_FILE_BYTES and len(payload) * 2 < old_size
+    if (blank and old_size > 8) or much_smaller:
+        raise UnsafeWriteError(
+            f"Refused to replace {old_size:,} bytes of {path} with {len(payload):,} bytes. A much smaller version "
+            "usually comes from a failed read. Read the file again and compare; allow the loss only if you intend it."
+        )
+
+
+def _refuse_stale(path: Path, expected_sha256: str) -> None:
+    current = sha256_file(path) if path.exists() else "(no file)"
+    if current != expected_sha256.strip().lower():
+        raise UnsafeWriteError(
+            f"{path} changed since you read it (expected {expected_sha256[:12]}, found {current[:12]}). "
+            "Read it again and redo your change on the new version."
+        )
+
+
+def write_bytes_atomic(
+    path: Path, payload: bytes, *, expected_sha256: str | None = None, allow_shrink: bool = False
+) -> None:
+    """Replace a file in one step, so that a reader never sees half of it.
+
+    Refuses to replace content with nothing or with less than half of it, unless `allow_shrink` is set.
+    With `expected_sha256`, also refuses when the file is no longer the version the caller read.
+    """
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    raw = json.dumps(payload, indent=indent, ensure_ascii=False) + "\n"
+    if not allow_shrink:
+        _refuse_loss(path, payload)
+    if expected_sha256 is not None:
+        _refuse_stale(path, expected_sha256)
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     tmp_path = Path(tmp_name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(raw)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
             fh.flush()
             os.fsync(fh.fileno())
+        os.chmod(tmp_path, mode)
         os.replace(tmp_path, path)
     finally:
-        if tmp_path.exists():
-            try:
-                tmp_path.unlink()
-            except OSError:
-                pass
+        tmp_path.unlink(missing_ok=True)
+
+
+def write_text_atomic(path: Path, text: str, **options: Any) -> None:
+    write_bytes_atomic(path, text.encode("utf-8"), **options)
+
+
+def write_json_atomic(path: Path, payload: Any, *, indent: int = 2, **options: Any) -> None:
+    write_text_atomic(path, json.dumps(payload, indent=indent, ensure_ascii=False) + "\n", **options)
 
 
 def clean_excerpt(value: Any, width: int, fallback: str = "unrecorded") -> str:
@@ -193,29 +372,48 @@ def normalize_source_kind(kind: str | None) -> str:
     return "analytical_report"
 
 
-def load_archive_traps(traps_path: Path | None = None) -> list[dict[str, str]]:
+def load_archive_traps(traps_path: Path | None = None) -> list[dict[str, Any]]:
     path = traps_path or DEFAULT_TRAPS_PATH
-    if not path.exists():
-        return []
-    data = read_json(path, {})
-    return list(data.get("traps", []))
+    data = read_records(path, "traps", "code")
+    if data is None:
+        raise FileNotFoundError(f"The list of known traps is missing: {path}. Install the harness again.")
+    return list(data["traps"])
 
 
-def detect_archive_traps(text: str, traps_path: Path | None = None) -> list[dict[str, str]]:
-    """Return matching archive-code trap warnings for a query or catalog string."""
-    hits: list[dict[str, str]] = []
-    if not text:
-        return hits
+def _plain(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
+
+
+def detect_archive_traps(text: str, traps_path: Path | None = None) -> list[dict[str, Any]]:
+    """Return matching archive-code trap warnings for a query or catalog string.
+
+    A shelf code can be wrong for one place and right for another. So `certain` is true only when the text also names the
+    place of the trap, and a text that names a place in `right_for` gives no warning.
+    """
+    plain, hits = _plain(text or ""), []
     for trap in load_archive_traps(traps_path):
-        pat = trap.get("pattern", "")
-        if pat and re.search(pat, text, flags=re.IGNORECASE):
-            hits.append(dict(trap))
+        if not trap.get("pattern") or not re.search(trap["pattern"], text or "", flags=re.IGNORECASE):
+            continue
+        if not any(_plain(place) in plain for place in trap.get("right_for", ())):
+            hits.append({**trap, "certain": bool(trap.get("place")) and _plain(trap["place"]) in plain})
     return hits
 
 
-def _pid_alive(pid: int) -> bool:
+def _lock_owner(lock_path: Path) -> tuple[str, int, int]:
+    """(computer, process, thread) that holds the lock. ("", 0, 0) when nobody holds it or the file cannot be read."""
+    try:
+        info = json.loads(lock_path.read_text(encoding="utf-8"))
+        return str(info["host"]), int(info["pid"]), int(info["tid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return "", 0, 0
+
+
+def _pid_alive(pid: int) -> bool | None:
+    """None when this cannot be known. On Windows os.kill does not ask, it ends the process."""
     if pid <= 0:
         return False
+    if os.name == "nt":
+        return None
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -234,25 +432,20 @@ def file_lock(
     timeout: float = 15.0,
     stale_after_seconds: float = 120.0,
 ):
-    """Advisory POSIX O_EXCL lockfile safe across processes AND sibling threads."""
+    """Advisory POSIX O_EXCL lockfile safe across processes AND sibling threads.
+
+    A lock is never taken from a program that still runs on this computer, however old the lock is: the program may have
+    slept with the computer. A lock does not protect a folder that is synced between computers; leases do.
+    """
     lock_path = Path(f"{target_path}.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     host = socket.gethostname()
     pid = os.getpid()
     tid = threading.get_ident()
 
-    if lock_path.exists():
-        try:
-            info = json.loads(lock_path.read_text(encoding="utf-8"))
-            if (
-                int(info.get("pid", -1)) == pid
-                and int(info.get("tid", -1)) == tid
-                and info.get("host") == host
-            ):
-                yield lock_path
-                return
-        except Exception:
-            pass
+    if _lock_owner(lock_path) == (host, pid, tid):
+        yield lock_path  # this thread holds the lock already
+        return
 
     deadline = time.monotonic() + max(0.2, timeout)
     payload = json.dumps({"pid": pid, "tid": tid, "host": host, "acquired_utc": utc_stamp()})
@@ -266,27 +459,13 @@ def file_lock(
                 os.close(fd)
             break
         except FileExistsError:
-            stale = False
+            owner_host, owner_pid, _ = _lock_owner(lock_path)
+            alive = _pid_alive(owner_pid) if owner_host == host else None
             try:
-                raw = lock_path.read_text(encoding="utf-8")
-                info = json.loads(raw) if raw.strip() else {}
-                owner_pid = int(info.get("pid", -1))
-                owner_host = info.get("host")
-                age = time.time() - lock_path.stat().st_mtime
-                if owner_host == host and owner_pid > 0 and not _pid_alive(owner_pid):
-                    stale = True
-                elif age > stale_after_seconds:
-                    stale = True
+                old = time.time() - lock_path.stat().st_mtime > stale_after_seconds
             except FileNotFoundError:
                 continue
-            except Exception:
-                try:
-                    if time.time() - lock_path.stat().st_mtime > stale_after_seconds:
-                        stale = True
-                except OSError:
-                    pass
-
-            if stale:
+            if alive is False or alive is None and old:
                 try:
                     lock_path.unlink()
                     continue
@@ -294,19 +473,11 @@ def file_lock(
                     pass
 
             if time.monotonic() >= deadline:
-                raise TimeoutError(f"Timed out waiting for file lock: {lock_path}")
+                raise TimeoutError(f"Another program is writing {target_path}. Try again. If none is running, delete {lock_path}")
             time.sleep(min(0.15, 0.02 + random.uniform(0.0, 0.04)))
 
     try:
         yield lock_path
     finally:
-        try:
-            if lock_path.exists():
-                info = json.loads(lock_path.read_text(encoding="utf-8"))
-                if int(info.get("pid", -1)) == pid and int(info.get("tid", -1)) == tid:
-                    lock_path.unlink()
-        except Exception:
-            try:
-                lock_path.unlink()
-            except OSError:
-                pass
+        if _lock_owner(lock_path) == (host, pid, tid):
+            lock_path.unlink(missing_ok=True)

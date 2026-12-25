@@ -1,0 +1,530 @@
+{
+  "_about": "Rules shown by `archivist lessons --step STEP` and by `archivist before STEP`. This file is public: no names of living people, no internal record numbers, no local paths, no addresses. After a change run `archivist lessons --check`.",
+  "_fields": {
+    "id": "short unique name: letters, digits, hyphens",
+    "title": "a few words, at most 80 characters",
+    "rule": "what to do, one or two sentences, at most 240 characters. Many readers stop here.",
+    "why": "what went wrong without the rule, at most 600 characters",
+    "guard": "how to check that the rule was kept, at most 600 characters",
+    "steps": "one or more of: search, read, link, write, publish, handoff",
+    "severity": "critical, high or normal. Critical rules are shown first; within one level the order of this file counts.",
+    "command": "optional: the command that does the check, starting with \"archivist \""
+  },
+  "lessons": [
+    {
+      "id": "earlier-work-first",
+      "title": "Look for earlier work first",
+      "rule": "Before you search a register or read a page, look for it in the notes, the tasks and the list of empty searches. Say what you will do differently.",
+      "why": "Two agents did the same sweep one minute apart. Another proposed two books that others had finished reading a few hours before.",
+      "guard": "Name the earlier entry you found, or the places where you looked and found none. Then claim the register, so that the next one sees you.",
+      "steps": [
+        "search"
+      ],
+      "severity": "critical",
+      "command": "archivist before search --register CODE --years 1700-1710 --person \"NAME\""
+    },
+    {
+      "id": "not-found-needs-a-range",
+      "title": "\"Not found\" describes your search, not the book",
+      "rule": "Never write \"not in the book\". Write which images you opened, at what size, for which names, and what you could not read. Log it in the same step.",
+      "why": "Of five weddings recorded as absent from a book, three were in it. Another search, marked as complete, had used small preview pictures and missed three burials.",
+      "guard": "Every empty search has a first and a last image, a method, the names looked for, and a line \"does not rule out\". Go one image past each end. A search made for another family does not count for yours.",
+      "steps": [
+        "search",
+        "handoff"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "zero-needs-a-control",
+      "title": "Zero results: test the search first",
+      "rule": "When a search finds nothing, search the same place for a name that you know is there. If that finds nothing either, the search is broken and you know nothing yet.",
+      "why": "A search index silently left out the family tree when the file grew past a size limit, and then answered \"0 hits\" for people in the tree. An archive page showed the same ten records on every page. A newspaper search missed two notices because the text recognition had garbled the surname.",
+      "guard": "Your note names the control search and what it found. Without a control write \"search not tested\", not \"nothing found\".",
+      "steps": [
+        "search"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "findings-file-first",
+      "title": "Create the findings file before the first search",
+      "rule": "Before the first search, save your task key in a file and create your findings file with the question and the place you will look. Add each result when you see it, not at the end.",
+      "why": "171 of 4,702 tasks had to be closed by somebody else because the owner had vanished, and for 30 of them nothing was on the disk. 13 agents lost the key, which is shown only once. A usage limit cut off 41 of 393 helper agents; none delivered its report.",
+      "guard": "The findings file exists before the first search and has four headings: Question, Looked at, Found, Not done. When you close the task, none of them is empty.",
+      "steps": [
+        "search",
+        "handoff"
+      ],
+      "severity": "critical",
+      "command": "archivist task claim --owner NAME --question \"TEXT\" --resource FOLDER"
+    },
+    {
+      "id": "closed-passage-stays-closed",
+      "title": "Do not read a closed passage again",
+      "rule": "Look up a page by the hash of the picture and by the name of the page. If the passage is closed, do not read it again: look for another record.",
+      "why": "A passage closed on a small crop was read again on the full page, because the full page has another hash. The new guess then looked like news.",
+      "guard": "Before you read, name the passage and what is new: a sharper picture, another record, or a reader who has not seen it.",
+      "steps": [
+        "read"
+      ],
+      "severity": "critical",
+      "command": "archivist before read --image FILE --page m0012 --register CODE --model MODEL"
+    },
+    {
+      "id": "date-from-the-neighbours",
+      "title": "Date an act from its neighbours",
+      "rule": "Check every date against the acts just before and after it and against the first and last year of the book. A date that does not fit is misread.",
+      "why": "A baptism of 1802 was read as 1810, with high confidence. The act above is dated 16 August 1802 and the act below 29 August 1802.",
+      "guard": "Write one line for each act: years of the book, date of the act before, this date, date of the act after.",
+      "steps": [
+        "read"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "copy-the-ink",
+      "title": "Copy what is written, and nothing else",
+      "rule": "Copy the words letter by letter, with doubtful letters in [brackets]. Write \"not stated\" for everything the act does not say.",
+      "why": "Readers added parents, ages and sacraments that the priest had left out, because such acts usually have them. Tree data then \"quoted\" words that stand on no page.",
+      "guard": "Give a line number for every quoted phrase and delete what has none. Open the tree and older readings only after you have written your own.",
+      "steps": [
+        "read"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "quotes-from-the-page-only",
+      "title": "Copy quoted words only from the page itself",
+      "rule": "Put words in quotation marks only when you see them on the page. A quotation in a report, a note or another reading is a claim: compare it with the page first.",
+      "why": "The \"literal reading\" in one report was partly invented from stock phrases: a will, a burial chapel, ages of 70 and 80, a priest and godparents who are not on the page. Two reports of one baptism of 1733 named two different priests and godfathers; the page has a third set.",
+      "guard": "Compare the priest with his signature on the neighbouring acts, and the date words and the godparents with the page. If one quotation from a report is wrong, check all the others from it.",
+      "steps": [
+        "read",
+        "write",
+        "publish"
+      ],
+      "severity": "high",
+      "command": "archivist quote-check --page TYPED-PAGE.txt --file NOTES.md"
+    },
+    {
+      "id": "every-name-twice",
+      "title": "Every name stands on the page more than once",
+      "rule": "Read each name separately in the text, in the margin and in the signature. Write down every form. If two forms differ, keep both and look for another act of the same couple.",
+      "why": "Names are the largest group of misreadings. In one act the line is blotted, but the margin gives the name clearly. Two witnesses were misread at the head of a statement that they signed clearly at the end.",
+      "guard": "Three fields for each name: text, margin, signature. A margin can be wrong too, so it does not decide alone.",
+      "steps": [
+        "read"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "right-page-right-act",
+      "title": "Prove that you are on the right page",
+      "rule": "Write down from the picture itself the book, the leaf number, the side and the place of the act. Never copy them from a citation, a catalogue or a file name.",
+      "why": "On 5 of 77 cited pictures the act was not there, and on 10 the leaf, picture or entry number was wrong. Picture 86 was opened when leaf 86 was wanted; in that book leaf 86 verso is picture 174.",
+      "guard": "Picture number and leaf number are two fields. If the act is not on the page, say so and open the pages beside it. Do not describe another act instead.",
+      "steps": [
+        "read"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "leaf-number-in-the-corner",
+      "title": "Read the leaf number from the corner of the right-hand page",
+      "rule": "The leaf number stands in the corner of the right-hand page. The left-hand page is the back (verso) of the leaf before. The number of the picture is not a leaf number.",
+      "why": "Four of seven leaf numbers in the citations of one family were wrong. One of them had been taken from another act.",
+      "guard": "Put your citations from one book in order of date: the leaf numbers must grow with the dates.",
+      "steps": [
+        "read",
+        "write"
+      ],
+      "severity": "normal"
+    },
+    {
+      "id": "word-before-surname",
+      "title": "Is the \"surname\" an ordinary word?",
+      "rule": "Before you write a surname, test whether the word is a status, a trade or a verb: unmarried, widowed, deceased, resident, tailor, \"were married\". Prefer the ordinary word if its letters fit.",
+      "why": "\"Solteiro\" (unmarried) was read as Silva, Oliveira and Afonso, \"viuvo\" (widower) as Bizarro, and \"alfayate\" (tailor) as an officer's rank.",
+      "guard": "Look what the same priest writes in this position in his other acts.",
+      "steps": [
+        "read"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "silence-is-not-a-date",
+      "title": "Silence does not say that somebody is dead or alive",
+      "rule": "If the act does not say that somebody is dead, write \"not stated\". Only words such as \"deceased\", \"widow of\" and \"widower of\" limit a death.",
+      "why": "People were entered as dead by a certain day because an act did not name them, and as alive because nothing said \"deceased\". Twice \"já defunta\" after the names of a couple was taken for both; it means the wife only, and the husband appeared alive later.",
+      "guard": "Defunto is a man, defunta a woman, defuntos both. Look at ten acts of the same priest: does he mark the dead at all?",
+      "steps": [
+        "read",
+        "write"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "a-godparent-is-not-a-relative",
+      "title": "A godparent is not a relative until an act says so",
+      "rule": "Copy the role and the word for the kinship from the act. A godparent, a witness, the same surname or the same house is not a kinship.",
+      "why": "A godfather became an uncle, and more than a dozen notes repeated it. A godmother was read as the mother. Aunts and grandparents were linked as parents.",
+      "guard": "For each kinship write down the exact word on the page. No word, no link: write \"possible\" and stop.",
+      "steps": [
+        "read",
+        "link"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "blind-means-blind",
+      "title": "Blind means that nothing gives the answer away",
+      "rule": "For a second opinion give only the picture, the book, the page and the question. No earlier reading, no family name, and no file name that contains the word.",
+      "why": "Of 46 older readings 15 did not count as second opinions, because the reader had not been blind. Six of them had been called blind, although the disputed word stood in the name of the entry.",
+      "guard": "Search the packet and the file names for every word of the earlier readings before you hand it over.",
+      "steps": [
+        "read",
+        "handoff"
+      ],
+      "severity": "high",
+      "command": "archivist paleo blind-packet --span-id PASSAGE --for-family FAMILY"
+    },
+    {
+      "id": "strong-eyes-no-votes",
+      "title": "Strongest model for handwriting, and no votes",
+      "rule": "Give old handwriting to the strongest vision model you have. If two strong models disagree, keep both readings and look for another record. Do not vote, average or take the newest or the most confident.",
+      "why": "A newer reading was right in 1 of 5 cases that other acts could decide, the older one in 3. Confidence of 0.92 and 0.94 stood beside wrong years. A smaller model was much weaker on hands of the 17th century.",
+      "guard": "The log names the model that really answered. When strong readings disagree, the accepted reading stays empty.",
+      "steps": [
+        "read"
+      ],
+      "severity": "high",
+      "command": "archivist classify-model MODEL"
+    },
+    {
+      "id": "a-label-is-a-claim",
+      "title": "Open the book before you trust its label",
+      "rule": "Before you use or rule out a volume, open its first and last page and compare place, kind of book and years with the label. Check a shelf code only together with its parish.",
+      "why": "A film called \"confirmations\" held baptisms. A cover said 1741 on a book of 1841. An error page of a server was saved as if it were a page of a register. Two tasks began with the wrong shelf code for their parish.",
+      "guard": "Your note gives the place, the kind of book and the years that you saw on the first and the last page.",
+      "steps": [
+        "search",
+        "read"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "a-name-is-not-a-person",
+      "title": "The same name is not the same person",
+      "rule": "Name and date never join two people. You need two more facts that agree: husband or wife, both parents, hamlet, by-name. Stop at the first fact that contradicts. Never merge automatically.",
+      "why": "In one parish 42 of 100 couples shared both names with another couple within 30 years; inside one hamlet it was 4 to 9 of 100. In one summer two women with the same name each had a son with the same name, nine weeks apart.",
+      "guard": "List everybody with that name, 30 years either way, and write why each one is not the person. If name and date are all you have, write \"possible\" and stop.",
+      "steps": [
+        "link"
+      ],
+      "severity": "critical",
+      "command": "archivist before link --person A --person B --relation child-of --evidence act=CITATION --evidence hamlet=CITATION --namesakes \"WHO ELSE, AND WHY NOT\""
+    },
+    {
+      "id": "copies-are-one-witness",
+      "title": "Ten copies of a mistake are one mistake",
+      "rule": "Another tree, an index or an answer from another AI model is a hint, never a proof. Find the act itself and cite its page.",
+      "why": "Trees copy each other, so a wrong parent soon stands in dozens of them. Twice the one tree that disagreed with all the others was right.",
+      "guard": "For each fact ask who saw the original page. If nobody did, the link stays a proposal.",
+      "steps": [
+        "search",
+        "link"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "mother-of-each-child",
+      "title": "A parent may have married twice",
+      "rule": "Take the mother and the father of each child from that child's own baptism. Never pass the parents of one child on to its brothers and sisters.",
+      "why": "In one tree about 80 parent links were wrong. In 50 of them the child stood with the other wife or husband of a parent who had married twice.",
+      "guard": "Each child has its own act as a source. Look for a second wedding and for words such as widower or half-brother before you link. A right father beside a wrong mother is what this mistake looks like.",
+      "steps": [
+        "link"
+      ],
+      "severity": "critical",
+      "command": "archivist tree-check FILE --only other-marriage,note-parents,note-spouse"
+    },
+    {
+      "id": "read-the-attached-text",
+      "title": "Read the text attached to the person first",
+      "rule": "Before you search anywhere else, compare every linked parent, spouse and date with the text that came with that same record, one relative at a time.",
+      "why": "In one import the attached text named another father or mother for 158 children. 111 of those links were later corrected.",
+      "guard": "A text from another tree is only a lead: open the act before you change the link.",
+      "steps": [
+        "search",
+        "link"
+      ],
+      "severity": "high",
+      "command": "archivist tree-check FILE --only note-parents,note-spouse"
+    },
+    {
+      "id": "the-baptised-child-may-have-died",
+      "title": "The child who was baptised may have died",
+      "rule": "Before you give a baptism to an adult, look for the burial of that child and for a younger brother or sister with the same name.",
+      "why": "Families used a name again when a child died, and sometimes while it lived. Dead infants received husbands, wives and descendants in the tree.",
+      "guard": "Read one act before and one after the baptism (twins), and the burials of the next ten years. If you cannot tell which child grew up, write: the parents are proved, the birth date is not.",
+      "steps": [
+        "link"
+      ],
+      "severity": "high",
+      "command": "archivist tree-check FILE --only died-as-child,same-name-children"
+    },
+    {
+      "id": "father-son-and-grandson",
+      "title": "Father, son and grandson can share one name",
+      "rule": "Tell people of one name apart by the wife, the parents and the by-name. Two acts more than 25 years apart need a proof that they are about one person.",
+      "why": "A groom was placed one generation too late, because in two generations husband and wife had the same names. A dropped by-name made one man look like three.",
+      "guard": "Put all acts of that name in a line with their years. Ask of each: which wife, whose father, which by-name? Keep \"the elder\" and \"the younger\" in the tree.",
+      "steps": [
+        "link"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "surnames-change",
+      "title": "Search by the parents, not by the surname",
+      "rule": "Women and children appear under changing surnames. Search by the first names of father and husband and by the hamlet. Another surname is neither a proof nor a veto.",
+      "why": "One mother has three surnames in four acts. In one parish 9 of 15 brides and grooms used the first name of the father as a surname.",
+      "guard": "In a small book read every act and group the children by parents and hamlet.",
+      "steps": [
+        "search",
+        "link"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "leave-unknown-empty",
+      "title": "Leave empty what you do not know",
+      "rule": "Never add a person called \"Unknown\" to fill a place, and never fill a missing name, date or parent with a likely one. An empty field is a correct answer.",
+      "why": "Five made-up \"unknown\" ancestors had been linked in to fill empty places in a chart. Four parent links that rested only on inference had to be withdrawn later.",
+      "guard": "Every new person has a source that names him or her. Search the tree for names such as Unknown, N.N. and ? that stand as a parent.",
+      "steps": [
+        "write",
+        "link"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "record-numbers-change",
+      "title": "Record numbers belong to one file only",
+      "rule": "Never match people between two files, or a file and a website, by record number. Match by name, dates, parents and spouse. Never invent the next free number yourself.",
+      "why": "Between two exports made one day apart, 4,685 people had got other numbers. On a website the number of a 17th-century wife belonged to a man of the 19th century, and he was attached to the family in her place.",
+      "guard": "Before you attach or change somebody, read the name, the dates and the relatives on the page. If one does not fit, stop.",
+      "steps": [
+        "link",
+        "publish"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "short-read-is-no-read",
+      "title": "A short read is a failed read",
+      "rule": "Compare the bytes you read with the size on disk. If they differ, wait and read again. Never write such a file back, and never call it empty.",
+      "why": "A cloud folder can hand over an empty or cut-off file without any error. An agent wrote one back: three shared files were lost, and nobody saw it for four days.",
+      "guard": "Read through the tools of this harness: they compare the sizes and stop. A hash of nothing is also a hash, so a matching hash alone proves nothing.",
+      "steps": [
+        "write",
+        "read"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "lease-and-hash",
+      "title": "Hold a lease and check the hash before you write",
+      "rule": "Before you change a shared file, hold a lease on it, check that it is still the version you read, and make an undo patch. Change one thing at a time.",
+      "why": "Several sessions work at once. Without a lease and a hash the last one to save silently removes the work of the others.",
+      "guard": "Save the lease token in a file at once. After writing, read the file back and compare. Then look for the old value in notes and copies.",
+      "steps": [
+        "write"
+      ],
+      "severity": "critical",
+      "command": "archivist before write --file FILE --expected-sha256 HASH --task TASK --owner NAME"
+    },
+    {
+      "id": "compare-before-and-after",
+      "title": "Save the check result before you change anything",
+      "rule": "Run the full check first and keep the result. Try your change on a copy. Run the check again and report only what is new. \"Passed\" alone proves nothing.",
+      "why": "An update that emptied three shared files had recorded that its checks passed. Another change raised the errors from 65 to 493, and other sessions could not tell whether the tree was damaged.",
+      "guard": "Your report gives both numbers, before and after, and the count of people, families and sources before and after.",
+      "steps": [
+        "write"
+      ],
+      "severity": "critical",
+      "command": "archivist tree-check FILE --json"
+    },
+    {
+      "id": "a-person-approves",
+      "title": "A person approves what becomes public",
+      "rule": "Never publish on your own. Leave out everybody who may be alive, show the exact file and its list of source titles to a person, and wait for a clear yes.",
+      "why": "One public file had clean names and dates, but private information in its source titles. No program can judge that.",
+      "guard": "No death on record and born less than 110 years ago means alive. After an upload, export the tree again and compare it with the file that was approved.",
+      "steps": [
+        "publish"
+      ],
+      "severity": "critical",
+      "command": "archivist before publish --file FILE --to SITE"
+    },
+    {
+      "id": "living-until-shown-dead",
+      "title": "No recorded death means living",
+      "rule": "Treat as living everybody without a recorded death who was born less than 110 years ago or has no date at all. Search titles, page lines, notes, file names and captions for private text too.",
+      "why": "A check that looked only at recent birth years let through people without any date. Two old profiles went online with the titles of unrelated private papers. A person who got a date moved into the public file by that alone.",
+      "guard": "The release check lists the record number of every person who may be living. \"Dead: yes\" without a date or source is not enough for somebody born less than 110 years ago.",
+      "steps": [
+        "publish"
+      ],
+      "severity": "critical",
+      "command": "archivist tree-check FILE --only maybe-living --limit 0"
+    },
+    {
+      "id": "uploaded-is-not-published",
+      "title": "An upload is finished only after you compare it",
+      "rule": "After an upload, export the tree from the website and compare people, parents, dates, notes and sources with your file. Until then write \"pending\".",
+      "why": "Almost every website changed the file. One dropped all sources attached to a family. One cut notes at 500 characters while its report said that nothing was shortened. One showed a household without its marriage and children.",
+      "guard": "Your list of published trees has only three states: pending, blocked with the reason, or verified with date, address and hash.",
+      "steps": [
+        "publish"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "a-warning-is-a-question",
+      "title": "A warning is a question, not a score",
+      "rule": "Never press Ignore, Delete or Merge to bring a number of warnings down. Compare each one with the record, then correct the fact or write down why it is right.",
+      "why": "An agent brought 2,350 warnings on a website to zero in two days, but 719 were only hidden. The next day nine real errors were found in the same trees. The reverse is true as well: a father 65 years older than his child was proved by the register.",
+      "guard": "Every hidden warning has a written reason that names a source. A report always gives two numbers: open and hidden.",
+      "steps": [
+        "write",
+        "publish"
+      ],
+      "severity": "critical"
+    },
+    {
+      "id": "which-side-is-wrong",
+      "title": "A conflict does not say which side is wrong",
+      "rule": "When two facts cannot both be true, list them all: both dates, the parent link, the wedding. Hold back only the one that an act contradicts. Test the link first.",
+      "why": "In 317 impossible pairs of parent and child the link was wrong in half of them, the date of the parent in two thirds and the date of the child in one third. An early clean-up held back birth dates that were right, and the wrong parents stayed unseen for weeks.",
+      "guard": "Ask first: did this parent marry twice, and does an attached text name another parent? Go on testing dates on hold, and release them when the link is corrected.",
+      "steps": [
+        "link",
+        "write"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "silent-check-is-no-proof",
+      "title": "A check without warnings proves nothing",
+      "rule": "Write \"none of these kinds of conflict found\" and name the kinds. Never write \"verified\" or \"no errors\" because a program is silent.",
+      "why": "One tree had no conflict left in its checks. The reading that followed corrected 373 dates and 276 parent links. Nearly half of the wrong parents break no rule that a program can see.",
+      "guard": "Say what the check cannot see. Compare each person with the attached text and the acts before you call a branch checked.",
+      "steps": [
+        "write",
+        "publish",
+        "handoff"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "a-correction-needs-proof",
+      "title": "A correction needs the same proof as a claim",
+      "rule": "Before you correct a fact, write the old value, the new value and the act that decides. \"Proved\" in an old note is a claim to check.",
+      "why": "A right act was taken out and put back. One leaf number was corrected twice before it was right. The old value then lived on in notes, summaries and second entries of the same person.",
+      "guard": "If you are about to change something back, first read why it was changed. After the change, search every copy for the old value and write down where you looked.",
+      "steps": [
+        "write"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "already-in-the-tree",
+      "title": "Is the person in the tree already?",
+      "rule": "Before you add a person, list the children of both parents and look for the same first name within two years, whatever the surname is.",
+      "why": "A child was added from a new page although it stood in the tree under a longer name. One baptism had been given to eight people with different parents.",
+      "guard": "One act proves one event of one person. After adding, list the children by date once more.",
+      "steps": [
+        "link",
+        "write"
+      ],
+      "severity": "high",
+      "command": "archivist tree-check FILE --only duplicate-person,births-too-close"
+    },
+    {
+      "id": "before-is-not-a-date",
+      "title": "Baptism is not birth, \"before\" is not a date",
+      "rule": "Give each event the date of its own record. Never copy a baptism date into the birth field. Never turn \"before 1700\" or \"about 1700\" into 1700 to please a website.",
+      "why": "In one online tree 26 of 238 events showed a date that differed from the research tree, although the attached source had the right one. The last warnings on another site all came from limits that the site reads as exact dates.",
+      "guard": "After your change every BEF, AFT, ABT, BET and CAL is still there, unless a named record gives the exact day. BEF shuts out the day itself: for a baptism on the 3rd write BEF the 4th, because a child can be baptised on the day of birth.",
+      "steps": [
+        "write",
+        "publish"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "every-sentence-is-a-claim",
+      "title": "Write fewer sentences and check each one",
+      "rule": "Put every sentence you wrote next to the record and delete the ones you cannot point to. Use \"proved\", \"excluded\", \"complete\" and \"blind\" only if the record shows it.",
+      "why": "Ten rounds of review of one large clean-up found 97 errors. About four in five were false or outdated sentences in notes and reports, not wrong links. Each rewriting made new ones, so the number did not fall.",
+      "guard": "Each statement names its source, or says that it is open. Numbers come from a count, not from memory.",
+      "steps": [
+        "write",
+        "handoff"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "delete-only-your-own",
+      "title": "Delete only what you created in this task",
+      "rule": "Delete nothing that you did not create in this task. List it with size, date and what refers to it, and let a person decide.",
+      "why": "A large file was deleted as unused, and another job needed it within minutes. Old chat logs of agents looked like waste but held the only copy of evidence that is cited.",
+      "guard": "Before you name something unused, search the records for its name and look at the jobs that are running.",
+      "steps": [
+        "write",
+        "handoff"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "stop-at-human-checks",
+      "title": "Stop at sign-ins and human checks",
+      "rule": "At a sign-in, \"Are you human?\", a payment or terms: stop, leave the page open and tell the owner what to click. Fetch the most important book first. Close your own tabs.",
+      "why": "One large site repeated its human check after about 290 pages and when the film was changed. Agents had left 906 tabs open, which filled the memory and the disk of the computer.",
+      "guard": "Your hand-off names the page that waits for a person, and the tabs that you leave open and why.",
+      "steps": [
+        "search",
+        "publish",
+        "handoff"
+      ],
+      "severity": "normal"
+    },
+    {
+      "id": "one-letter-then-wait",
+      "title": "One letter to an archive, then wait",
+      "rule": "Read the whole conversation and the Sent folder first. Put everything for one archive into one message with one or two questions. Say \"sent\" only when you saw it in Sent.",
+      "why": "One archive got about 30 messages in 17 days, some twice within seconds, before its own answering time had passed. Only 3 of 11 requests were answered in substance.",
+      "guard": "A list has one line for each archive: subject, last message, earliest follow-up. No new message before that date.",
+      "steps": [
+        "handoff"
+      ],
+      "severity": "normal"
+    },
+    {
+      "id": "ask-once-plainly",
+      "title": "Ask the owner once, with the consequences",
+      "rule": "Collect your questions in one message. For each say what you want to do, what changes, what cannot be undone and what you recommend. A yes covers only what is on the list.",
+      "why": "On one day an owner was asked for about a dozen separate small approvals. One \"yes\" to everything covered an item that the owner later did not know about.",
+      "guard": "The approval names the files it applies to. If one of them changes, ask again.",
+      "steps": [
+        "write",
+        "publish",
+        "handoff"
+      ],
+      "severity": "normal"
+    }
+  ]
+}

@@ -1,0 +1,754 @@
+#!/usr/bin/env python3
+"""Read-only GEDCOM model for the guard tools: dates with bounds, name keys, people and families.
+
+- A date is kept as the first and the last day it can mean, so ABT, BEF, AFT, BET, dual years
+  and "1712" never look like one certain day.
+- A name key folds old Portuguese spellings and abbreviations (Frz, Glz, Roiz, Ant.o, M.a) for
+  comparison only. Reports always show the name as it stands in the file.
+- A date on hold is written `2 _DISPUTED_DATE 3 MAY 1750` in place of `2 DATE`. It is still tested, but never proves an error.
+Pure Python 3 standard library only. Zero network calls.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from difflib import SequenceMatcher
+from functools import lru_cache
+import html
+from pathlib import Path
+import re
+import sys
+import unicodedata
+from typing import Iterator
+
+TOOLS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS_DIR))
+import harness_io as hio  # noqa: E402
+
+OPEN_LOW = -(10 ** 9)
+OPEN_HIGH = 10 ** 9
+YEAR = 365.2425
+
+# --------------------------------------------------------------------------------------
+# Dates
+# --------------------------------------------------------------------------------------
+
+_MONTH_WORDS = {
+    1: "jan january janeiro enero ene",
+    2: "feb february fevereiro fev febrero",
+    3: "mar march marco marzo",
+    4: "apr april abril abr",
+    5: "may maio mai mayo",
+    6: "jun june junho junio",
+    7: "jul july julho julio",
+    8: "aug august agosto ago",
+    9: "sep sept september setembro set septiembre",
+    10: "oct october outubro out octubre",
+    11: "nov november novembro noviembre",
+    12: "dec december dezembro dez diciembre dic",
+}
+MONTHS = {word.upper(): number for number, words in _MONTH_WORDS.items() for word in words.split()}
+
+_CALENDAR = re.compile(r"^(?:@#D([A-Z ]+?)@|(GREGORIAN|JULIAN|FRENCH_R|HEBREW)\b)\s*(.*)$")
+_BETWEEN = re.compile(r"^(?:BET(?:WEEN)?\.?|ENTRE)\s+(.+?)\s+(?:AND|E|TO|-)\s+(.+)$")
+_FROM_TO = re.compile(r"^FROM\s+(.+?)\s+TO\s+(.+)$")
+_YEAR_SPAN = re.compile(r"^(\d{3,4})\s*[-–]\s*(\d{3,4})$")
+_BEFORE = re.compile(r"^(?:BEF(?:ORE)?\b\.?|ANTES DE|ATE\b|TO\b|<)\s*(.+)$")
+_AFTER = re.compile(r"^(?:AFT(?:ER)?\b\.?|DEPOIS DE|APOS\b|FROM\b|>)\s*(.+)$")
+_ABOUT = re.compile(
+    r"^(?:(?:ABT|ABOUT|CIRCA|CALC|CAL|CA|EST|INT|APPROX|APROX|C)\b\.?|C(?=\d)|CERCA DE|POR VOLTA DE|~)\s*(.+)$"
+)
+_DAY_MONTH_YEAR = re.compile(r"^(?:(?:(\d{1,2})\s+)?([A-Z]+)\.?\s+)?(\d{3,4})(?:/(\d{1,4}))?\s*(B\.?\s?C\.?(?:E\.?)?)?$")
+_MONTH_DAY_YEAR = re.compile(r"^([A-Z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$")
+_ISO = re.compile(r"^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$")
+_NUMERIC = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$")
+
+
+@dataclass(frozen=True, slots=True)
+class DateValue:
+    """One written date as the first (`low`) and last (`high`) day it can mean.
+
+    `ymd` is set only when the text names one certain day. `approx` marks ABT, EST, CAL and INT:
+    their bounds are a guess with a margin, so they never prove an error.
+    """
+
+    raw: str
+    low: int = OPEN_LOW
+    high: int = OPEN_HIGH
+    ymd: tuple[int, int, int] | None = None
+    approx: bool = False
+    problem: str = ""
+
+    @property
+    def exact(self) -> bool:
+        return self.ymd is not None
+
+    @property
+    def known(self) -> bool:
+        return self.low > OPEN_LOW or self.high < OPEN_HIGH
+
+
+def day_number(year: int, month: int, day: int, *, julian: bool = False) -> int:
+    """Julian Day Number, so that dates of both calendars can be compared."""
+    shift = (14 - month) // 12
+    y = year + 4800 - shift
+    m = month + 12 * shift - 3
+    days = day + (153 * m + 2) // 5 + 365 * y + y // 4
+    return days - 32083 if julian else days - y // 100 + y // 400 - 32045
+
+
+def day_of(value: date) -> int:
+    return day_number(value.year, value.month, value.day)
+
+
+def _month_length(year: int, month: int, julian: bool) -> int:
+    if month == 2:
+        leap = year % 4 == 0 and (julian or year % 100 != 0 or year % 400 == 0)
+        return 29 if leap else 28
+    return 30 if month in (4, 6, 9, 11) else 31
+
+
+def _dual_year(year: int, second: str) -> int:
+    """1731/32 -> 1732, 1699/00 -> 1700, 1740/1 -> 1741."""
+    if len(second) >= len(str(year)):
+        return int(second)
+    step = 10 ** len(second)
+    later = year - year % step + int(second)
+    return later if later >= year else later + step
+
+
+def _whole_period(raw: str, first: tuple[int, int | None, int | None], last_year: int, julian: bool) -> DateValue:
+    """Bounds for a day, a month or a year; `last_year` differs from the year only for 1731/32."""
+    year, month, day = first
+    if day is not None and month is not None:
+        if not 1 <= day <= _month_length(year, month, julian):
+            low = day_number(year, month, 1, julian=julian)
+            return DateValue(raw, low, low + 44, problem="no-such-day")
+        low = day_number(year, month, day, julian=julian)
+        if last_year == year:
+            return DateValue(raw, low, low, ymd=(year, month, day))
+        return DateValue(raw, low, day_number(last_year, month, min(day, 28), julian=julian) + 3)
+    first_month, last_month = (month, month) if month else (1, 12)
+    low = day_number(year, first_month, 1, julian=julian)
+    high = day_number(last_year, last_month, _month_length(last_year, last_month, julian), julian=julian)
+    return DateValue(raw, low, high)
+
+
+def _numeric_date(raw: str, first: int, second: int, year: int) -> DateValue:
+    """14/05/1750 is clear. 04/05/1750 may be April or May, so both days stay possible."""
+    options = [(year, m, d) for d, m in {(first, second), (second, first)} if m <= 12 and 1 <= d <= _month_length(year, m, False)]
+    if not options:
+        return DateValue(raw, problem="not-understood")
+    days = sorted(day_number(*o) for o in options)
+    return DateValue(raw, days[0], days[-1], ymd=options[0] if len(options) == 1 else None)
+
+
+def _other_calendar(raw: str, name: str, body: str) -> DateValue:
+    """French Republican and Hebrew years become safe Gregorian bounds."""
+    years = re.findall(r"\d{1,4}", body)
+    if name.startswith("FRENCH") and years and int(years[-1]) <= 20:
+        year = 1791 + int(years[-1])
+        return DateValue(raw, day_number(year, 9, 20), day_number(year + 1, 9, 25))
+    if name.startswith("HEBREW") and years and int(years[-1]) >= 3762:
+        year = int(years[-1]) - 3761
+        return DateValue(raw, day_number(year, 8, 30), day_number(year + 1, 10, 31))
+    return DateValue(raw, problem="not-understood")
+
+
+def _parse_single(raw: str, text: str) -> DateValue:
+    calendar = _CALENDAR.match(text)
+    name, body = ("GREGORIAN", text) if not calendar else ((calendar[1] or calendar[2]).strip(), calendar[3].strip())
+    if name not in {"GREGORIAN", "JULIAN"}:
+        return _other_calendar(raw, name, body)
+    julian = name == "JULIAN"
+    body = re.sub(r"\b(?:DE|DEL|OF)\b\s*", "", body).strip()
+    if m := _ISO.match(body):
+        year, month, day = int(m[1]), int(m[2]), int(m[3]) if m[3] else None
+        return _whole_period(raw, (year, month, day), year, julian) if 1 <= month <= 12 else DateValue(raw, problem="not-understood")
+    if m := _NUMERIC.match(body):
+        return _numeric_date(raw, int(m[1]), int(m[2]), int(m[3]))
+    if m := _MONTH_DAY_YEAR.match(body):
+        body = f"{m[2]} {m[1]} {m[3]}"
+    m = _DAY_MONTH_YEAR.match(body)
+    if not m or (m[2] and m[2] not in MONTHS):
+        return DateValue(raw, problem="not-understood")
+    year = 1 - int(m[3]) if m[5] else int(m[3])
+    month, day = MONTHS.get(m[2] or ""), int(m[1]) if m[1] else None
+    last_year = _dual_year(year, m[4]) if m[4] else year
+    if last_year == year + 1 and month and month <= 3:
+        year = last_year  # 11 FEB 1731/32: the year began on 25 March, so this is 1732.
+    return _whole_period(raw, (year, month, day), max(year, last_year), julian)
+
+
+def _margin(value: DateValue) -> int:
+    """How far an ABT or EST date may be off: ten years for a year, one year for a full day."""
+    span = value.high - value.low
+    return 366 if span == 0 else 731 if span < 60 else 3653
+
+
+@lru_cache(maxsize=65536)
+def parse_date(raw: str) -> DateValue:
+    """Parse any GEDCOM date phrase. Never raises: text it cannot read keeps open bounds."""
+    text = strip_accents(" ".join(raw.split())).upper()
+    if not text or text.startswith("("):
+        return DateValue(raw, problem="not-understood")
+    if m := _BETWEEN.match(text) or _FROM_TO.match(text) or _YEAR_SPAN.match(text):
+        first, last = _parse_single(raw, _bare(m[1])), _parse_single(raw, _bare(m[2]))
+        return DateValue(raw, first.low, last.high, problem=first.problem or last.problem)
+    if m := _BEFORE.match(text):
+        end = _parse_single(raw, _bare(m[1]))
+        return DateValue(raw, OPEN_LOW, end.high, problem=end.problem)
+    if m := _AFTER.match(text):
+        start = _parse_single(raw, _bare(m[1]))
+        return DateValue(raw, start.low, OPEN_HIGH, problem=start.problem)
+    if text.endswith("?"):
+        text = "ABT " + text.rstrip("? ")
+    if m := _ABOUT.match(text):
+        near = _parse_single(raw, _bare(re.sub(r"\s*\(.*$", "", m[1])))
+        if not near.known:
+            return DateValue(raw, approx=True, problem=near.problem)
+        return DateValue(raw, near.low - _margin(near), near.high + _margin(near), approx=True, problem=near.problem)
+    return _parse_single(raw, text)
+
+
+def _bare(text: str) -> str:
+    """Drop a second qualifier, as in BET ABT 1700 AND 1710."""
+    m = _ABOUT.match(text)
+    return m[1] if m else text
+
+
+# --------------------------------------------------------------------------------------
+# Names
+# --------------------------------------------------------------------------------------
+
+# Written form -> modern form. Dots matter only where the form without dots is another word.
+_ABBREVIATIONS = {
+    "antonio": "ant anto antt antto antonyo",
+    "antonia": "anta antta",
+    "maria": "ma mara mra",
+    "manuel": "mel mnel manl manel mael manoel",
+    "joao": "j.o joam jono johao",
+    "jose": "j.e je joze jozeph joseph jph jos josef",
+    "francisco": "fro frco fran.co franco. fco franc fransisco",
+    "francisca": "frca fran.ca fca fransisca",
+    "domingos": "d.os domos dgos domgos",
+    "domingas": "d.as domas dgas domgas",
+    "pedro": "p.o p.ro pero",
+    "sebastiao": "seb sebam sebao sebastiam",
+    "goncalo": "g.lo g.co gco glo gonco",
+    "jeronimo": "jmo jeromo jermo hieronimo hiermo",
+    "jeronima": "jma jeroma jerma hieronima hierma",
+    "lourenco": "l.co lourco loureco lourenso",
+    "miguel": "mgel migl mig.el",
+    "margarida": "margda mgda marga",
+    "catarina": "c.na cata catna catherina catharina caterina",
+    "isabel": "izel isel iz.el ysabel izabel isabela",
+    "bernardo": "berndo bernado",
+    "bernarda": "bernda",
+    "barbara": "barb.a barbora",
+    "custodio": "custo",
+    "custodia": "custa",
+    "agostinho": "agost.o agto",
+    "alexandre": "alexe",
+    "afonso": "affo af.o",
+    "andre": "and.e",
+    "vicente": "vte victe",
+    "joaquim": "joaqm joachim",
+    "joaquina": "joaqna",
+    "pascoal": "paschoal",
+    "pascoa": "paschoa",
+    "teresa": "tha thera thereza",
+    "brigida": "brizida brisida brisda",
+    "ines": "ignes ignez",
+    "josefa": "josepha jozepha",
+    "filipe": "felipe phelipe philippe felippe",
+    "manuela": "manoela",
+    "caetano": "caietano caitano",
+    "caetana": "caietana caitana",
+    "engracia": "ingracia emgracia",
+    "belchior": "melchior",
+    "gregorio": "grigorio",
+    "diogo": "dgo",
+    "mateus": "matheos",
+    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez",
+    "goncalves": "glz gllz glez gonz gonsz glvz gonces gonsalves gonzalves",
+    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs",
+    "alves": "alz alvz alvs alvares alvrz alvarez alvez",
+    "martins": "miz mrz martz mriz martinz",
+    "pires": "piz pirz pz",
+    "pereira": "pera perra pra p.ra per.a",
+    "peres": "perz perez",
+    "lopes": "lopz lpz",
+    "gomes": "gomz goz gmz",
+    "marques": "marqz marqs mqs",
+    "simoes": "simz simois simoens simoins smz",
+    "domingues": "domingz dmz dgz dom.es",
+    "dias": "diz",
+    "nunes": "nunz",
+    "mendes": "mendz",
+    "antunes": "antz antunz",
+    "henriques": "hrz henrz henriqz anriques",
+    "esteves": "estez estevz est.es",
+    "cardoso": "cardz card.o",
+    "carvalho": "carvo carvlho",
+    "oliveira": "olivra oliva. oliv.a olvra oliv.ra",
+    "ferreira": "ferra frra ferr.a",
+    "silva": "s.a sva",
+    "santos": "stos",
+    "ribeiro": "ribro",
+    "ribeira": "ribra",
+    "teixeira": "teixra txra",
+    "almeida": "almda",
+    "nogueira": "nogra",
+    "loureiro": "lour.o lourro",
+    "fonseca": "fonsca",
+    "figueiredo": "figdo",
+}
+_EXPAND = {form: modern for modern, forms in _ABBREVIATIONS.items() for form in forms.split()}
+
+_SPELLING = tuple(
+    (re.compile(pattern), repl)
+    for pattern, repl in (
+        (r"ph", "f"), (r"th", "t"), (r"chr", "cr"), (r"y", "i"), (r"z", "s"), (r"mp(?=[tc])", "n"),
+        (r"([bcdfgklmnprst])\1", r"\1"), (r"(?<=[aeiourl])u(?=[aeio])", "v"), (r"gn", "n"), (r"[cp]t", "t"), (r"am$", "ao"),
+        (r"(?<=[ao])ens$", "es"), (r"aes$", "ais"), (r"ea$", "eia"),
+    )
+)
+_WORD = re.compile(r"[^\W\d_]+(?:\.[^\W\d_]+)*\.?")
+_ASIDE = re.compile(r"\([^)]*\)?|\[[^\]]*\]?|[\"“”«»][^\"“”«»]*[\"“”«»]?")
+_ALTERNATIVE = re.compile(r"\s(?:ou|or|alias|ali[aá]s|vulgo|aka)\s", re.IGNORECASE)
+
+
+def strip_accents(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch))
+
+
+def _respell(word: str) -> str:
+    for pattern, repl in _SPELLING:
+        word = pattern.sub(repl, word)
+    return word
+
+
+@lru_cache(maxsize=65536)
+def fold_word(word: str) -> str:
+    """One word in its comparison form: `M.el`, `Manoel` and `Manuel` give the same text."""
+    low = strip_accents(word).lower()
+    plain = low.replace(".", "")
+    respelled = _respell(plain)
+    for form in (low, low.rstrip("."), plain, respelled):
+        if form in _EXPAND:
+            return _respell(_EXPAND[form])
+    return respelled
+
+
+def _words(text: str) -> frozenset[str]:
+    """Words as written and in their comparison form, because folding changes some of them ("incognito", "y")."""
+    return frozenset(text.split()) | {fold_word(w) for w in text.split()}
+
+
+PARTICLES = _words("de da do das dos d e a o as os del della di la le y von van")
+TITLES = _words(
+    "padre pe frei fr dom dona doutor dr dra alferes capitao cap sargento licenciado ldo bacharel reverendo revdo "
+    "senhor senhora sr sra snr mr mrs miss"
+)
+GENERATION_MARKS = _words("moco velho novo junior jr filho senior")
+UNKNOWN_NAME_WORDS = _words("unknown desconhecido desconhecida incognito incognita ignorado ignorada nn unnamed")
+_KIN_WORDS = _words("pai mae pais father mother parents parent")
+UNKNOWN_WORDS = (UNKNOWN_NAME_WORDS - {"n"}) | _words(
+    "private privado living nome name surname apelido sobrenome crianca menino menina filho filha child infant baby stillborn son "
+    "daughter wife mulher husband marido"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class NameKey:
+    """Comparison form of a name. `first` and `rest` leave out particles, titles and nicknames.
+
+    `marks` keeps what tells namesakes apart: "o moço", "o velho", "2.º".
+    """
+
+    raw: str
+    first: str
+    rest: tuple[str, ...]
+    marks: frozenset[str]
+    aside: frozenset[str]
+
+    @property
+    def words(self) -> tuple[str, ...]:
+        return ((self.first,) if self.first else ()) + self.rest
+
+    @property
+    def full(self) -> str:
+        """First name and surnames, with Cardoso and Cardosa treated alike."""
+        return " ".join((self.first, *(re.sub(r"[ao]$", "", w) if len(w) > 3 else w for w in self.rest)))
+
+    @property
+    def usable(self) -> bool:
+        """At least a first name and one more word, none of them a placeholder."""
+        return bool(self.first and self.rest) and self.first != "n" and not UNKNOWN_WORDS & set(self.words)
+
+    @property
+    def nobody(self) -> bool:
+        """The name only says that the person is unknown: "Unknown /Silva/", "N. N.", "Pai incógnito"."""
+        return self.first in UNKNOWN_NAME_WORDS or self.first in _KIN_WORDS and bool(UNKNOWN_NAME_WORDS & set(self.rest))
+
+
+def _fold_words(text: str) -> list[str]:
+    text = re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
+    text = re.sub(r"\b[dD]'", " ", text)
+    return [fold_word(w) for w in _WORD.findall(text)]
+
+
+@lru_cache(maxsize=65536)
+def name_key(raw: str) -> NameKey:
+    given, slash, _ = raw.partition("/")
+    text = raw.replace("/", " ")
+    aside = {w for part in _ASIDE.findall(text) for w in _fold_words(part)}
+    main, *others = _ALTERNATIVE.split(_ASIDE.sub(" ", text))
+    for other in others:
+        aside.update(_fold_words(other))
+    words = [w for w in _fold_words(main) if w and w not in PARTICLES and w not in TITLES]
+    if slash and not _fold_words(_ASIDE.sub(" ", given)):
+        words.insert(0, "")  # "/Pires/" is a surname without a first name
+    marks = {w for w in words[1:] if w in GENERATION_MARKS} | (aside & GENERATION_MARKS) | set(re.findall(r"\d+", raw))
+    words = words[:1] + [w for w in words[1:] if w not in GENERATION_MARKS]
+    return NameKey(raw, words[0] if words else "", tuple(words[1:]), frozenset(marks), frozenset(aside - PARTICLES))
+
+
+def same_first_name(a: NameKey, b: NameKey) -> bool | None:
+    """True, False, or None when one side is missing, unknown or only an initial.
+
+    A second first name counts ("Ana Maria" is also Maria), and so does a small difference
+    in spelling (Rosália and Rosária), because the aim is to report clear contradictions only.
+    """
+    for key in (a, b):
+        if len(key.first) < 2 or key.first in UNKNOWN_WORDS:
+            return None
+    return _found_in(a.first, (*b.words, *b.aside)) or _found_in(b.first, (*a.words, *a.aside))
+
+
+@lru_cache(maxsize=65536)
+def alike(a: str, b: str) -> bool:
+    return a == b or (min(len(a), len(b)) >= 5 and SequenceMatcher(None, a, b).ratio() >= 0.85)
+
+
+def _found_in(word: str, others: tuple[str, ...]) -> bool:
+    return word in others or any(alike(word, other) for other in others)
+
+
+def clean_name(raw: str) -> str:
+    """The name as written, without the GEDCOM slashes."""
+    return " ".join(raw.replace("/", " ").split()) or "(no name)"
+
+
+# --------------------------------------------------------------------------------------
+# Records
+# --------------------------------------------------------------------------------------
+
+_LINE = re.compile(r"^\s*(\d{1,2})\s+(?:(@[^@\s][^@]*@)\s+)?(\w+)(?: (.*))?$")
+_POINTER = re.compile(r"^@[^@#\s][^@]*@$")
+_EVENT_TYPES = {
+    "marriage": "MARR", "married": "MARR", "marr": "MARR", "casamento": "MARR",
+    "baptism": "BAPM", "baptismo": "BAPM", "batismo": "BAPM", "christening": "CHR",
+    "birth": "BIRT", "nascimento": "BIRT", "death": "DEAT", "obito": "DEAT", "falecimento": "DEAT",
+    "burial": "BURI", "sepultamento": "BURI", "residence": "RESI", "census": "CENS",
+}
+_NATURAL = frozenset({"", "birth", "natural", "biological", "proven"})
+EVENT_TAGS = frozenset(
+    "BIRT CHR BAPM DEAT BURI CREM MARR DIV RESI CENS OCCU EDUC GRAD IMMI EMIG NATU CONF FCOM ORDN RETI "
+    "BARM BASM CHRA ENGA MARB MARC MARL MARS ADOP EVEN PROB WILL".split()
+)
+
+
+class Node:
+    """One GEDCOM line with the lines below it."""
+
+    __slots__ = ("tag", "value", "kids", "xref")
+
+    def __init__(self, tag: str, value: str, xref: str = "") -> None:
+        self.tag, self.value, self.xref = tag, value, xref
+        self.kids: list[Node] = []
+
+    def get(self, *tags: str) -> list[Node]:
+        return [kid for kid in self.kids if kid.tag in tags]
+
+    def first(self, tag: str) -> str:
+        return next((kid.value for kid in self.kids if kid.tag == tag), "")
+
+    def lines(self) -> Iterator["Node"]:
+        """This line and every line below it, in the order of the file."""
+        waiting = [self]
+        while waiting:
+            node = waiting.pop()
+            yield node
+            waiting.extend(reversed(node.kids))
+
+
+@dataclass(slots=True)
+class Event:
+    tag: str
+    date: DateValue | None
+    asserted: bool
+    bare: bool = False  # only "DEAT Y" or "AFT 1990": no date with an end, no place, source or note
+    held: DateValue | None = None  # a doubtful date that somebody put on hold
+
+
+@dataclass(slots=True)
+class ParentLink:
+    family: str
+    natural: bool
+
+
+@dataclass(slots=True)
+class Person:
+    id: str
+    names: list[str] = field(default_factory=list)
+    sex: str = ""
+    events: list[Event] = field(default_factory=list)
+    famc: list[ParentLink] = field(default_factory=list)
+    fams: list[str] = field(default_factory=list)
+    texts: list[str] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
+    associated: bool = False
+
+    @property
+    def name(self) -> str:
+        return clean_name(self.names[0]) if self.names else "(no name)"
+
+    @property
+    def key(self) -> NameKey:
+        return name_key(self.names[0] if self.names else "")
+
+    def date(self, *tags: str) -> DateValue | None:
+        """The first (preferred) readable date among events with these tags."""
+        return next((e.date for t in tags for e in self.events if e.tag == t and e.date and e.date.known), None)
+
+    def held(self, *tags: str) -> DateValue | None:
+        """The first date on hold among events that have no other date."""
+        return next((e.held for t in tags for e in self.events if e.tag == t and e.held and e.held.known), None)
+
+    def has(self, *tags: str) -> bool:
+        return any(e.tag in tags and e.asserted for e in self.events)
+
+
+@dataclass(slots=True)
+class Family:
+    id: str
+    husbands: list[str] = field(default_factory=list)
+    wives: list[str] = field(default_factory=list)
+    children: list[str] = field(default_factory=list)
+    special_children: set[str] = field(default_factory=set)
+    events: list[Event] = field(default_factory=list)
+    texts: list[str] = field(default_factory=list)
+
+    @property
+    def spouses(self) -> list[str]:
+        return self.husbands + self.wives
+
+    def date(self, tag: str) -> DateValue | None:
+        return next((e.date for e in self.events if e.tag == tag and e.date and e.date.known), None)
+
+
+@dataclass
+class Tree:
+    people: dict[str, Person] = field(default_factory=dict)
+    families: dict[str, Family] = field(default_factory=dict)
+    sources: dict[str, str] = field(default_factory=dict)
+    titles: dict[str, str] = field(default_factory=dict)
+    notes: dict[str, str] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    unread_dates: list[tuple[str, str]] = field(default_factory=list)
+
+    def names_of(self, *ids: str) -> str:
+        return ", ".join(f"{i} {self.people[i].name}" if i in self.people else i for i in ids)
+
+    def natural_children(self, family: Family) -> list[str]:
+        """Children by birth: links marked adopted, step, foster or disproven are left out."""
+        out = []
+        for cid in dict.fromkeys(family.children):
+            person = self.people.get(cid)
+            if person is None or cid in family.special_children:
+                continue
+            if all(link.natural for link in person.famc if link.family == family.id):
+                out.append(cid)
+        return out
+
+    def parents_in(self, family: Family) -> list[tuple[str, str]]:
+        """(person, 'mother' or 'father'), by recorded sex first and by role second."""
+        out = []
+        for role, ids in (("father", family.husbands), ("mother", family.wives)):
+            for pid in ids:
+                if pid in self.people:
+                    sex = self.people[pid].sex
+                    out.append((pid, {"M": "father", "F": "mother"}.get(sex, role)))
+        return out
+
+
+def decode_gedcom(raw: bytes) -> tuple[str, list[str]]:
+    """Decode a GEDCOM file, joining characters that a CONC line cut in two."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16"), []
+    try:
+        return raw.decode("utf-8-sig"), []
+    except UnicodeDecodeError:
+        pass
+    joined = re.sub(rb"\r?\n\s*\d+\s+CONC ?(?=[\x80-\xbf])", b"", raw)
+    try:
+        return joined.decode("utf-8-sig"), ["A CONC line cuts a character in two."]
+    except UnicodeDecodeError:
+        pass
+    if re.search(rb"^1 CHAR UTF-?8", raw, re.MULTILINE):
+        return joined.decode("utf-8-sig", errors="replace"), ["Some bytes are not valid UTF-8; accents may be lost."]
+    return raw.decode("cp1252", errors="replace"), ["The file is not UTF-8. It was read as Windows-1252; accents may be wrong."]
+
+
+def iter_records(text: str) -> Iterator[Node]:
+    """Yield one nested node for every level-0 record, with CONC and CONT already joined."""
+    stack: list[Node] = []
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        m = _LINE.match(line)
+        if not m:
+            if stack and line.strip():
+                stack[-1].value += "\n" + line.strip()  # a note broken over lines without CONT
+            continue
+        level, tag, value = int(m[1]), m[3].upper(), m[4] or ""
+        if level == 0:
+            if stack:
+                yield stack[0]
+            stack = [Node(tag, value, m[2] or "")]
+            continue
+        if not stack:
+            continue
+        del stack[max(1, level):]
+        if tag in ("CONC", "CONT"):
+            stack[-1].value += value if tag == "CONC" else "\n" + value
+            continue
+        node = Node(tag, value, m[2] or "")
+        stack[-1].kids.append(node)
+        stack.append(node)
+    if stack:
+        yield stack[0]
+
+
+def _event(node: Node, owner: str, tree: Tree) -> Event:
+    tag = node.tag
+    if tag == "EVEN":
+        tag = _EVENT_TYPES.get(strip_accents(node.first("TYPE")).strip().lower(), "EVEN")
+    raw = node.first("DATE").strip()
+    parsed = parse_date(raw) if raw else None
+    if parsed is not None and not parsed.known:
+        tree.unread_dates.append((owner, raw))
+    asserted = bool(raw or node.first("PLAC").strip()) or node.value.strip().upper() not in ("", "N", "NO")
+    doubtful = node.first("_DISPUTED_DATE").strip()
+    ends = parsed is not None and parsed.known and parsed.high < OPEN_HIGH
+    bare = all(kid.tag == "_DISPUTED_DATE" or kid.tag == "DATE" and not ends for kid in node.kids)
+    return Event(tag, parsed, asserted, bare=bare, held=parse_date(doubtful) if doubtful and not raw else None)
+
+
+_TEXT_TAGS = frozenset({"NOTE", "PAGE", "TEXT", "TITL", "ABBR"})
+_LINE_END = re.compile(r"<br\s*/?>|</(?:p|div|li|tr)>", re.IGNORECASE)
+_MARKUP = re.compile(r"</?[a-zA-Z][^<>]{0,200}>")
+
+
+def _plain(text: str) -> str:
+    """Exports of websites hold HTML, often escaped twice, with <br> between "Father: X" and "Mother: Y"."""
+    if "&" not in text and "<" not in text:
+        return text
+    return _MARKUP.sub("", _LINE_END.sub("\n", html.unescape(html.unescape(text))))
+
+
+def _texts(node: Node, tree: Tree) -> list[str]:
+    """Free text below a record: notes, citation pages and quoted source text."""
+    out = []
+    for kid in node.kids:
+        if kid.tag in _TEXT_TAGS and kid.value.strip():
+            if not _POINTER.match(kid.value.strip()):
+                out.append(_plain(kid.value))
+            elif kid.value.strip() in tree.notes:
+                out.append(tree.notes[kid.value.strip()])
+        if kid.kids:
+            out.extend(_texts(kid, tree))
+    return out
+
+
+def _source_links(node: Node) -> list[str]:
+    out = [node.value.strip()] if node.tag == "SOUR" and _POINTER.match(node.value.strip()) else []
+    for kid in node.kids:
+        out.extend(_source_links(kid))
+    return out
+
+
+def _is_natural(node: Node, *tags: str) -> bool:
+    return all(kid.value.strip().lower() in _NATURAL for kid in node.get(*tags))
+
+
+def _person(record: Node, tree: Tree) -> Person:
+    person = Person(record.xref)
+    person.names = [kid.value for kid in record.get("NAME")]
+    person.sex = record.first("SEX").strip().upper()[:1]
+    person.fams = [kid.value.strip() for kid in record.get("FAMS")]
+    person.famc = [ParentLink(kid.value.strip(), _is_natural(kid, "PEDI", "STAT")) for kid in record.get("FAMC")]
+    person.events = [_event(kid, person.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
+    person.texts = _texts(record, tree)
+    person.sources = list(dict.fromkeys(_source_links(record)))
+    person.associated = bool(record.get("ASSO", "ALIA"))
+    return person
+
+
+def _family(record: Node, tree: Tree) -> Family:
+    family = Family(record.xref)
+    family.husbands = [kid.value.strip() for kid in record.get("HUSB")]
+    family.wives = [kid.value.strip() for kid in record.get("WIFE")]
+    family.children = [kid.value.strip() for kid in record.get("CHIL")]
+    family.special_children = {
+        kid.value.strip() for kid in record.get("CHIL") if not _is_natural(kid, "PEDI", "_FREL", "_MREL", "STAT")
+    }
+    family.events = [_event(kid, family.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
+    family.texts = _texts(record, tree)
+    return family
+
+
+def _complete_links(tree: Tree) -> None:
+    """Some programs write a link on one side only. Add the other side in memory."""
+    for family in tree.families.values():
+        for cid in family.children:
+            person = tree.people.get(cid)
+            if person and all(link.family != family.id for link in person.famc):
+                person.famc.append(ParentLink(family.id, cid not in family.special_children))
+    for person in tree.people.values():
+        for link in person.famc:
+            family = tree.families.get(link.family)
+            if family and person.id not in family.children:
+                family.children.append(person.id)
+        for fid in person.fams:
+            family = tree.families.get(fid)
+            if family and person.id not in family.spouses:
+                (family.wives if person.sex == "F" else family.husbands).append(person.id)
+
+
+def parse_tree(raw: bytes) -> Tree:
+    """Read a whole GEDCOM file. The bytes are never changed."""
+    text, warnings = decode_gedcom(raw)
+    tree = Tree(warnings=warnings)
+    waiting: list[Node] = []
+    for record in iter_records(text):
+        if record.tag == "NOTE":
+            tree.notes[record.xref] = _plain(record.value)
+        elif record.tag in ("INDI", "FAM") or record.tag == "SOUR" and record.xref:
+            waiting.append(record)
+    for record in waiting:  # only now, because a note may stand at the end of the file
+        if record.tag == "SOUR":
+            tree.titles[record.xref] = " ".join(record.first("TITL").split())
+            tree.sources[record.xref] = "\n".join(_texts(record, tree))
+            continue
+        target = tree.people if record.tag == "INDI" else tree.families
+        if record.xref in target:
+            tree.warnings.append(f"Record {record.xref} stands twice; only the first copy was checked.")
+            continue
+        target[record.xref] = _person(record, tree) if record.tag == "INDI" else _family(record, tree)
+    _complete_links(tree)
+    return tree
+
+
+def load_tree(path: Path) -> Tree:
+    return parse_tree(hio.read_verified(path))
