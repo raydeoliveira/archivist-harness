@@ -25,6 +25,7 @@ PHONE_RE = re.compile(
     r"|(?<![\w+/.-])00[1-9]\d{0,2}(?:[\s.\-]?\(0\))?(?:[\s.\-]?[1-9]\d{0,8}(?!\d)){1,6}"  # 00351 912 345 678, not the pictures 0012 0013
 )
 _PHONE_DIGITS = 9  # fewer are a picture number or a year
+_FILM_BEFORE = re.compile(r"\b(?:(?:micro)?film(?:s|e|es)?|DGS|image group|rolo)\b[\s:#]*(?:(?:no|nr|number)\b\.?|n\.?[ºo°])?[\s:#]*$", re.IGNORECASE)  # FamilySearch film 008185753
 PRIVATE_PATTERNS_FILE = "living_shield_patterns.json"
 
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -64,13 +65,18 @@ def leaks(text: str, *, where: str = "", patterns: "PrivatePatterns | None" = No
     """Every place in `text` that should not be public."""
     for kind, pattern in _PATTERNS:
         for match in pattern.finditer(text):
-            if pattern is PHONE_RE and sum(c.isdigit() for c in match[0]) < _PHONE_DIGITS:
+            if pattern is PHONE_RE and (sum(c.isdigit() for c in match[0]) < _PHONE_DIGITS or _is_film_number(text, match)):
                 continue
             if not (patterns and patterns.allows(match[0])):
                 yield Leak(kind, match[0], where)
     if patterns:
         # The matched text is a private name. Say which rule hit, never the name itself.
         yield from (Leak("private pattern", f"rule {number}", where) for number in patterns.hits(text))
+
+
+def _is_film_number(text: str, match: re.Match[str]) -> bool:
+    """A run of digits right after the word film or DGS."""
+    return match[0].isdigit() and bool(_FILM_BEFORE.search(text[max(0, match.start() - 30):match.start()]))
 
 
 def holes(text: str) -> list[str]:

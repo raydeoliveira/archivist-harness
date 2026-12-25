@@ -93,6 +93,7 @@ class PublicTextTests(unittest.TestCase):
     def test_private_text_is_found(self) -> None:
         for text, kind in (
             ("ana.silva@example.org", "e-mail address"), ("(555) 123-4567", "phone number"), ("+351 912 345 678", "phone number"), ("00351 912345678", "phone number"),
+            ("call 00351912345678", "phone number"), ("the film is ready, call 00351912345678", "phone number"),
             ("/home/ana/tree.ged", "local path"), ("C:\\Users\\Ana\\tree.ged", "local path"), ("~/Documents/tree.ged", "local path"), ("file:///tmp/x", "local path"),
             ("@P12@ is the father", "record number of a tree file"), ("CHG-20000101T000000Z-x", "task or change number"), ("SPAN-0000-A", "internal list number"),
             ("shares 40 cM on Chr 1", "DNA data"), ("GEDmatch kit A123456", "DNA data"),
@@ -104,6 +105,7 @@ class PublicTextTests(unittest.TestCase):
         for text in (
             "Baptisms 1700-1710, CNT14/3/7, f. 24v, image 0012", "pictures 0012 0013 0014", "died 3 MAY 1750, buried 4 MAY 1750", "PT-ADAVR-PMLD08-2-4_m0010.jpg",
             "ISBN 978-972-8567-12-3", "see https://example.org/home/page", "a segment > 15 cM", "a leaf of 30 cm", "and/or", "tax roll of 1721, 1722 and 1723",
+            "FamilySearch film 008185753, image 310", "DGS 008187418, image 877", "microfilme n.º 005614879", "Image group number: 008185753",
         ):
             with self.subTest(text=text):
                 self.assertEqual(self.kinds(text), set())
