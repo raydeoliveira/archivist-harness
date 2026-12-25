@@ -1,39 +1,114 @@
-# Archivist Harness — Canonical Agent Operating Policy
+# Rules for AI agents
 
-Follow this file as the single shared policy before researching, transcribing, or touching any family tree in this workspace. It is built so **both budget models (Flash, Haiku, Sonnet, Mini, local models) and flagship orchestrators** stay accurate, verifiable, and grounded in primary archives without hallucinating ancestors.
+Read this before you search, read a page, or touch a family tree. It is written so that a small model can follow it. The strongest model has to follow it as well: three strong readers, working with care, gave 55 wrong dates out of 191.
 
-## Core Rules (Non-Negotiable)
+If you were sent here without a task, read [START_HERE.md](START_HERE.md). If the task is about the Oliveira family, read [family/CONTINUE_THE_OLIVEIRA_TREE.md](family/CONTINUE_THE_OLIVEIRA_TREE.md) too.
 
-1. **Free Primary Sources First ($0.00 Budget Rule):** Exhaust free national, provincial, municipal, church, university, and military archives *before* proposing paid websites, paid record copies, or on-site researchers. Never treat copied online user trees (FamilySearch Global Tree, Smart Matches, Geni, Filae) as proof.
-2. **Keep Six Evidence Layers Separate (`docs/EVIDENCE_PROTOCOL.md`):**
-   - `Source`: exact archive, collection, volume, page, URL, and `SHA-256` byte hash.
-   - `Literal Reading`: verbatim quill strokes with `[brackets]` over unclear/torn letters — separate from spelling normalization or translation.
-   - `Event-Person`: named person and role in that single record.
-   - `Identity`: explicit argument linking that record person to a tree ID.
-   - `Relationship`: whether a parent/spouse clause is direct firsthand testimony, secondhand report, or hypothesis.
-   - `Conclusion`: `supported`, `qualified`, `hypothesis`, `unresolved`, or `contradicted`.
-3. **Never Guess Omitted Names or Reread Blurred Ink Forever (`3x` Paleography + Freeze Rule):**
-   - Before attempting any transcription of difficult handwriting, run full-folio framing, `2x–6x` high-DPI ephemeral contrast (`CLAHE`) crops in `/tmp` via `tools/paleo_crop.py`, and *in-situ* same-scribe exemplar letter comparison.
-   - **Mandatory Pre-Read Gate:** Before rereading a disputed span, ALWAYS run `python3 tools/paleographic_freeze.py check ... --strict-preflight`. Never exceed **1 pass per Tier-1 frontier model family** on the same image `SHA-256`, never let sub-frontier (`Flash`/`Mini`/local) or HTR outputs overwrite or tie-dilute frontier readings, and NEVER reread a `frozen` or `settled_by_anchor` span on the same pixels. Pivot instead to external witnesses, flanking acts, sibling baptisms, or better captures (`docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md`).
-4. **Stage A (Scout) vs. Stage B (Gatekeeper):**
-   - Exploratory runs ("Scouts") save raw scans, Stage A findings notes, and negative searches only. Scouts NEVER edit the canonical master GEDCOM directly.
-   - Integration runs ("Gatekeepers") must claim a lock via `tools/research_tasks.py claim`, validate pointers/cycles/privacy + emit compressed reverse undo patches via `tools/gedcom_history.py stage-b-preflight`, rebuild `tools/vault_index.py`, and release cleanly.
-5. **Log Negative Searches and Archive Traps:** Check `Negative_Searches.md` and `config/archive_traps.json` before searching any parish or catalog code so the same dead book or misindexed shelfmark is never searched twice.
-6. **Zero Bloat in Synced Folders:** Render zoomed crops and `2x2` screening sheets to `/tmp/` with `tools/paleo_crop.py` (persisting only `< 1 KB` `crop_spec.json` recipes) and replace full `.ged.before` copies with `.ged.patch.gz` reverse patches via `tools/gedcom_history.py`.
-7. **Living Shield Privacy & Human Authorization Gate:** Never publish names, exact birth dates, emails, phone numbers, or home addresses of living people. Run `tools/gedcom_history.py audit-gedcom --public-check` before any external export. Never send emails, post forum/chat messages, spend money, or edit live trees without explicit user authorization.
+## Words used here
 
-## Essential CLI Entry Points (Python 3 Stdlib)
+- **Vault:** the private folder with the notes, the pictures and the tree. It is not part of this repository.
+- **Entry** or **act:** one baptism, wedding or burial in a book.
+- **Lease:** a note that says "I am working on this now", so that nobody else does the same.
+- **Passage:** a piece of text on a page that readers disagree about.
+- **GEDCOM:** the file format of family trees (`.ged`).
+
+## Before each kind of step, run the check
 
 ```bash
-python3 tools/init_vault.py --dir vault --demo          # Initialize clean vault (add --demo for sample data)
-python3 tools/vault_index.py build --vault vault        # Build SQLite FTS5 + CJK + GEDCOM CONC index
-python3 tools/vault_index.py search 'Silva' --vault vault
-python3 tools/research_tasks.py status --vault vault    # Inspect active & expired agent leases
-python3 tools/paleographic_freeze.py summary --vault vault
-python3 tools/paleo_crop.py audit-storage --vault vault
-python3 tools/steward.py audit --vault vault            # Read-only health check
-python3 tools/steward.py dream --vault vault            # Priority queue + blind ink backlog brief
-python3 tools/steward.py eval                           # Self-eval harness check
+archivist lessons --step read
+archivist before read --image primaries/book_012r.jpg --page m0012 --register CNT14/3 --model YOUR-MODEL
 ```
 
-See `docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md`, `docs/REGIONAL_ARCHIVE_PLAYBOOKS.md`, `docs/LIMITATIONS_AND_HUMAN_ESCALATION.md`, and `prompts/ORDERED_PROMPT_PLAYBOOK.md`.
+The steps are `search`, `read`, `link`, `write` and `publish`.
+
+- `archivist lessons --step <step>` prints the few rules that matter now.
+- `archivist before <step>` answers **0** go on, **2** do not take this step, **3** ask a person. It prints the reason.
+- If the check asks for a fact, look the fact up. Never guess it.
+- `archivist before <step> --help` shows what the check needs.
+- No `archivist` command? Use `python3 archivist_harness/cli.py` in a copy of this repository. If you can't run programs, read the rules below and the forms in [START_HERE.md](START_HERE.md).
+
+## The rules
+
+**Searching**
+
+1. Look for earlier work first: notes, tasks, empty searches, picture folders.
+2. Create your findings file before the first search. Add each result when you see it.
+3. Use free archives that show the page. Ask before anything that costs money.
+4. Do not repeat the same search. A search for other names, or at a larger size, is a new search.
+5. Never write "not in the book". Write which images you opened, at what size, for which names, and what you could not read.
+6. After a zero, search for a name that you know is there.
+
+**Reading**
+
+7. Show the page, then read it. If it does not open, say so and stop.
+8. Read the date of the entry above and of the entry below before you believe your date.
+9. Copy the letters. Put doubtful ones in [brackets] and write the second possibility.
+10. Write "not in the entry" for everything it does not say.
+11. Use quotation marks only for words that you can point to on the page.
+12. Open the tree and older readings only after you have finished your own.
+13. Two strong readers of different families, each once, then stop. After that only another record decides.
+
+**Deciding who somebody is**
+
+14. A name and a date never join two people. You need two more facts, such as husband or wife, both parents, or the hamlet.
+15. Take the parents of each child from that child's own baptism. Look for a second marriage first.
+16. List the others of the same name, and why each is not the person.
+17. A godparent, a witness, a shared surname, another online tree and another AI's answer are hints.
+18. Leave unknown people out. Never create a person called "Unknown".
+
+**Changing a tree or a shared file**
+
+19. If you were sent to search, do not change the tree. Write a proposal.
+20. If you were asked to change it: claim it, check that nobody changed it since you read it, and work on a copy.
+21. Change one thing at a time. Keep the old value and the reason.
+22. Make an undo file. Test it before you delete an older copy.
+23. Run `archivist tree-check` before and after. Report what is new.
+24. Search every other place for the old value: notes, copies, websites.
+25. Delete only what you made yourself.
+
+**Publishing and people**
+
+26. Nothing about living people leaves the vault. No death on record and born less than 110 years ago means living.
+27. Never publish, send, pay, merge or delete without a clear yes from the owner for exactly that.
+28. Never tick "I am not a robot". Leave the page open and tell the owner.
+29. A clean check is not proof. Say what you tested and what the test cannot see.
+30. End with three lists: found, what speaks against it, not checked.
+
+The story behind each rule is in [docs/LESSONS_FROM_REAL_MISTAKES.md](docs/LESSONS_FROM_REAL_MISTAKES.md).
+
+## Which guide for which job
+
+| Job | Read |
+| --- | --- |
+| Start, forms, when to stop | [START_HERE.md](START_HERE.md) |
+| Read an old page | [docs/HANDWRITING_STEP_BY_STEP.md](docs/HANDWRITING_STEP_BY_STEP.md) |
+| Two readings disagree | [docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md](docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md) |
+| Source, reading and conclusion kept apart | [docs/EVIDENCE_PROTOCOL.md](docs/EVIDENCE_PROTOCOL.md) |
+| Is it the same person? Stuck? | [docs/LESSONS_FROM_REAL_MISTAKES.md](docs/LESSONS_FROM_REAL_MISTAKES.md) |
+| Which archive | [docs/REGIONAL_ARCHIVE_PLAYBOOKS.md](docs/REGIONAL_ARCHIVE_PLAYBOOKS.md) |
+| Ancestry, MyHeritage, Geneanet, FamilySearch | [docs/PUBLISHING_AND_CORRECTING_TREES.md](docs/PUBLISHING_AND_CORRECTING_TREES.md) |
+| Which model | [docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md) |
+| Test a model first | [practice/README.md](practice/README.md) |
+| What only a person can do | [docs/LIMITATIONS_AND_HUMAN_ESCALATION.md](docs/LIMITATIONS_AND_HUMAN_ESCALATION.md) |
+
+Read the one you need. Don't load them all.
+
+## Commands
+
+```bash
+archivist init --vault vault --demo                          # a sample vault to try things in
+archivist search 'Silva 1824' --vault vault                  # search notes, tree and empty searches
+archivist task status --vault vault                          # who is working on what
+archivist before search --register CNT14/3 --years 1700-1710 --person 'Rosa Papoila' --vault vault
+archivist tree-check vault/sample_tree.ged                   # probable errors, worst first
+archivist gedcom audit-gedcom vault/sample_tree.ged          # broken links and damaged characters
+archivist paleo summary --vault vault                        # disputed passages
+archivist steward audit --vault vault                        # health of the vault
+```
+
+## If you work on this repository itself
+
+- Run `python3 -m unittest discover -s tests` before and after a change.
+- Every command in a document is tested. A new rule goes into `config/lessons.json`. Check it with `archivist lessons --check`.
+- This repository is public. No names of living people, no record numbers from a private tree, no local paths, no addresses.
+- Write for a tired cousin: short sentences, no special words without an explanation, one instruction per line.

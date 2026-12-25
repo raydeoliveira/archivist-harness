@@ -1,87 +1,129 @@
-# Ordered Prompt Playbook & Empirical Audit (Day 1 to Month 3)
+# Prompts to copy, in order
 
-An ordered prompt sequence for running disciplined, source-verified AI genealogy sessions without burning tokens. Use the **core rules first**, then run the **six ordered phases** below cleanly.
+These prompts come from real research with several AI models. Use them in this order. Each is short on purpose: one question, one place, and a clear moment to stop.
 
----
-
-## Core Prompt Rules: What Breaks Walls vs. What Wastes Tokens
-
-### Six Prompt Patterns That Break Brick Walls
-1. **Fan-Chart Gap Targeting + Negative Filters:** Point AI strictly at top unsearched direct-pedigree holes (excluding exhausted parishes). Checking 5–10 years before/after war or flood gaps recovers intact couples instead of guessing blank war books.
-2. **Human-Eye Triage Escalation:** Ask *"Show me the specific uncertain spans where my human eyes can resolve model conflicts, ranked by lineage impact."* Resolves modern boxes or family-name ties in seconds after models deadlock.
-3. **Occupational & Institutional Side-Door Queries:** Ask *"Based on ancestral trades and institutions near missing bridges, which non-parish registries could hold clues?"* Surfaces university student dossiers, missionary school surveys (`Haverford`/`Yale`), royal charters, and court files.
-4. **Quota-Paced Audits & Free-First Stack Ranking:** Stack-rank free public portals before paid tiers and pace commercial queries slowly across daily quota windows to avoid lockouts while exporting DNA chromosome CSVs cleanly.
-5. **Targeted Multilingual Inbox Pushes:** Check signed-in chats/email + tracker first, then send <=5-sentence pinpointed questions naming exact call numbers.
-6. **Recursive Harness Audits:** Pause new digging periodically to clean bloat, add catalog traps, and optimize search indexes (`35% -> 90%` first-hit accuracy).
-
-### Six Prompt Habits That Waste Time & Tokens
-1. **Unbounded Prestige/Nobility Chasing:** Open-ended *"find a noble link"* prompts burn thousands of steps chasing unverified homonyms or offline boxes.
-2. **Begging Models to Reread Blurred Ink:** Re-prompting the same crop produces confident flip-flopping (`Silva`/`Sousa`, `Smith`/`Smyth`). **Fix:** `tools/paleographic_freeze.py`.
-3. **Brute-Force Village or Social Media Crawls:** Sweeping unindexed village directories or living relatives' social profiles.
-4. **Pushing Paid Anglophone Engines Past Their Horizon:** Querying commercial tree engines for pre-1880 rural records outside their primary coverage, or running fast headless scrapers that trip security bans.
-5. **Bare `"continue"` Across Parallel Chats Without Leases:** Causes lock collisions, stale leases, and gigabytes of scratch backups. **Fix:** `tools/research_tasks.py`.
-6. **Mixing Decorative Tasks (Portraits/Calendars) Into Citation Runs.**
+If you are helping with the Oliveira tree, start with [the guide for relatives](../family/CONTINUE_THE_OLIVEIRA_TREE.md) instead.
 
 ---
 
-## Recommended Order of Execution (Copy-Paste Prompts)
+## What works and what doesn't
 
-### Phase 1 (Day 1): Initialize Vault, Six Layers & Spend Ceiling
-Run `python3 tools/init_vault.py --dir vault` first, then start your orchestrator with:
+**Works**
 
-```text
-Read AGENTS.md and docs/EVIDENCE_PROTOCOL.md first.
-Operating rules:
-1. Spend budget is $0.00. Exhaust free public archives before proposing paid copies.
-2. Keep all 6 proof layers separate in vault/stage_a/ (never edit master GEDCOM directly).
-3. Record every empty search in vault/Negative_Searches.md.
-4. Inspect vault/ via `python3 tools/vault_index.py search` before searching any website.
+1. **One missing couple, one parish, one span of years.** "Find the parents of X in the baptisms of Y, 1700 to 1716" gets further than "extend my tree".
+2. **Ask for the page before the answer.** "Show me the page, then tell me what it says."
+3. **Ask for the opposite.** "What on this page speaks against it? Who else of that name lived there?"
+4. **Bring your own eyes in.** "Show me the three words where a person could settle it, most important first." A family member often knows a nickname or a hamlet on sight.
+5. **Look sideways.** Ask which other records could name the same people: a brother's baptism, a will, a student's file, a passport.
+6. **Ask for the gap.** "What did you not check?"
 
-Confirm the vault inventory first and wait for my target branch.
-```
+**Doesn't work**
 
-### Phase 2 (Week 1): Fan-Chart Gap Triage & Free-Archive Map
+1. **"Look harder."** The same blurred word gives you a new guess every time.
+2. **"Find a noble ancestor."** You will get one, and it will be wrong.
+3. **"Continue" in five chats at once.** They repeat each other's work and overwrite each other's files.
+4. **"Fill in what is missing."** That is exactly what the model will do.
+5. **Giving your own reading away.** "Does this say Silva?" gets a yes.
+6. **A whole evening on hints.** They mostly repeat other people's trees.
 
-```text
-Inspect my master tree gaps in Generations 3–7 and Negative_Searches.md.
-1. Rank the top 5 direct-ancestor brick walls by highest primary-scan feasibility and lowest prior search coverage.
-2. Map each target strictly to free national, provincial, university, military, or church portals using docs/REGIONAL_ARCHIVE_PLAYBOOKS.md (ignoring user-contributed trees).
-3. Check `config/archive_traps.json` for misindexed catalog codes before querying.
-Return the ranked action plan before opening any browser tabs.
-```
+---
 
-### Phase 3 (Week 2): `3x` Paleography & Blind Cross-Family Freeze Gate
-*(For difficult ink — run Step 1 on a Tier-1 vision model via `tools/paleo_crop.py`, NEVER dilute with sub-frontier guesses):*
+## The prompts
 
-```text
-Before reading: verify eligibility via `python3 tools/paleographic_freeze.py check --vault vault --span-id <ID> --image-sha256 <SHA> --model '<MODEL>' --strict-preflight`.
-Inspect BOTH the full-page spread (for year, book, leaf continuation, and column dividers) and the 3x CLAHE crop rendered in /tmp:
-1. Clip/quote 3–5 clear same-scribe words containing the tricky letters.
-2. Output literal ink ONLY (bracket torn/ambiguous strokes; never fill names from our GEDCOM).
-3. Put modern normalized spelling on a separate line below.
-4. Record your attempt calibrated honest confidence (`high`/`medium`/`low`) via `paleographic_freeze.py record-attempt`.
-If confidence < high, generate a zero-leak blind prompt for a rival model family (`paleographic_freeze.py blind-packet`) instead of rereading in this thread.
-```
+### 1. First day: set up
 
-### Phase 4 (Week 3): Human-Eye Escalation & Elder/Librarian Outreach
+Run `archivist init --vault vault` first, or make a folder for your notes by hand.
 
 ```text
-Stop web scraping for this turn. Read vault/claims.json and vault/Paleographic_Freeze_Ledger.json.
-1. Rank the top 3 specific items where MY human eyes, a 10-minute phone call with a living elder (for native characters, village nicknames, or consent), or a targeted 5-sentence inquiry to a librarian/cousin would unlock more proof than 100 web queries.
-2. Draft any outgoing message in <= 5 short sentences in the recipient's language, quoting exact call numbers or deceased-grandparent pairs ONLY (strict Living Shield privacy). Do NOT send without my explicit yes.
+Read START_HERE.md and docs/EVIDENCE_PROTOCOL.md before anything else.
+Rules for this project:
+- Use free archives only. Ask me before anything that costs money.
+- Never change the tree. Write proposals.
+- Write down every search that finds nothing, with the pages you read.
+- Never publish, send, merge or delete anything without my yes.
+Now tell me in five lines what is in this folder, and wait for my question.
 ```
 
-### Phase 5 (Month 1): Stage A -> Stage B Gatekeeper & Selective DNA Export Sprint
+### 2. Choose where to dig
 
 ```text
-Act as Stage B Gatekeeper:
-1. Claim a canonical lease: `python3 tools/research_tasks.py claim --owner gatekeeper --question '<scope>' --resource canonical`.
-2. Integrate verified findings from `vault/stage_a/` into claims.json and the master GEDCOM.
-3. Validate pointers, cycles, privacy, and generate a compressed undo patch via `python3 tools/gedcom_history.py stage-b-preflight --before <old.ged> --after <new.ged> --patch-out vault/patches/<name>.ged.patch.gz`.
-4. Rebuild the search index (`python3 tools/vault_index.py build --vault vault`), run `python3 tools/steward.py audit --vault vault --fail-on-issues`, and release the lease.
+Look at the tree and at the list of empty searches.
+Name the five closest ancestors whose parents are missing.
+For each give: the place, the years, which free book could name the parents,
+what was already read, and what the next page to open would be.
+Don't open a website yet.
 ```
 
-*(Optional commercial sprint rule: If you use MyHeritage Complete for DNA geometry, export match & shared-segment CSVs + message triangulated cousins in one focused window, then disable auto-renew.)*
+### 3. Search one book
 
-### Phase 6 (Months 2–3): Safe Rollout of Scheduled Loops & Evals
-Install the `automations/` sidecars in order across four weeks (Nightly Audit -> Correspondence Patrol -> Weekly Compaction / Monthly Frontier -> `4x`/day Research Scout), and run `python3 tools/steward.py eval` whenever you change prompts or tools.
+```text
+Question: who are the parents of [name], born about [year] in [parish]?
+Before you start, run `archivist lessons --step search`, or read rules 1 and 5 in START_HERE.md.
+Create a findings file now, with four headings: Question, Looked at, Found, Not done.
+Open the book [archive, code]. Read images [x] to [y] one after another, at reading size.
+Add each entry that could matter to the file when you see it.
+Stop after image [y] and tell me what you could not read.
+```
+
+### 4. Read one difficult entry
+
+```text
+Read docs/HANDWRITING_STEP_BY_STEP.md and follow the 15 steps for this picture.
+Show me the date of the entry above and of the entry below.
+Copy the text line by line. Put doubtful letters in [brackets] and give the second possibility.
+Write "not in the entry" for everything it does not say.
+Don't look at our tree until you have finished, and then only write down what differs.
+```
+
+For a second opinion, open a new chat with a model of another company. Send the picture and only this:
+
+```text
+This is one entry from a parish book, Portugal, about 1700 to 1750.
+Write down everything you see, line by line, with doubtful letters in [brackets].
+```
+
+### 5. Is it the same person?
+
+```text
+Use the table "Is it the same person?" in docs/LESSONS_FROM_REAL_MISTAKES.md.
+Entry A: [text]. Person B in our tree: [facts].
+First list everything that speaks against it.
+Then list what agrees besides the name and the date.
+Then name everyone else of that name in the parish, 30 years either way.
+Answer with one of: same person, probable, possible, not the same. Say which record would decide.
+```
+
+### 6. Ask the family and the archives
+
+```text
+Don't search the web in this turn. Read the open questions in our notes.
+Which three could be settled by a telephone call to an older relative,
+by one letter to an archive, or by a person looking at one word?
+Draft each message in five short sentences, in the reader's language.
+Leave out living people. Don't send anything.
+```
+
+### 7. Put proven things into the tree
+
+```text
+Take the proposals I approved: [list].
+Work on a copy of the tree. Change one thing at a time and keep the old value in a note.
+Run `archivist tree-check` before and after, and show me only what is new.
+Make an undo file with `archivist gedcom stage-b-preflight`.
+Then search all notes for the old values and list where they still stand.
+```
+
+### 8. Before you publish
+
+```text
+Read docs/PUBLISHING_AND_CORRECTING_TREES.md.
+Run `archivist before publish --help`, then run the check on the exact file I want to upload.
+Show me: who is new since the last upload, who may be living, and the list of source titles.
+Don't upload anything. I will decide.
+```
+
+---
+
+## Later: things that run by themselves
+
+[`automations/`](../automations/README.md) has templates for a nightly check, a look at the inbox and a weekly clean-up. Add one at a time, and read its first three reports yourself. A job that nobody reads only makes more files.

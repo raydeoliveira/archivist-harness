@@ -1,0 +1,105 @@
+# Publishing and correcting online trees
+
+An online tree is a copy. Keep the real one at home, in a file you control, and let every website be a print of it. This page says what to check before you upload, what each site does to your file, and how to fix a mistake that is already out there.
+
+It comes from keeping one large tree on nine sites, and from more than 20 uploads. What it says about each site is what we saw in November and December 2026. Sites change, so test with a small file first.
+
+## Before you upload
+
+Run these on the exact file you will upload, not on the tree it was made from.
+
+1. **Living people.** `archivist tree-check your-tree.ged --only maybe-living --limit 0` lists people who may be living: no death, burial or cremation, and born less than 110 years ago, or no dates at all but close to someone who was. Remove them, or have the site hide them. When you are unsure, leave them out.
+2. **Who is new?** Compare the file with the one you uploaded last time and look at everyone who was not in it. We once added a death date to an old entry, and that alone moved the person into the public file.
+3. **The words between the names.** Read the titles of your sources, the notes and the file's own header. That is where private things hide. One of our files had clean names and dates, and three private titles in its list of sources.
+4. **Names as a stranger will see them.** Look for a surname printed twice, digits left over from an old program, brackets with a space inside, and empty surnames.
+5. **Impossible dates.** `archivist tree-check your-tree.ged` finds children older than their mothers, brothers with the same birthday, and more. Each result is a question, not a verdict.
+6. **A person says yes.** Not an AI model. The person looks at the list of source titles, five random people, and the number of people in the file.
+
+`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. It never answers "go". That is on purpose.
+
+## What each site does with your file
+
+| Site | What an upload does | What got lost or changed | Watch out for |
+|---|---|---|---|
+| **Ancestry** | Makes a **new tree with a new address** each time. | All people, couples and named parents survived. Every source attached to a *family* was lost, such as the source of a wedding. Brothers and sisters whose parents have no name lost their connection. Long source titles are cut at about 255 characters. | The old tree stays online until you make it private and hide it from search. Links and DNA results still point to it. |
+| **Geneanet** | Replaces your tree and keeps its address. | Nothing that we saw. The file we downloaded afterwards was our own, byte for byte. | Choose "replace", not "add". Switch off the option that changes capital letters, or `de Oliveira` may become `De Oliveira`. |
+| **FamilySearch, your own tree** ("User Trees") | Makes a new copy that you can edit. | One household lost its marriage and children, and the home person lost her sources. We repaired both by hand. | Open the home person and five households with sources. |
+| **FamilySearch, "Genealogies"** | Files a fixed copy. You can't edit it. | The number of search results is not the number of people. | There is no private setting. Deleting an old copy is final, and its comparison history goes with it. |
+| **FamilySearch, the shared Family Tree** | Nothing. You don't upload here. | | Everyone in the world edits the same person. Change it only with the record in hand, and never merge two people because their names match. |
+| **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. Many edits in a short time get you locked out for a while. We waited a few seconds between edits. |
+| **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. |
+| **Kinroll** | Makes a new tree. | Notes were cut at 500 characters, although the import report said that nothing had been shortened. | The site disappeared from the internet a few weeks later. |
+| **23andMe** | Holds a link to your tree, not the tree. | | When Ancestry gives you a new address, this link is out of date. |
+
+Two lessons from this table. Don't trust an import report, compare. And never let a website hold your only copy.
+
+If you want readers to find a remark, such as "this link is uncertain", put it in a note on the **person**. That is the one place where we saw notes survive on Geneanet, Ancestry, KleioBase and Kinroll. Keep it under 500 characters. Notes on families and in the file's header were lost on most of them.
+
+## Things sites get wrong about dates
+
+- **A limit is not a date.** "Before 1610" means nobody knows. A site may calculate with 1610, and then warn that a mother was eight years old. All five warnings we had on one site came from this. The tree was right and the arithmetic was wrong. Leave the limit as it is.
+- **An act date is not always the event.** A baptism is not a birth. If you only have the baptism, enter a baptism.
+- **Two dates for one event** confuse most sites. Put the better one first and explain the other in a note.
+
+## Fixing a mistake that is already online
+
+1. **Correct your own tree first,** and write down the old value, the new value and the record that proves it.
+2. **Search for the old value.** Look in every copy, in the notes, and in each website. Wrong dates often survive in the note beside the corrected field.
+3. **Make a list for each site:** person, link, old value, new value, record.
+4. **Find the person by parents, spouse and place.** Do not match by ID number. The numbers change every time a tree is exported.
+5. **Check that the site still shows the old value.** Someone may have fixed it already.
+6. **Change one person, save, reload the page and read it again.** Then do the next.
+7. **Note what you did,** including what you left alone and why.
+
+### Site warnings
+
+Most sites list "inconsistencies". They are useful hints. Two habits do harm:
+
+- **Clicking "Ignore" until the list is empty.** We hid several hundred warnings that way. When we went back through them, nine were real mistakes.
+- **"Fixing" a warning without a record.** If you move a date only to silence a warning, you have traded a visible doubt for a hidden error.
+
+The same goes for hints and matches. We decided 237 of them against the original records. We accepted 55 and rejected 182. A hint that comes back for every new tree is still one source, and accepting it can copy other people's facts and relatives into your tree.
+
+### Merging duplicates
+
+A merge is hard to undo, and on some sites impossible. If a wrong relative is attached, detach the link. Don't delete the person. Merge two people only when parents, husband or wife, and children fit together. A shared name, or a shared date, is not enough. In one round we looked at 246 groups of possible duplicates, merged 25, and left the rest until a record decides. If you are not sure, leave both and write a note that connects them.
+
+Download a backup before any merge or deletion. A person should make that decision, not an AI model.
+
+## After you upload
+
+- **Open the tree as a stranger.** Use a private window without signing in. Living people should be hidden.
+- **Look at five people:** one you just corrected, one with accents in the name, one who married twice, one with an uncertain date, and the closest one to living relatives.
+- **Compare the count** with your file. A difference has a reason. Find it.
+- **Export it back,** if the site lets you, and compare it with your own file. Match people by name, dates, parents and spouse, never by record number. Between two of our files, built one day apart, 4,685 people had got other numbers.
+
+"Uploaded" and "published correctly" are two different things. Write down which one you know.
+
+## What to write in the tree's description
+
+People find these trees through search engines years later. Tell them how old the copy is and where to go next. You can adapt this:
+
+```text
+Research tree of the ___ family of ___, about 1570 to 1900. Uploaded on [date].
+
+Links marked as uncertain are uncertain. Please check the record before you copy anything.
+
+If something here looks out of date, see [your page or main tree], which may have been
+updated more recently.
+
+Want to continue the research? Start here: [your guide].
+Corrections are welcome: [an address you don't mind making public].
+```
+
+If your research used this toolkit, a link to <https://github.com/raydeoliveira/archivist-harness> helps the next person find it.
+
+## What only a person should do
+
+An AI model can prepare all of this. Leave these to the person whose tree it is:
+
+- ticking an "I am human" box;
+- signing in, and accepting a site's terms;
+- a payment;
+- deleting or merging anything;
+- writing to other members;
+- deciding that a tree may be published.

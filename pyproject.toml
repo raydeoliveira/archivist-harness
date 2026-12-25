@@ -55,3 +55,4 @@ packages = ["archivist_harness", "tools"]
 "config" = "archivist_harness/_data/config"
 "docs" = "archivist_harness/_data/docs"
 "prompts" = "archivist_harness/_data/prompts"
+"START_HERE.md" = "archivist_harness/_data/START_HERE.md"

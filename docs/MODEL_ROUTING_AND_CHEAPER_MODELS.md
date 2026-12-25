@@ -1,51 +1,67 @@
-# Model Routing: Getting Top Research Results on Cheaper Models (vs. When You Need Flagships)
+# Which model for which job
 
-This repository was forged using **Orchestrator Gemini 4 Neon Extra High** for long-horizon multi-language navigation alongside blind peer checks from **Claude Opus** and frontier **GPT** models.
+A small model with good notes does most of this work well. Two jobs need the strongest reader you can get. This page says which.
 
-Yet one of the main reasons to package this work as a strict Python + Markdown harness is that **cheaper models benefit the most from external guardrails**.
-
----
-
-## Why Bare Cheap Models Fail — And How This Harness Fixes Them
-
-Without a harness, low-cost or speed-tuned models (`Flash`, `Flash-Lite`, `Haiku`, `Sonnet`, `GPT-4o-mini`, `DeepSeek`, `Qwen`, open-weight local models) fail at genealogy in four predictable ways:
-
-1. **Context Amnesia & Duplicate Searching:** They forget which parishes were already searched 40 messages ago. **Harness Fix:** `vault_index.py` (SQLite FTS5) + `Negative_Searches.md` + `config/archive_traps.json` hand them exact hits and trap warnings in `< 1 second`.
-2. **Speculative Tree Corruption:** They "fill in" missing parents from hints or guesswork to appear helpful. **Harness Fix:** Stage A vs. Stage B separation (`research_tasks.py`) + `gedcom_history.py stage-b-preflight` mechanically blocks broken pointers, cycles, and privacy leaks before any edit commits.
-3. **Sycophantic Ink Oscillation:** They flip between surnames if you ask twice. **Harness Fix:** `paleographic_freeze.py check --strict-preflight` refuses sub-frontier dilution (`exit 2`) and enforces automatic freezing after 2 Tier-1 frontier reads.
-4. **Drive Bloat & Merge Chaos:** Parallel or cheap loops leave gigabytes of PNG crops and duplicate `.before` backups. **Harness Fix:** `paleo_crop.py` keeps PNGs in `/tmp` (`< 1 KB` `crop_spec.json`) and `gedcom_history.py` shrinks backups by `> 99%`.
+Model names change every few months, so the table goes by strength and not by name. `archivist classify-model claude-opus-5-6` tells you how this toolkit sorts a name.
 
 ---
 
-## Practical Cost-Tier Routing Table
+## Where small models go wrong, and what helps
 
-Run **~80–85% of your archive workflow on budget/mid-tier models**, and save frontier tokens for the `15–20%` where visual paleography or cross-script synthesis decides truth:
+| What happens | What helps |
+| --- | --- |
+| They forget what was searched 40 messages ago. | `archivist before search` looks into the notes and the list of empty searches. |
+| They fill in a missing parent to be helpful. | They write proposals, never the tree. `archivist before link` asks for a second fact besides the name. |
+| They change a reading when you ask twice. | A log of readings that closes a passage after two readers. |
+| They say "not found" after a look at previews. | The form for an empty search in [START_HERE](../START_HERE.md). |
+| They quote what such entries usually say. | `archivist quote-check` against the typed page. |
+| They stop reading long instructions. | `archivist lessons --step read` prints five rules, not forty. |
 
-| Task Category | Recommended Model Tier | Why It Works / Harness Guard |
+---
+
+## The table
+
+| Job | Model | Why |
 | --- | --- | --- |
-| Vault search, JSON/GEDCOM cleanup, index builds | **Budget / Fast / Local LLM** + `tools/*.py` | Pure deterministic Python scripts do the heavy lifting. |
-| Screening clean printed censuses, 19th–20th c. typed gazettes, modern forms | **Budget / Mid-Tier** (`Flash`, `Sonnet`, `Mini`, `DeepSeek`) | Typed print OCR & structured table extraction need minimal reasoning depth. |
-| Drafting native-language archivist emails (with verified call numbers supplied) | **Mid-Tier** (`Sonnet`, `Gemini Pro`, `GPT-5`) | Short 5-sentence templates following `docs/LIMITATIONS_AND_HUMAN_ESCALATION.md`. |
-| Logging Stage A dossiers & negative searches | **Budget / Mid-Tier** | Strictly cannot touch canonical GEDCOM (`AGENTS.md` lock rule). |
-| Multi-language cross-archive orchestration (`PT` + `RU` + `ZH` + `19` chats) | **Orchestrator Frontier** (`Orchestrator Gemini 4 Neon Extra High`) | Highest intelligence per token across huge context & multi-site browser sessions. |
-| First & Blind Second Reading of damaged `1580–1830` cursive ink | **Tier-1 Multimodal Flagship (`1 pass/family`)** | Enforce `paleo_crop.py` `3x CLAHE` + `paleographic_freeze.py check --strict-preflight`. |
-| Stage B Canonical Integration & Daily `Steward` Dream Synthesis | **Mid-Tier / Frontier + Automated Firewall** | Every mutation verified by `gedcom_history.py stage-b-preflight` + unit checks. |
+| Search the notes, tidy files, build the index | Small, or no model at all | The programs do the work. |
+| List the entries on a clear page, with dates | Small or middle | Easy to check against the page. A small model can find an entry. It can't show that one is absent. |
+| Typed or printed pages, a modern census | Small or middle | The letters are clear. |
+| Drafts of letters to an archive | Middle | You supply the call numbers, and a person sends it. |
+| Write up a finding and an empty search | Small or middle | Use the forms. |
+| Read difficult handwriting | The strongest that can see pictures | Smaller models replace rare names with common ones. |
+| Second opinion on a disputed word | A strong model of **another** family, blind | Two versions of one model share the same habits. |
+| Decide that two records are one person | The strongest, then a person | The facts are few and the look-alikes are many. |
+| Check a change to the tree | Any, with the programs | `archivist gedcom stage-b-preflight` and `archivist tree-check`, before and after. |
+
+Two warnings from our own logs:
+
+- **The newest model is not always the better reader.** Where another entry could decide, the newer reading was right in one case of five and the older one in three. Keep both and look for a record.
+- **Don't let models vote.** Three weak readings do not outweigh one strong one, and three readers of the same picture are one witness.
 
 ---
 
-## What Orchestrator Gemini 4 Neon Extra High Excelled At (and Where It Still Stops)
+## How to hand a job to a stronger model
 
-In multi-language archival testing:
+Hand over the **whole entry**, with the last line of the entry above and the first line of the one below, and a second picture of the full page. A single word cut out of its line is much harder to read, and nobody can see whether the crop has lost half of it.
 
-- **Strengths:** Unmatched token efficiency when coordinating dozens of online registry viewers (`Digitarq`, `AUC`, `ADAVR`, `Tombo.pt`, `FamilySearch`, `Yandex Archives`), spinning off bounded worker subagents, doing multi-script chronology math across large GEDCOMs, and tracking parallel international outreach threads in Portuguese, Chinese, and Russian.
-- **Still Limited On:**
-  1. **Destroyed or ink-bled 16th/17th-century strokes** (no model sees pixels that are missing—use the Freeze Rule).
-  2. **Same-name village homonyms** when marriage ages/godparents are ambiguous across `3+` cousin households.
-  3. **Offline records** (diocesan boxes, Vatican dispensations, rural village deeds, or `+7`-gated portals—hand off to humans).
+Say what you want to know, and not what you think it says:
 
-## Minimal Setup for Low-Cost Agents
+```text
+This is one entry from a book of baptisms, Portugal, 1700 to 1716.
+Write down what you see, line by line. Keep the short forms.
+Put doubtful letters in [brackets] and give the second possibility.
+Write "not in the entry" for the parents, the place or the date if it does not give them.
+```
 
-If you run a smaller model inside Claude Code, Codex CLI, Gemini CLI, or Cursor:
-1. Keep **only** `vault/` summaries (`vault_index.py search`, `steward.py audit`, `Negative_Searches.md`) in prompt context rather than pasting full histories.
-2. Put **every** proposed relationship through `vault/stage_a/` first.
-3. Whenever a transcription hits `[illegible]` twice, escalate **just that single cropped PNG** to a single Tier-1 frontier web session via `paleographic_freeze.py blind-packet` instead of burning 20 cheap chat turns guessing!
+Leave out the family name, your own reading and anything a file name would give away.
+
+## A good setup for a small model
+
+1. Test it once with the [two practice cases](../practice/README.md). They have an answer key.
+2. Let it read [START_HERE](../START_HERE.md), and one guide for the job. No more.
+3. Give it one question, one book and one span of years.
+4. Let it create its findings file first and add each result when it sees it.
+5. Before each risky step it runs `archivist before <step>`. 2 means stop. 3 means ask.
+6. It ends with what it found, what speaks against it, and what it did not check.
+
+If it reports a success, open the page and look. That is how we found quotations that stand on no page.

@@ -9,7 +9,7 @@ class ArchivistHarness < Formula
   depends_on "python@3.12"
 
   def install
-    libexec.install "archivist_harness", "tools", "config", "docs", "prompts"
+    libexec.install "archivist_harness", "tools", "config", "docs", "prompts", "START_HERE.md"
     doc.install "README.md", "LICENSE", "SECURITY.md", "CHANGELOG.md", "SKILL.md", "llms.txt"
     (bin/"archivist").write <<~EOS
       #!/bin/bash
@@ -28,5 +28,6 @@ class ArchivistHarness < Formula
     assert_match "\"name\": \"archivist-harness\"", describe_json
     trap_out = shell_output("#{bin}/archivist traps MMV07")
     assert_match "MMV05", trap_out
+    assert_match "# Start here", shell_output("#{bin}/archivist playbook start_here")
   end
 end

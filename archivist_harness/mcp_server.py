@@ -39,12 +39,16 @@ MAX_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_GEDCOM_BYTES = 2 * 1024 * 1024
 
 PLAYBOOK_TOPICS: dict[str, tuple[str, str]] = {
-    "evidence_protocol": ("docs/EVIDENCE_PROTOCOL.md", "Evidence protocol and strict claim-layer attribution rules"),
-    "paleography_freeze": ("docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md", "Enlarged crops of old handwriting and the Two-Frontier Freeze rule"),
-    "model_routing": ("docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md", "Model routing between Tier-1 vision flagships and sub-frontier helpers"),
-    "regional_archives": ("docs/REGIONAL_ARCHIVE_PLAYBOOKS.md", "Free primary archive playbooks across Lusophone, Sinophone, Slavic, and immigrant lines"),
-    "limitations_escalation": ("docs/LIMITATIONS_AND_HUMAN_ESCALATION.md", "Honest automation boundaries and when to escalate offline to humans"),
-    "ordered_prompts": ("prompts/ORDERED_PROMPT_PLAYBOOK.md", "Ordered research loop prompts from orientation to Stage B"),
+    "start_here": ("START_HERE.md", "One page: ten rules, eight steps, three forms, and when to stop"),
+    "handwriting_steps": ("docs/HANDWRITING_STEP_BY_STEP.md", "Reading an old page in 15 steps, with tables of words that look alike"),
+    "lessons_learned": ("docs/LESSONS_FROM_REAL_MISTAKES.md", "What went wrong, how to check, and a table for: is it the same person?"),
+    "publishing_trees": ("docs/PUBLISHING_AND_CORRECTING_TREES.md", "What the tree websites do to a file, and how to repair a mistake that is already online"),
+    "evidence_protocol": ("docs/EVIDENCE_PROTOCOL.md", "Six layers from the page to the conclusion, empty searches, living people"),
+    "paleography_freeze": ("docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md", "When two readings disagree: second opinions, and when to stop"),
+    "model_routing": ("docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md", "Which model for which job"),
+    "regional_archives": ("docs/REGIONAL_ARCHIVE_PLAYBOOKS.md", "Free archives for Portugal, China and Russia, immigrants, DNA"),
+    "limitations_escalation": ("docs/LIMITATIONS_AND_HUMAN_ESCALATION.md", "What AI cannot do here, and who can"),
+    "ordered_prompts": ("prompts/ORDERED_PROMPT_PLAYBOOK.md", "Prompts to copy, from the first day to the first upload"),
 }
 
 RESOURCES: list[dict[str, str]] = [
@@ -601,7 +605,7 @@ def _get_prompt(name: str, args: Any) -> dict[str, Any]:
         focus = str(arg_map.get("ancestor_or_parish") or "the highest-leverage open ancestor gap").strip()
         msg = (
             f"Before editing files or searching paid portals for {focus}:\n"
-            "1. Call archivist_lessons(step='search') and keep to these rules. Call it again for each new kind of step.\n"
+            "1. Call archivist_get_playbook(topic='start_here') once. Then call archivist_lessons(step='search') and keep to these rules. Call it again for each new kind of step.\n"
             "2. Call archivist_task_lease(action='status'), then claim one bounded question. Save the token in a file.\n"
             "3. Call archivist_vault_search to review primary scans and earlier searches before opening any website.\n"
             "4. Call archivist_before_step before each search, reading, link, change of a shared file and publication. On STOP, do not go on. On ASK, ask a person.\n"

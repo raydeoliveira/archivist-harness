@@ -1,0 +1,41 @@
+0 HEAD
+1 SOUR MYTREE
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Manuel /Gomes/
+1 SEX M
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Rosa /Francisca/
+1 SEX F
+1 NOTE Wedding 1768. The act says "viuva de Joze Marques".
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Joaquim /Gomes/
+1 SEX M
+1 BIRT
+2 DATE 4 MAR 1770
+1 DEAT
+2 DATE 9 JAN 1841
+1 FAMC @F1@
+0 @I9@ INDI
+1 NAME Ana /Gomes/
+1 SEX F
+1 BIRT
+2 DATE 1985
+1 SOUR @S2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 MARR
+2 DATE 12 FEB 1768
+2 SOUR @S1@
+0 @S1@ SOUR
+1 TITL Weddings of Vale de Baixo, VBX03/1, image 88
+0 @S2@ SOUR
+1 TITL Certidao de nascimento da minha filha Ana, com morada
+0 TRLR

@@ -29,7 +29,9 @@ import harness_io as hio  # noqa: E402
 from archivist_harness import mcp_server as mcp  # noqa: E402
 
 RUNTIME_DIRS = ("archivist_harness", "tools", "config", "docs", "prompts")
+RUNTIME_FILES = ("START_HERE.md",)
 SOURCE_TOP_FILES = (
+    *RUNTIME_FILES,
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",
@@ -45,7 +47,7 @@ SOURCE_TOP_FILES = (
     "packaging/build_release.py",
 )
 SOURCE_EXTRA_DIRS = (".cursor", "skills", "tests", "automations")
-IF_PRESENT = ("START_HERE.md", "family")
+IF_PRESENT = ("family", "practice")
 LEFT_OUT = (".github/", ".gitignore", "assets/", "packaging/homebrew/", "server.json")  # on purpose
 SERVER_JSON, FORMULA = PROJECT / "server.json", PROJECT / "packaging/homebrew/archivist-harness.rb"
 RELEASES = "https://github.com/raydeoliveira/archivist-harness/releases/download"
@@ -158,7 +160,7 @@ def build(output: Path) -> dict[str, dict[str, str | int]]:
         _write_zip(zip_path, {f"{stem}/{rel}": data for rel, data in source_files.items()})
 
         mcpb_path = staged / f"{stem}.mcpb"
-        mcpb_entries = {f"server/{rel}": source_files[rel] for rel in _iter_files(RUNTIME_DIRS)}
+        mcpb_entries = {f"server/{rel}": source_files[rel] for rel in (*RUNTIME_FILES, *_iter_files(RUNTIME_DIRS))}
         mcpb_entries["manifest.json"] = manifest(version)
         mcpb_entries["LICENSE"] = source_files["LICENSE"]
         _write_zip(mcpb_path, mcpb_entries)

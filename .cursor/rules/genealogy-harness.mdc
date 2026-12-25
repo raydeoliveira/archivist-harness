@@ -1,7 +1,7 @@
 ---
-description: Canonical genealogical research & anti-hallucination harness rules
+description: Rules for family research with AI
 globs: ["**/*"]
 alwaysApply: true
 ---
 
-Read and follow `AGENTS.md` and `docs/EVIDENCE_PROTOCOL.md` before researching, transcribing old handwriting, or modifying GEDCOM/claim files. Never guess omitted parents, never reread frozen ink spans on the same SHA-256 pixels, log exhausted books in `Negative_Searches.md`, and separate Stage A findings from Stage B canonical GEDCOM edits validated with `tools/gedcom_history.py stage-b-preflight`.
+Read `AGENTS.md` before you search an archive, read old handwriting, or change a family tree file. Before each risky step run `archivist before <step>` (search, read, link, write, publish): 0 go on, 2 stop, 3 ask a person. Copy what the page says and never fill a gap from the tree. A name and a date never join two people. Write proposals, not changes, unless you were asked to change the tree. Nothing about living people goes into anything public.

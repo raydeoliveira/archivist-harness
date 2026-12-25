@@ -1,0 +1,38 @@
+0 HEAD
+1 SOUR MYTREE
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Domingos /Pires/
+1 SEX M
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Ana /Francisca/
+1 SEX F
+1 DEAT
+2 DATE 20 NOV 1749
+2 SOUR @S1@
+1 NOTE The burial entry says that she left a will.
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME José /Pires/
+1 SEX M
+1 BIRT
+2 DATE 2 MAR 1752
+2 SOUR @S2@
+1 FAMC @F1@
+0 @I4@ INDI
+1 NAME António /Pires/
+1 SEX M
+1 NOTE Uncle of José, according to the baptism of 1752.
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+0 @S1@ SOUR
+1 TITL Burials of Vale de Baixo, VBX05/1, image 52
+0 @S2@ SOUR
+1 TITL Baptisms of Vale de Baixo, VBX02/1, image 160
+0 TRLR

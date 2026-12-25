@@ -19,7 +19,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 from archivist_harness import cli  # noqa: E402
 import printed_commands as pc  # noqa: E402
 
-FOLDERS = ("docs", "prompts", "skills", "automations", "family", ".cursor")
+FOLDERS = ("docs", "prompts", "skills", "automations", "family", "practice", ".cursor")
 HISTORY = {"CHANGELOG.md"}  # names the commands of old versions
 
 
