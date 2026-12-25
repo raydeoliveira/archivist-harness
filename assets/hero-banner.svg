@@ -9,9 +9,9 @@
 <text x="74" y="204" font-family="Menlo, Courier New, monospace" font-size="13.5" font-weight="600" fill="#494B2B">$ uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp</text>
 <rect x="58" y="242" width="282" height="118" rx="8" fill="#E4E3D1" stroke="#494B2B" stroke-width="1.6"/>
 <path d="M66 242 H332 A8 8 0 0 1 340 250 V248 H58 V250 A8 8 0 0 1 66 242 Z" fill="#494B2B"/>
-<text x="76" y="284" font-family="Charter, Georgia, serif" font-size="23" font-weight="700" fill="#494B2B">3x Better Lookups</text>
-<text x="76" y="314" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14.5" fill="#2B241D">Finds real scans first,</text>
-<text x="76" y="336" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14.5" fill="#2B241D">not leftover draft notes</text>
+<text x="76" y="284" font-family="Charter, Georgia, serif" font-size="23" font-weight="700" fill="#494B2B">43 Plain Rules</text>
+<text x="76" y="314" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14.5" fill="#2B241D">Each one comes from</text>
+<text x="76" y="336" font-family="Avenir Next, Helvetica Neue, sans-serif" font-size="14.5" fill="#2B241D">a real mistake</text>
 <rect x="356" y="242" width="282" height="118" rx="8" fill="#F4DCD6" stroke="#8B372C" stroke-width="1.6"/>
 <path d="M364 242 H630 A8 8 0 0 1 638 250 V248 H356 V250 A8 8 0 0 1 364 242 Z" fill="#8B372C"/>
 <text x="374" y="284" font-family="Charter, Georgia, serif" font-size="23" font-weight="700" fill="#8B372C">2-AI Freeze Gate</text>

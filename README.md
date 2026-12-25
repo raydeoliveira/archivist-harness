@@ -1,61 +1,102 @@
 <div align="center">
 
-<img src="assets/hero-banner.svg" alt="Archivist Harness — Zero-Dependency AI Genealogy CLI and Local Stdio MCP Server" width="100%">
+<img src="assets/hero-banner.svg" alt="Archivist Harness: rules and local programs for family research with AI" width="100%">
 
 <br><br>
 
 [![CI](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-494B2B.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B_Stdlib-8C5E1A.svg)](#install--connect-any-agent)
-[![MCP Stdio](https://img.shields.io/badge/MCP-12_Tools_%C2%B7_4_Prompts_%C2%B7_4_Resources-8B372C.svg)](#mcp-tool-reference-12-tools)
-[![Living Shield](https://img.shields.io/badge/Privacy-Living_Shield_Local_Only-2B241D.svg)](#100-free-mit--local-first-privacy)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B_Stdlib-8C5E1A.svg)](#install)
+[![MCP](https://img.shields.io/badge/MCP-16_tools-8B372C.svg)](#for-developers)
 
-**100% Free · MIT · Zero Dependencies · Works with Claude Code, Claude Desktop, Antigravity, Cursor, Codex & Gemini**
-
-[Quickstart (60s)](#install--connect-any-agent) · [How It Works](#how-it-works-in-10-seconds) · [Why Not GEDCOM-Only MCPs?](#why-archivist-harness-vs-gedcom-only-mcps) · [Archive Playbooks](#included-playbooks-prompts--automations) · [Companion Essay](https://www.raymonddeoliveira.com/roots)
+**[Start here](START_HERE.md)** · **[For relatives of the Oliveira family](family/CONTINUE_THE_OLIVEIRA_TREE.md)** · **[Install](#install)** · **[Lessons from real mistakes](docs/LESSONS_FROM_REAL_MISTAKES.md)** · **[The family story](https://www.raymonddeoliveira.com/roots)**
 
 </div>
 
----
+# Family research with AI, without invented ancestors
 
-Asking a bare chatbot to research your family tree breaks down quickly. Without external guardrails, language models invent missing parents, oscillate guesses on 300-year-old handwriting, search wrong parish codes, copy stranger web trees into your family file, and fill your disk with gigabytes of duplicate image crops.
+AI models read a parish book of 1720 better than most of us. They also make up a missing grandmother without blinking.
 
-**Archivist Harness** gives any AI coding agent or genealogy assistant hard proof guardrails: a two-model handwriting freeze gate, a byte-safe GEDCOM firewall, living-privacy checks, negative-search memory, and public archive trap alerts — all local, zero-dependency, and free (MIT).
+This repository holds the rules, guides and small programs that came out of one real project: a family tree of about 6,000 people, mostly farmers between Coimbra and Aveiro in Portugal, 1570 to 1900. Months of research with several AI models went into it. So did a long list of mistakes, and nearly every rule here is one of them turned around.
 
----
+It is free, runs on your own computer, and works with Claude, ChatGPT, Gemini, Cursor or no AI at all.
 
-## How It Works in 10 Seconds
+## Which door is yours?
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="assets/two-frontier-freeze-loop.gif" alt="Two-AI Handwriting Freeze Gate animation" width="100%"><br>
-      <sub><b>1. Two-AI Freeze Gate:</b> Zooms 3× cleanly, hides the first AI&apos;s guess before asking a second company, automatically freezes ties instead of re-guessing blurry ink, and settles only via a clearer external record.</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="assets/scout-gatekeeper-pipeline.gif" alt="Explorer AI to Drafts to Safety Gate animation" width="100%"><br>
-      <sub><b>2. Explorer → Drafts → Safety Gate:</b> Checks past empty searches and mislabeled archive codes first, keeps drafts separate from your master tree behind age, privacy, and tiny Undo checks, and prints a clean morning brief.</sub>
-    </td>
-  </tr>
-</table>
+| You are | Go to |
+| --- | --- |
+| a relative of Raymond de Oliveira, or someone with ancestors in Tocha, Cadima, Covões, Mira or Vilarinho do Bairro | [Continue the Oliveira tree](family/CONTINUE_THE_OLIVEIRA_TREE.md) · [em português](family/CONTINUAR_A_ARVORE_OLIVEIRA.md) · [中文](family/CONTINUE_THE_TREE_ZH.md) |
+| researching your own family with an AI model | [Start here](START_HERE.md) |
+| trying to read an old page | [Old handwriting, step by step](docs/HANDWRITING_STEP_BY_STEP.md) |
+| fixing or uploading an online tree | [Publishing and correcting trees](docs/PUBLISHING_AND_CORRECTING_TREES.md) |
+| an AI model that was given this link | [START_HERE.md](START_HERE.md), then [AGENTS.md](AGENTS.md) |
+| a developer | [Install](#install) and [For developers](#for-developers) |
 
----
+## What went wrong for us
 
-## Install & Connect Any Agent
+- **Wrong mothers.** Of 83 wrong parent links, 50 were children placed with the other wife or husband of a parent who had married twice.
+- **Confident dates.** A baptism of 1802 was read as 1810, with "94% confidence". The entries above and below it are both of August 1802.
+- **Invented quotations.** In 23 of 39 passages that our tree quoted, some words are not on the page.
+- **"Not in the book."** Of five weddings recorded as absent from a book, three were in it.
+- **Clean checks.** One tree had no conflict left in its tests. The reading that followed corrected 276 parent links.
 
-Pick whichever surface fits your workflow — nothing phones home, and zero `pip` packages are needed beyond Python 3.11+.
+[Lessons from real mistakes](docs/LESSONS_FROM_REAL_MISTAKES.md) has all of them, each with a check that would have caught it, and a table for the hardest question: is it the same person?
 
-### Claude Code (One Command via `uvx`)
+## The programs
+
+They are small, they run offline, and they answer in words. This is what happens when an AI helper wants to join two people because the names match:
+
+```text
+$ archivist before link --person 'Manuel Gomes, baptized 1743' --person 'Manuel Gomes, groom 1768' --relation same
+STOP: before link
+- STOP: Facts are missing. Do not guess them. Look them up or ask.
+...
+Rules for this step:
+1. Name and date never join two people. You need two more facts that agree: husband or
+   wife, both parents, hamlet, by-name. Stop at the first fact that contradicts.
+```
+
+| Command | What it does |
+| --- | --- |
+| `archivist lessons --step read` | Prints the few rules that matter for the step in front of you. |
+| `archivist before <step>` | Checks a risky step first: search, read, link, write or publish. It answers GO, STOP or ASK, with the reason. Publishing never gets GO. |
+| `archivist tree-check FILE.ged` | Lists probable errors in a tree, worst first: children on the wrong marriage, copied dates, impossible ages, people who may be living. |
+| `archivist quote-check` | Names the quoted words that are not on the page you typed. |
+| `archivist search` | Searches your notes, your tree and your empty searches, with or without accents, also in Chinese. |
+| `archivist traps` | Knows archive codes that point to the wrong book. |
+
+## What it can't do
+
+It finds conflicts. It doesn't know which side of a conflict is wrong. In one real import, all tests together flagged 322 of 566 parent links that were later corrected, so 244 slipped through. Only the entries in the books show those.
+
+It can't judge whether a source title gives away something private, and it can't see a hint that you gave a reader yourself. The numbers here come from one tree in one region. [What AI can't do here](docs/LIMITATIONS_AND_HUMAN_ESCALATION.md) says more.
+
+## Install
+
+You need Python 3.11 or newer, and nothing else. Nothing is sent anywhere.
+
+**Try it without installing** (with [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist lessons --step search
+uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist traps "MMV07"
+```
+
+**On a Mac with [Homebrew](https://brew.sh):**
+
+```bash
+brew install raydeoliveira/tap/archivist-harness
+```
+
+**Claude Code:**
 
 ```bash
 claude mcp add archivist -e ARCHIVIST_VAULT="$PWD/vault" -- \
   uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp
 ```
 
-### Other MCP Clients, CLI, & Skills
-
 <details>
-<summary><b>Claude Desktop · Cursor · Antigravity · Codex (<code>mcpServers</code> JSON)</b></summary>
+<summary><b>Claude Desktop, Cursor, Antigravity, Codex (<code>mcpServers</code>)</b></summary>
 
 ```json
 {
@@ -71,148 +112,115 @@ claude mcp add archivist -e ARCHIVIST_VAULT="$PWD/vault" -- \
 }
 ```
 
-Or download the one-click `.mcpb` Desktop Bundle from **[Releases](https://github.com/raydeoliveira/archivist-harness/releases)**, inspect the repo via `glama.json` / `server.json`, or run the included `Dockerfile`.
+There is also a bundle for Claude Desktop (`.mcpb`) under [Releases](https://github.com/raydeoliveira/archivist-harness/releases), and a `Dockerfile`.
 
 </details>
 
 <details>
-<summary><b>Zero-Clone CLI (<code>uvx</code>) &amp; Skills Install (<code>npx skills add</code>)</b></summary>
+<summary><b>Only the rules, as a skill for your agent</b></summary>
 
 ```bash
-# Inspect full machine-readable CLI & MCP schema
-uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist --describe --json
-
-# Check an archive code for known catalog indexing traps
-uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist traps "MMV07"
-
-# Install agent rules into .claude / .cursor / .codex / Antigravity
 npx skills add raydeoliveira/archivist-harness
 ```
 
 </details>
 
 <details>
-<summary><b>Full GitHub Template Checkout (Vault Demo + Self-Eval + Regression Suite)</b></summary>
+<summary><b>A full copy, with a sample vault and the tests</b></summary>
 
 ```bash
 git clone https://github.com/raydeoliveira/archivist-harness.git
 cd archivist-harness
-
-# 1. Initialize a clean local vault with synthetic multi-script demo records
-python3 -m archivist_harness.cli init --vault vault --demo
-
-# 2. Search across Portuguese/Russian/Chinese records + catch misindexed archive codes
-python3 -m archivist_harness.cli search 'Silva 1824 River Parish' --vault vault
-python3 -m archivist_harness.cli search 'MMV07' --vault vault
-
-# 3. Run full self-eval, nightly audit, and unit + MCP protocol tests
-python3 tools/steward.py eval
-python3 tools/steward.py dream --vault vault
-python3 -m unittest discover -s tests -v
+python3 archivist_harness/cli.py init --vault vault --demo
+python3 archivist_harness/cli.py search 'Silva 1824' --vault vault
+python3 archivist_harness/cli.py tree-check vault/sample_tree.ged
+python3 -m unittest discover -s tests
 ```
 
 </details>
 
----
+**No programs at all?** Give any AI model this sentence:
 
-## Why Chatbots Hallucinate Ancestors (6-Layer Evidence Model)
+> Read START_HERE.md in https://github.com/raydeoliveira/archivist-harness and follow it. Then ask me what I am looking for.
 
-<div align="center">
-  <img src="assets/evidence-six-layers.png" alt="Six-layer evidence staircase stopping LLM hallucination shortcuts" width="96%">
-</div>
-
-A raw chat session jumps straight from a noisy pixel crop or web snippet to writing a grandparent edge (**Layer 1 → Layer 6**). Archivist Harness keeps every intermediate layer inspectable and separate: exact pixel `SHA-256`, diplomatic characters with `[uncertain]` brackets, normalized translation, event participant vs. namesake separation, cross-document profile link, and Stage B verified GEDCOM integration.
-
----
-
-## Measured Gains Over Raw Chatting
-
-<div align="center">
-  <img src="assets/harness-before-after-gains.png" alt="Harness before and after scorecard showing 35% to 90% lookup accuracy and clean backups" width="96%">
-</div>
-
-- **Cheaper models become genuinely useful:** Guardrails offload catalog traps, negative search deduplication, `3x` crop budgeting, and byte-level GEDCOM safety checks into deterministic Python so fast models (`Flash`, `Haiku`, `Mini`, local weights) run ~80% of daily triage cleanly while Tier-1 vision flagships step in only for blind second-opinion reads. Read **[Model Routing & Getting Top Results on Cheaper Models](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md)**.
-
----
-
-## Why Archivist Harness vs. GEDCOM-Only MCPs
-
-Existing genealogy MCP servers (`GedcomMCP`, `mcp-server-ancestry`, `genealogy-mcp`, `@eacpartners/genealogy-mcp`) focus on reading nodes or querying secondary trees. **Archivist Harness** pairs orthogonally beside them to stop the four failure modes that corrupt serious family archives:
-
-| Failure Mode | Typical Genealogy MCP / Chat Prompt | Archivist Harness Governance Layer |
-| --- | --- | --- |
-| **Paleographic flip-flopping** | Re-prompts the same faded scan endlessly with cheaper models, oscillating guesses | **Two-Frontier Freeze Gate:** 1 blind read per Tier-1 family per pixel `SHA-256`, `3x` CLAHE crops in `/tmp/`, zero-leak blind packets, auto-freeze on disagreement |
-| **Silent GEDCOM & UTF-8 corruption** | Overwrites `.ged` files blindly or leaks living PII / splits multi-byte characters | **Stage B Firewall:** reciprocal `FAMC`/`FAMS`/`CHIL` checks, cycle checks, raw-byte **UTF-8 `CONC` split detection**, Living Shield public check, and 3–8 KiB `.ged.patch.gz` undo diffs |
-| **Catalog typos & script mismatch** | Searches misindexed codes (`MMV07`) or misses Chinese characters and accents | **CJK + Latin FTS5 & Trap Oracle:** CJK 1–4 char n-grams, Latin accent folding, tier weighting, and built-in traps (`MMV07 -> MMV05`, `PAND04 -> PAND05`, `Chr 15q11-q13`) |
-| **Agent races & storage bloat** | Concurrent agents overwrite shared files or store 70 GB of `.before` backups | **`O_EXCL` Leases & Dream Steward:** thread/PID resource locks, negative-search logs, `< 1 KB` crop recipes, and automated hygiene evals |
-
----
-
-## Global Archive Strategy &amp; Prompt Cheat Sheet
+## Two ideas behind it
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="assets/diag-three-corridors-archive-map.png" alt="Free primary portals across European, Chinese, Russian, and commercial genealogy corridors" width="100%"><br>
-      <sub><b>Primary Portals First:</b> Direct national church books, clan catalogs, parish indexes, and border case files before noisy copied user trees.</sub>
+      <img src="assets/two-frontier-freeze-loop.gif" alt="Two AI models read a faded name separately, disagree, and the passage is closed until a clearer record turns up" width="100%"><br>
+      <sub><b>Two readers, then stop.</b> Two strong models read a doubtful word without seeing each other's answer. If they differ, both readings are kept and nobody asks again. A clearer record decides.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="assets/diag-prompt-autopsy-matrix.png" alt="Four prompt patterns that break brick walls versus four common AI traps" width="100%"><br>
-      <sub><b>Prompt Cheat Sheet:</b> Four habits that break archival brick walls alongside four common traps that burn tokens.</sub>
+      <img src="assets/scout-gatekeeper-pipeline.gif" alt="A searching AI writes drafts, and a separate check stands before the family tree" width="100%"><br>
+      <sub><b>Searching and changing are two jobs.</b> The one who searches writes a proposal. The tree changes only after a second look, one thing at a time, with a way back.</sub>
     </td>
   </tr>
 </table>
 
----
+<div align="center">
+  <img src="assets/evidence-six-layers.png" alt="Six steps from a scan to the tree: scan, exact letters, plain name, person in the entry, same person, tree" width="90%">
+</div>
 
-## 100% Free, MIT, & Local-First Privacy
+## All guides
 
-- **Zero accounts, zero paywalls, zero telemetry, zero outbound network calls:** Everything in `archivist` and `archivist-mcp` runs offline on your local disk using Python 3.11+ stdlib (`0` required pip dependencies).
-- **Why local stdio instead of a hosted cloud endpoint?** Real genealogy vaults contain living relatives' personal records alongside private parish images. Keep your family file on your own machine — **star this repo**, fork it, and open a PR to add your regional parish catalog traps to [`config/archive_traps.json`](config/archive_traps.json).
-
----
-
-## MCP Tool Reference (`12` Tools)
-
-| Tool | Scope | Purpose |
-| --- | --- | --- |
-| `archivist_check_archive_traps` | Stateless | Catch verified catalog typos (`MMV07 -> MMV05`, `MMV13 -> MMV11`, `PAND04 -> PAND05`, `RGM/C/0016/368914 -> liv. 6`, `Chr 15q11-q13`). |
-| `archivist_classify_paleo_model` | Stateless | Classify model string into canonical family and `tier_1_sota_paleography` vs. sub-frontier. |
-| `archivist_audit_gedcom_text` | Stateless | Validate pointers, `FAMC`/`FAMS`/`CHIL` reciprocity, cycles, UTF-8 `CONC` splits, and Living Shield PII. |
-| `archivist_get_playbook` | Stateless | Read bundled evidence, paleography, routing, regional archive, escalation, or ordered prompt guides. |
-| `archivist_init_vault` | Vault | Non-destructively initialize vault layout (optional `demo: true`). |
-| `archivist_vault_search` | Vault | SQLite FTS5 Latin accent-folded + CJK n-gram search with automatic trap warnings. |
-| `archivist_paleo_preflight` | Freeze Gate | Enforce `1` pass per Tier-1 model family per pixel `SHA-256` before vision reads. |
-| `archivist_paleo_record_attempt` | Freeze Gate | Log `3x` CLAHE attempt; auto-freezes span if two Tier-1 families disagree. |
-| `archivist_paleo_blind_packet` | Freeze Gate | Strip first-family guesses & confidences to build an uncontaminated second-opinion prompt. |
-| `archivist_paleo_settle_or_unfreeze` | Freeze Gate | Settle spans via 5 anchor classes (`Class_H`, `Class_G_I`, `Class_F`, `Class_K`, `Class_E_Geom`) or 3 legal gates. |
-| `archivist_task_lease` | Concurrency | `status`, `claim`, `checkpoint`, `release`, or `reconcile` `O_EXCL` agent locks. |
-| `archivist_steward_audit` | Maintenance | Run nightly vault `audit`, `dream` report, or synthetic retrieval `eval`. |
-
-- **MCP Prompts (`4`):** `start-genealogy-session`, `exhaust-free-primary-archives`, `paleography-blind-second-opinion`, `stage-b-gedcom-gate`
-- **MCP Resources (`4`):** `archivist://config/archive-traps`, `archivist://docs/evidence-protocol`, `archivist://docs/regional-playbooks`, `archivist://docs/limitations-escalation`
-
----
-
-## Included Playbooks, Prompts & Automations
-
-| Resource | What It Gives You & Your AI Agent |
+| Guide | What is in it |
 | --- | --- |
-| [`AGENTS.md`](AGENTS.md), [`SKILL.md`](SKILL.md) & [`llms.txt`](llms.txt) | Drop-in agent & MCP discovery (`Claude Code`, `Claude Desktop`, `Codex`, `Gemini CLI`, `Antigravity`, `Cursor`). |
-| [`docs/REGIONAL_ARCHIVE_PLAYBOOKS.md`](docs/REGIONAL_ARCHIVE_PLAYBOOKS.md) | **Portugal/Lusophone (+ W. Europe)**, **China/Sinophone (+ E. Asian diaspora)**, **Russia/Post-Soviet (+ Slavic/E. Europe)**, **Universal Immigrant & DNA Triangulation**, plus an honest **commercial sites ranking (including a paid MyHeritage Complete audit)**. |
-| [`docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md`](docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md) | The `3x` paleography recipe (`full spread -> high-DPI CLAHE crop -> same-scribe exemplars -> literal vs. normalized`) plus the `schema_version: 2` freeze rules. |
-| [`docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md`](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md) | Token-efficiency guide comparing `Orchestrator Gemini 4 Neon Extra High`, blind cross-family flagships (`Claude Opus`, `GPT`), and low-cost budget models. |
-| [`docs/LIMITATIONS_AND_HUMAN_ESCALATION.md`](docs/LIMITATIONS_AND_HUMAN_ESCALATION.md) | Decision boundary separating what online AI solves at `$0` from when you must phone an elder, request a diocesan box, pay a fee, or hire an onsite archivist. |
-| [`prompts/ORDERED_PROMPT_PLAYBOOK.md`](prompts/ORDERED_PROMPT_PLAYBOOK.md) | Day-1-to-Month-3 ordered prompt curriculum derived from two real months of research logs. |
-| [`automations/`](automations/README.md) | Scheduled **Antigravity sidecars** & cron templates (`4x/day` Scout, `3:00 AM` Integrator & Dream Steward, `9:30 AM` Multilingual Correspondence Patrol, Weekly Compaction). |
-| [`docs/EVIDENCE_PROTOCOL.md`](docs/EVIDENCE_PROTOCOL.md) | Six-layer proof standard (`Pixels -> Literal -> Normalized -> Event -> Identity -> Link`) and **Living Shield** rules. |
+| [START_HERE.md](START_HERE.md) | Ten rules, eight steps, three forms, and when to stop. One page. |
+| [AGENTS.md](AGENTS.md) | Thirty short rules for AI agents, and which guide to read for which job. |
+| [Old handwriting, step by step](docs/HANDWRITING_STEP_BY_STEP.md) | 15 steps, and tables of Portuguese words, figures and short forms that look alike. |
+| [When readings disagree](docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md) | How to ask for a second opinion, and what settles a dispute. |
+| [Lessons from real mistakes](docs/LESSONS_FROM_REAL_MISTAKES.md) | The stories, the checks, "is it the same person?", and what to try when you are stuck. |
+| [Evidence rules](docs/EVIDENCE_PROTOCOL.md) | Keeping what a page says apart from what you conclude. Empty searches. Living people. |
+| [Publishing and correcting trees](docs/PUBLISHING_AND_CORRECTING_TREES.md) | What nine websites do to an uploaded tree, and how to repair a mistake that is already online. |
+| [Where to look](docs/REGIONAL_ARCHIVE_PLAYBOOKS.md) | Free archives for Portugal, China and Russia, immigrants, DNA. |
+| [Which model for which job](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md) | What small models do well, and the two jobs they shouldn't do. |
+| [Test a model first](practice/README.md) | Two small made-up cases with real traps, and an answer key. |
+| [What AI can't do here](docs/LIMITATIONS_AND_HUMAN_ESCALATION.md) | When to telephone your aunt instead. |
+| [Prompts to copy](prompts/ORDERED_PROMPT_PLAYBOOK.md) | From the first day to the first upload. |
+| [Automations](automations/README.md) | Templates for a nightly check and similar jobs. |
 
----
+## For developers
 
-## Companion Writings & Author
+Everything is Python's standard library. The same functions are available on the command line, as single scripts in `tools/`, and through a local MCP server on stdin and stdout.
 
-- **Live Pedigree Essay:** [raymonddeoliveira.com/roots](https://www.raymonddeoliveira.com/roots) — *The Eyes of Ten Thousand Ancestors*
-- **Narrative Substack (*The Rooted Vessel*):** 30 Sundays of archival storytelling across Portugal, southern China, and Russia alongside daily ancestral habits
-- **Technical Substack (*The Archivist's Harness*):** 6 companion dispatches on prompt autopsies, `3x` paleography, overnight sidecar loops, and agent harness engineering
+<details>
+<summary><b>MCP: 16 tools, 4 prompts, 4 resources</b></summary>
 
-If this repository saves your research hours or stops an AI agent from inventing a great-grandfather, **star the repo**, **connect it via `uvx` MCP**, and open a PR adding your parish's indexing traps to [`config/archive_traps.json`](config/archive_traps.json)!
+| Tool | Purpose |
+| --- | --- |
+| `archivist_lessons` | The rules for one step. |
+| `archivist_before_step` | The check before search, read, link, write or publish. |
+| `archivist_tree_check` | Probable errors in a GEDCOM file. |
+| `archivist_quote_check` | Quotations against the typed page. |
+| `archivist_check_archive_traps` | Archive codes that point to the wrong book. |
+| `archivist_audit_gedcom_text` | Broken links, circular ancestry, damaged characters, private text. |
+| `archivist_get_playbook` | Reads one of the guides, or one section of it. |
+| `archivist_init_vault` | Makes the folders. Never overwrites. |
+| `archivist_vault_search` | Full-text search with accents folded and Chinese characters. |
+| `archivist_task_lease` | Claim, checkpoint and release work, so that two agents don't do the same. |
+| `archivist_steward_audit` | Health of the vault, a daily report, a self-test. |
+| `archivist_classify_paleo_model` | Sorts a model name for the log of readings. |
+| `archivist_paleo_preflight` | Is this passage closed for this reader? |
+| `archivist_paleo_record_attempt` | Logs a reading and closes the passage after two families. |
+| `archivist_paleo_blind_packet` | The question for a second reader, without the first answer. |
+| `archivist_paleo_settle_or_unfreeze` | Closes a passage with another record, or opens it for a better picture. |
+
+Prompts: `start-genealogy-session`, `exhaust-free-primary-archives`, `paleography-blind-second-opinion`, `stage-b-gedcom-gate`.
+Resources: `archivist://config/archive-traps`, `archivist://docs/evidence-protocol`, `archivist://docs/regional-playbooks`, `archivist://docs/limitations-escalation`.
+
+</details>
+
+`archivist --describe --json` prints the whole interface for a machine. Exit codes: 0 done or GO, 1 problems found, 2 STOP or refused, 3 ASK a person.
+
+## Privacy
+
+No accounts, no telemetry, no network calls. Your tree stays on your computer. The folder `vault/` and `*.ged` files don't belong in a public repository. This one has no living people in it, and we would like to keep it that way: please leave them out of issues and pull requests too.
+
+## Help and corrections
+
+- You know a word that looks like another, a catalog code that points to the wrong book, or a mistake that belongs on the list? [Open an issue](https://github.com/raydeoliveira/archivist-harness/issues).
+- Your ancestors come from the same villages? [Here is where the lines stop](family/OPEN_LINES.md).
+- The tree and its stories live at [raymonddeoliveira.com/roots](https://www.raymonddeoliveira.com/roots). Raymond also writes [*The Rooted Vessel*](https://raymonddeoliveira.substack.com/).
+
+MIT license. If it keeps an invented great-grandfather out of your tree, a star helps others find it.

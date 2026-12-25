@@ -1,46 +1,55 @@
-# Evidence, Six Proof Layers & Living Shield Protocol
+# Evidence rules
 
-This protocol keeps every AI model honest—whether it is a flagship reasoning model or a fast, inexpensive model—by separating raw archival ink from tree conclusions.
+How to keep what a page says apart from what you conclude from it. The rules are the same for a cousin with a magnifying glass, a small AI model and the strongest one.
 
-## 1. Keep Six Layers Distinct
+## 1. Keep six layers apart
 
-Never collapse these six objects into one paragraph or database field:
+Never put these six things into one sentence or one field.
 
-| Layer | Required Contents | Typical AI Failure Prevented |
+| Layer | What belongs in it | The mistake it prevents |
 | --- | --- | --- |
-| **1. Source** | Archive name, collection/fonds, volume, folio/page, retrieval URL, access date, `SHA-256` hash, whether the full page + continuation were saved. | Confusing an index snippet, blog tree, or partial thumbnail with an original folio. |
-| **2. Literal Reading** | Verbatim letters including abbreviations (`Frz`, `Glz`) and `[illegible]` brackets, reader/model name, UTC date, technique (`3x CLAHE crop`), and crop recipe. | Quietly turning `M[???] Silva` into a preferred ancestor spelling without logging the ambiguity. |
-| **3. Event-Person** | The individual inside that specific ceremony and their role: `child`, `father`, `mother`, `groom`, `bride`, `godparent`, `witness`, `informant`. | Assuming two men sharing a village name are one person. |
-| **4. Identity** | Explicit correlation (spouse + parents + place + age window + witnesses) proving that this record's event-person matches a numbered GEDCOM profile. | Merging distinct homonyms inside endogamous villages. |
-| **5. Relationship** | Exact parent/spouse clause classifying the edge as explicit firsthand testimony, secondhand report, or hypothesis. | Treating an inferred uncle or copied online hint as documented parentage. |
-| **6. Conclusion** | Formal claim status (`supported`, `qualified`, `hypothesis`, `unresolved`, `contradicted`, `superseded`) + next discriminating test. | Presenting a speculative 16th-century jump with the same certainty as a 19th-century civil certificate. |
+| **1. Source** | Archive, book, leaf and side, image number, link, date of access, SHA-256 of the picture, and whether you saved the whole page and the next one. | Taking an index line, a blog or a preview picture for the page itself. |
+| **2. Literal reading** | The letters as they stand, short forms included (`Frz`, `Glz`), with doubtful letters in [brackets]. Who or which model read it, when, and from which crop. | Quietly turning `M[???] Silva` into the name you hoped for. |
+| **3. Person in the entry** | The person inside that one entry, and the role: child, father, mother, groom, bride, godparent, witness, informant. | Assuming that two men of one name in one village are one man. |
+| **4. Identity** | The facts that join the person in the entry to a person in your tree: husband or wife, both parents, hamlet. A godparent or a witness in common is a hint. | Joining two people of one name. |
+| **5. Relationship** | The words on the page that state it, and whether they are said directly, reported, or your own conclusion. | Turning a godfather, or a hint from another tree, into a parent. |
+| **6. Conclusion** | One of the words in section 2, and the next record that could prove it wrong. | Showing a jump into the 1500s with the same certainty as a birth certificate of 1890. |
 
-## 2. Status Vocabulary
+Two examples of the layers getting mixed are in [Lessons from real mistakes](LESSONS_FROM_REAL_MISTAKES.md): a village that the reader expected and the page does not name, and quotations made of phrases that such entries usually have.
 
-- **Supported:** Proved by cited primary evidence covering every necessary generational link within stated scope.
-- **Qualified:** Favored reading or link carrying a documented gap, damaged glyph, or unexamined parallel source.
-- **Hypothesis:** Testable candidate link held outside verified direct ancestry until primary proof resolves it.
-- **Unresolved:** Competing candidates remain after exhausting accessible sources.
-- **Contradicted:** Disproved by stronger primary evidence (always retain prior assertion and disproof note so no AI agent re-proposes it next month).
+## 2. Words for how sure you are
 
-A prestigious, noble, coat-of-arms, or notable-kinship hypothesis uses the **exact same primary-source standard** as an ordinary farming lineage.
+Use words, not percentages. In our logs "94% confidence" stood beside a wrong year.
 
-## 3. Negative-Search Discipline
+- **Supported:** records that you have seen prove every step.
+- **Qualified:** the likely answer, with a gap or a doubtful word. Say which.
+- **Hypothesis:** an idea that a record could test. It stays out of the tree.
+- **Unresolved:** more than one candidate is left.
+- **Contradicted:** a better record says otherwise. Keep the old claim and the reason, so that nobody proposes it again next month.
 
-Amateurs log only hits. Serious AI labs log every exhausted search in `Negative_Searches.md` with:
-1. Date & researcher/agent
-2. Archive, collection, volume, and exact date/folio span checked
-3. Search method (page-by-page visual inspection vs. keyword OCR)
-4. Exact outcome and coverage boundary (*"Missing Oct 1810–Feb 1811 entries due to Peninsular War hiatus"* vs. *"Searched all 7 surrounding parishes: 0 overlap"*)
+A coat of arms, a noble line or a famous cousin needs exactly the same proof as a farmer.
 
-Note: *"0 hits in this index"* proves only that those specific pages or OCR index did not match your query—not that the ancestor never lived there.
+## 3. Searches that found nothing
 
-## 4. Living Shield Privacy Protocol
+Most people write down only what they found. Write down the rest as well, in `Negative_Searches.md`, in the same hour:
 
-Genealogy research mixes centuries-old public registers with living relatives' personal data. Before publishing, sharing, or committing any export:
+1. Date, and who searched.
+2. Archive, book, and the first and last image you opened.
+3. How: page by page at reading size, small previews, an index, or a text search.
+4. What it covered, and what it did not.
 
-1. **Zero living PII in public artifacts:** Never include names, exact birth dates, addresses, emails, phone numbers, social handles, or living DNA match names in public GEDCOMs, GitHub repos, or blog posts. Anonymize living DNA cousins by role, chromosome, cM length, and ancestral region only.
-2. **Enforce mechanically before export:**
-   - Copy `Living_Shield_Config.example.json` to `living_shield_patterns.json` (excluded by `.gitignore`) and populate your family's private regexes.
-   - Always run `python3 tools/gedcom_history.py audit-gedcom <public.ged> --public-check --shield-config living_shield_patterns.json`.
-3. **Human approval gate:** Automated agents may prepare local drafts, search public archives, and triage inboxes, but external email/chat sends, paid copy orders, and remote tree writes require explicit human authorization.
+A good entry looks like this:
+
+> Baptisms 1702 to 1716, images 3 to 118, every page at full size. Looked for: children of António João and Maria Francisca, also written Antonio, Joam, Fran.ca. Images 44 and 45 are blurred. The leaves for May to August 1709 are missing. Does not rule out: a baptism in the next parish, or an entry in the book of 1717.
+
+"0 hits" in an index means that your spelling did not match what the index has. It says nothing about the page. Three of five weddings on record as absent from a book were in it, so a search for other names or at a larger size is a new search, and worth doing.
+
+Before you believe a zero, search the same place for a name that you know is there.
+
+## 4. Living people
+
+1. **Nothing about living people in anything public.** No names, dates, addresses, e-mail addresses, telephone numbers, photos or DNA match names in an online tree, in this repository or in a blog post.
+2. **No death on record and born less than 110 years ago means living.** So does "no dates at all" beside somebody who may be living.
+3. **Let the program look first.** `archivist before publish --file public.ged --to ancestry.com` looks for living people, private text and internal notes. Put the names and words that must never appear in a private list: copy `Living_Shield_Config.example.json` to `living_shield_patterns.json` in your vault. Git ignores that file.
+4. **Then a person looks.** The program finds patterns. It can't know that a source title names a private paper. A person reads the titles, the notes and the file names before every upload.
+5. **A person decides.** An AI helper may prepare drafts and read public archives. Sending a message, paying for a copy, changing an online tree and publishing need a clear yes from the owner, each time.

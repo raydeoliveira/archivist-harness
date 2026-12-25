@@ -1,45 +1,50 @@
-# Limitations & When AI Must Hand Off to Humans
+# What AI can't do here, and who can
 
-Even with **Orchestrator Gemini 4 Neon Extra High** navigating three alphabets and a strict `3x` paleography harness, AI agents hit clear boundaries. Pretending an LLM can cross these boundaries causes hallucinations, burned tokens, and sometimes account bans.
+AI models read old handwriting, compare hundreds of entries and write in languages you don't speak. They also reach clear limits. A model that is pushed past them starts to make things up, and a website that is pushed too fast locks your account.
 
 ---
 
-## Clear Capability Matrix: Automated AI vs. Human Escalation
+## Who does what
 
-| Action Category | Can AI Automate Online (`$0`)? | Human Role Required |
+| Task | Can an AI helper do it? | What a person does |
 | --- | --- | --- |
-| Public national viewers (`Tombo.pt`, `Digitarq`, `AUC`, `FamilySearch`, `Yandex`, `Pamyat Naroda`) | **Yes** (within normal human-speed pacing) | Verify ambiguous `frozen` spans or final primary conclusions. |
-| Chronology checks, `CONC` UTF-8 repairs, negative-search logging, DNA CSV clustering | **Yes** (`100%` via `tools/*.py`) | Approve Stage B master GEDCOM integrations if automated gate flags drift. |
-| Pre-1800 blurred/water-damaged ink (`2+` Tier-1 families disagree) | **No — Freeze Required** (`1` blind pass/family cap) | Seek external primary witnesses, parallel books, or request higher-DPI archive rescan. |
-| Interactive queries inside paid logged-in accounts (`MyHeritage`, `Ancestry`, `WeChat`) | **Only gently inside user's own signed-in browser** | **Warning:** Separate automated browsers firing rapid requests trigger security bans/rate lockouts. Always obey human pacing. |
-| Official email / forum / archive ticket inquiries (`Gmail`, `Geneanet`, `VGD.ru`, librarians) | **Drafts & Inbox Triage Yes** | **Explicit human send authorization** (or narrowly scoped approved follow-up policy covering deceased ancestors only). |
-| Living elders' memory, native Chinese Hanzi (`繁体字`), childhood village nicknames, living relative DNA consent | **NEVER** | **Phone / Video Call Required** — Calling an aunt, parent, or elder for exact characters & village seat saves months of failed online queries. |
-| Unmicrofilmed diocesan boxes (`AUC`), Vatican dispensations (`AAV`), village *zupu* in private homes, `+7`-gated Russian archives | **No (Physical Wall)** | **Paid fee, institutional request (`CRAV`), local genealogy society (`BACGG`/`APG`/`VGD`), or onsite researcher.** |
+| Read public archive sites (Tombo.pt, DigitArq, the Coimbra archive, FamilySearch, Yandex, Pamyat Naroda) | Yes, at the pace of a person | Sign in where needed, and tick "I am not a robot". Look at the passages that stay open. |
+| Find impossible dates in a tree | Yes, with `archivist tree-check` | Decide which side of the conflict is wrong. About half of the wrong parents in our tree broke no date rule at all. |
+| Say that a tree is right | No | Read the entries. In one real import all our tests together flagged 322 of 566 parent links that were later corrected. |
+| Read faded or damaged ink | One reading by each of two strong models, then stop | Look for another record, or ask the archive for a better picture. |
+| Decide that two records are one person | It can prepare the case | Approve it, above all when only name and date agree. |
+| Use a paid site where you are signed in | Slowly, in your own browser window | Keep an eye on it. Many quick requests get an account locked for hours. |
+| Write letters to archives, relatives and other researchers | Drafts | Read and send them. |
+| Publish, merge, delete, pay | It can prepare the list | Do it, or say yes to exactly that list. |
+| Remember grandmother's nickname, the characters of a name, the way to the old house | No | Pick up the telephone. |
+| Open a box that nobody has photographed | No | Visit, order a copy, or ask a local society. |
 
 ---
 
-## The Five Human Bridges Beyond Any Algorithm
+## Five kinds of people who get further than any program
 
-Whenever automated AI queries stall at `1810` or at an immigrant generation:
-
-1. **Living Parents & Elders (Legal + Biological Keys):**
-   - **Why AI cannot replace them:** Only living elders can sign civil record authorizations (`SS-5`, vital acts, FOIA/USCIS), recall childhood nicknames, write exact Traditional Chinese/Cyrillic characters, and supply older-generation DNA samples (testing one parent halves `1,000` autosomal matches overnight).
-2. **Targeted Cousins & Older-Generation Relatives:**
-   - One half-hour call asking an older aunt, first cousin, or half-sibling to share existing DNA files or test beats months of computer guesses.
-3. **Reference Librarians & Honest Zero Replies:**
-   - Write 5-sentence native-language emails carrying **exact archive call numbers / library barcodes** (never "send me everything on my family").
-   - Celebrate **honest zeros** (like Guangzhou Library, Jinan University, and Sun Yat-sen University confirming zero village clan books in provincial catalogs)—they redirect your search cleanly instead of leaving fake hope.
-4. **Local Societies & Offline Boots on the Ground:**
-   - Regional societies (`BACGG`, `APG`, `VGD.ru` regional threads) unlock offline diocesan boxes, municipal land books, and physical cemetery stones that search crawlers will never touch.
-5. **DNA Cousins & Historical "FAN Club" Neighbors:**
-   - Message responsive DNA matches concisely referencing **only deceased great-grandparents & shared towns** (protecting living privacy).
-   - In `1600s–1800s` books, trace godparents, marriage witnesses, and Inquisition character witnesses—neighbors traveled together across parishes faster than solitary surnames.
+1. **Your oldest relatives.** Only they know the nicknames, who raised whom, and what a village was called at home. For Chinese lines, ask for the characters first. One envelope with an address can save months. In many countries only close family can order recent certificates.
+2. **Cousins.** An aunt or a cousin may have the other half of the photos. If they have taken a DNA test, their result can say which side a match belongs to. Ask, and accept a no.
+3. **Librarians and archivists.** Write five short sentences in their language, with the exact call number and one or two questions. A clear "we don't have it" is worth keeping too, because it tells you where to stop.
+4. **Local societies and volunteers.** They have often made indexes of the very book you need, and they know which box was never filmed.
+5. **The neighbors in the records.** Godparents and witnesses moved from parish to parish together with the family. They are a way to the next record, not a proof of kinship.
 
 ---
 
-## Rules Before Escalating to Human Outreach
+## Before you write to an archive
 
-Before asking your AI assistant to draft an archivist email or WeChat message:
-1. Confirm you already checked local holdings with `python3 tools/vault_index.py search "<name/shelfmark>"`.
-2. Verify no existing open thread or unanswered wait window is sitting in `vault/Correspondence_Tracker.md`.
-3. Keep outbound messages **<= 5 sentences**, written in the recipient's language, asking **1 or 2 concrete questions** naming exact call numbers/folios, and stripping every living relative's private identifier.
+1. Search your own notes: `archivist search 'Cadima baptisms 1700' --vault vault`.
+2. Look whether somebody has already written, and when an answer can be expected. One archive received about 30 of our messages in 17 days. It answered three of eleven requests in substance. We should have sent one letter.
+3. Ask what a search costs before you ask for one. Many archives charge by the hour.
+4. Put everything for one archive into one message, with one or two questions.
+5. Leave out living people. The archive does not need to know who you are descended from by name and address.
+
+## When to stop and ask the owner
+
+- The next step can't be undone.
+- It costs money.
+- Someone outside the family will read it.
+- A site shows a human check, a sign-in page or new terms.
+- Two good readings differ, and the difference decides who the parents are.
+
+Collect these questions and ask once, in plain words: what you want to do, what will change, what can't be undone, and what you would choose.

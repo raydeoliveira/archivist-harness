@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n{tr.MEANING}\n{tr.LIMITS}")
         return 0
     if args.gedcom is None:
-        print("Name the GEDCOM file to check: archivist tree-check FILE.ged", file=sys.stderr)
+        print("NOT DONE: name the GEDCOM file to check, for example: archivist tree-check FILE.ged", file=sys.stderr)
         return 2
     report = check_file(args.gedcom, ignore_path=args.ignore, only=args.only, root=args.root)
     print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else format_report(report, max(0, args.limit)))

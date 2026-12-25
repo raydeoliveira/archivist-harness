@@ -48,6 +48,19 @@ class ReleaseTests(unittest.TestCase):
             named = set(re.findall(r"\d+\.\d+\.\d+", br.FORMULA.read_text(encoding="utf-8")))
             self.assertEqual(named, {__version__})
 
+    def test_the_zip_holds_only_files_that_git_knows(self) -> None:
+        """What .gitignore keeps out of the repository, such as a private vault, must not reach a release either."""
+        if not (ROOT / ".git").exists() or not shutil.which("git"):
+            self.skipTest("not a git checkout")
+        known = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
+        self.assertEqual(set(br.source_paths()) - set(known), set())
+
+    def test_homebrew_installs_everything_that_the_programs_read(self) -> None:
+        if not HAS_MANIFESTS:
+            self.skipTest("the source ZIP has no recipe")
+        line = next(line for line in br.FORMULA.read_text(encoding="utf-8").splitlines() if "libexec.install" in line)
+        self.assertEqual(set(re.findall(r'"([^"]+)"', line)), {*br.RUNTIME_DIRS, *br.RUNTIME_FILES})
+
     def test_the_bundle_answers_and_its_manifest_names_the_same_tools(self) -> None:
         bundle = self.unpack("mcpb")
         manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
@@ -56,14 +69,16 @@ class ReleaseTests(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
             {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "archivist_lessons", "arguments": {"step": "read"}}},
             {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "archivist://docs/evidence-protocol"}},
+            *({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "archivist_get_playbook", "arguments": {"topic": topic}}} for topic in mcp.PLAYBOOK_TOPICS),
         ]
         text = self.run_python(str(bundle / manifest["server"]["entry_point"]), given="".join(json.dumps(a) + "\n" for a in asked))
-        hello, tools, rules, guide = (json.loads(line)["result"] for line in text.splitlines())
+        hello, tools, rules, guide, *playbooks = (json.loads(line)["result"] for line in text.splitlines())
         self.assertEqual(hello["serverInfo"]["version"], manifest["version"])
         self.assertEqual([t["name"] for t in tools["tools"]], [t["name"] for t in manifest["tools"]])
         self.assertIn(f"{len(tools['tools'])} tools", manifest["long_description"])
         self.assertFalse(rules["isError"])
         self.assertTrue(guide["contents"][0]["text"])
+        self.assertEqual([p["isError"] for p in playbooks], [False] * len(mcp.PLAYBOOK_TOPICS))
 
     def test_the_source_zip_runs(self) -> None:
         program = self.unpack("zip") / f"archivist-harness-{__version__}" / "archivist_harness" / "cli.py"
@@ -76,10 +91,12 @@ class ReleaseTests(unittest.TestCase):
             shutil.copytree(ROOT / name, site / name, ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("config", "docs", "prompts"):  # as in [tool.hatch.build.targets.wheel.force-include]
             shutil.copytree(ROOT / name, site / "archivist_harness" / "_data" / name)
+        shutil.copy(ROOT / "START_HERE.md", site / "archivist_harness" / "_data")
         start = f"import sys; sys.path.insert(0, {str(site)!r}); from archivist_harness.cli import main; raise SystemExit(main())"
         self.assertIn("MMV05", self.run_python("-c", start, "traps", "Liceia MMV07"))
         self.assertIn("Why:", self.run_python("-c", start, "lessons", "--step", "link", "--full"))
-        self.assertTrue(self.run_python("-c", start, "playbook", "evidence_protocol").strip())
+        for topic in mcp.PLAYBOOK_TOPICS:
+            self.assertTrue(self.run_python("-c", start, "playbook", topic).startswith("# "), topic)
         self.assertEqual(json.loads(self.run_python("-c", start, "--describe"))["version"], __version__)
 
     def test_every_file_is_released_or_left_out_on_purpose(self) -> None:

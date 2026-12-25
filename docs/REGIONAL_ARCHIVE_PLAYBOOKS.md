@@ -1,6 +1,8 @@
-# Regional Archive Playbooks & Universal Immigrant Patterns
+# Where to look, country by country
 
-**Rule #1 of AI genealogy:** Exhaust free national, provincial, university, and church primary-scan archives *before* touching paid commercial hint engines. Treat every commercial platform as a disposable **spoke** while your local `vault/` remains the permanent **hub**.
+Start with the free archives that show the page itself. Paid sites come later, and mostly for DNA matches and American records. Keep your own tree on your own computer and treat every website as a copy.
+
+What stands here comes from one family's research in Portugal, China and Russia, so Portugal is covered best. Websites move. If a link is dead, search for the name of the archive.
 
 ---
 
@@ -14,14 +16,19 @@
 - **[CRAV — Consulta Real em Ambiente Virtual](https://crav.arquivos.pt/):** Official Portuguese archive reproduction request portal for unmicrofilmed or offline diocesan boxes.
 
 ### Hard-Won Empirical Lessons & Traps
-- **Four Grandparents in One Entry (`~1770–1911`):** Late-18th and 19th-century Portuguese Catholic baptisms typically name the child, both parents (`trades` + `hamlets`), **all four grandparents** (`avós paternos e maternos`) + origin parishes, and godparents. Chain three generations per page.
+- **Finding the book.** `tombo.pt/f/CODE` opens the list of books of a parish, for example [tombo.pt/f/cnt07](https://tombo.pt/f/cnt07). DigitArq's own search misses some of the older books, so look at the parish's list as well. Many Coimbra books are also on [FamilySearch](https://www.familysearch.org/en/search/collection/1928593), which helps when the archive's site is down.
+- **Look for a volunteer's index first.** Portuguese genealogists have indexed many parishes and share the lists: [district of Coimbra](https://genealogiafb.blogspot.com/2015/04/indices-de-registos-paroquiais-distrito.html), [district of Aveiro](https://genealogiafb.blogspot.com/2016/10/indice-de-registos-paroquiais-distrito.html). An index finds the page. The page is the evidence.
+- **Four grandparents in one entry.** From about 1770 almost every baptism names the parents, all four grandparents and where they came from. In some parishes this starts around 1730 or 1740. Earlier entries name the parents, and sometimes only the father.
+- **The number in an address is often the image, not the leaf.** `fls. 86` in a hint or a link may mean picture 86. Leaf 86 can be 88 pictures away. Read the number in the corner of the right-hand page.
 - **Pre-Seeded Catalog Indexing Traps (`config/archive_traps.json`):** Real national catalogs occasionally cross-index neighboring parishes:
   - `MMV07` -> `PT/AUC/PAR/MMV05` (Liceia, Montemor-o-Velho)
   - `MMV13` -> `PT/AUC/PAR/MMV11` (Tentúgal, Montemor-o-Velho)
   - `PAND04` -> `PT/ADAVR/PAND05` (Avelãs de Cima, Anadia; `PAND04` is Avelãs de Caminho)
   - `PT/TT/RGM/C/0016/368914` -> check `PT/TT/RGM/C/0006/380283` (`liv. 6`, DigitArq typo `16` vs `6`)
-- **Historical War Hiatuses (Stop Guessing Bad Ink):** During wars, plagues, or invasions (for example, the 1810–1811 Napoleonic invasions across central Portugal), parish marriage books often went blank for months. Priests later reconstructed acts on stamped tax paper (*papel selado*). Always inspect **5–10 years before and after** a blank gap instead of forcing AI to guess torn pages inside the war window.
-- **`Digo:` Corrections & Surname Emergence:** Watch for inline priest corrections (*"digo"* = "I mean...") before copying a misspoken grandparent name. Early 1700s compound surnames frequently crystalize at a single marriage combining paternal/maternal names.
+- **A gap in the dates is not always a lost page.** In one parish the weddings do stop from September 1810 to February 1811, when the French army came through. In others, a "gap" of several years was a bundle of leaves bound in the wrong place. Read the first and last leaves and the notes in the margins, and look 5 to 10 years to either side, before you write that something is missing.
+- **"Digo" means "I mean".** It cancels the words before it. "*Aos uinte digo aos sinto dias*" is the 5th, not the 20th.
+- **Surnames were not fixed.** In one parish 9 of 15 brides and grooms used their father's first name as a surname. Search by the parents' first names and the hamlet.
+- **Asking the archive.** The Coimbra archive charges by the hour (€36.90 when we asked in 2026) for any search inside documents, and wants one request for each subject. Put everything into one letter.
 - **Notarial Side Doors & Offline Ceilings:** When parish books start late (`post-1650/1690`), pivot to *Tabeliães* dowries/inventories, *Tombos* (monastery estate rolls), UC student dossiers, Inquisition depositions, and—offline only—Coimbra diocesan boxes or Vatican Apostolic Archive (`AAV`) marriage dispensations.
 
 ### How This Generalizes to Western & Southern Europe
@@ -67,7 +74,7 @@ The exact same Parish + Bishop Duplicate + Notarial + Emigration Passport patter
   - **Digitized Local Newspapers & Factory Ledgers:** Regional municipal/industrial papers, forestry/ironworks (`obrok`, factory rolls), and local parish metric books.
 
 ### Hard-Won Empirical Lessons & Traps
-- **Bypass `+7` SMS Paywalls/Geo-Gates Without Breaking Rules:** Several Russian provincial portals (such as `kaisa.ru`) require a Russian `+7` phone SMS verification code. Never try to spoof verification; pivot cleanly to `VGD.ru` regional threads, `Familio.org`, `Yandex Archives`, or verified local researchers on `VGD`.
+- **When a site wants a Russian telephone number:** Several provincial portals (such as `kaisa.ru`) send a code to a `+7` number. Don't try to get around that. Use other routes: `VGD.ru` regional threads, `Familio.org`, `Yandex Archives`, or verified local researchers on `VGD`.
 - **Two Calendars + Patronymics:** Pre-1918 Julian dates trail Gregorian dates (`+12` days in 1800s, `+13` days in 1900s). Verify exact patronymics (`Ivanov` vs `Ivanovich`) alongside *soslovie* (estate: peasant, *meshchanin*, factory worker) to prevent false village merges.
 
 ### How This Generalizes to Slavic & Central/Eastern Europe
@@ -77,7 +84,7 @@ The exact same Parish + Bishop Duplicate + Notarial + Emigration Passport patter
 
 ---
 
-## 4. Universal Immigrant Playbook, Genetic DNA & Commercial Site Ranking
+## 4. Immigrants, DNA and paid sites
 
 ### Arrival-Country-First Backward Chaining
 Every immigrant branch (`Portugal -> Brazil/US`, `Guangdong -> Peru/Fiji/US`, `Russia -> US/Israel/Germany`) uses the same **anchor-before-ocean** rule:
@@ -89,10 +96,10 @@ Every immigrant branch (`Portugal -> Brazil/US`, `Guangdong -> Peru/Fiji/US`, `R
 2. **Require Three-Way Chromosome Triangulation (`> 15 cM`):** Never trust automated green tree hints or tiny `< 15 cM` isolated segments in endogamous villages (where runs of homozygosity create braided background noise). Confirm 3+ independent cousins overlap the exact same start/end Mb coordinates on a named chromosome.
 3. **Beware Genomic Map Traps:** Flag excess-IBD regions (`15q11–q13` low marker density inflating `~14 cM` false spans) and centromeric gaps (`~24 Mb` blank span on `Chr 1` bridging unrelated segments). Look up these traps automatically via `config/archive_traps.json`.
 
-### Honest Commercial Platform Ranking (Based on 6-Window Production Audit)
+### What the paid sites were good for
 
 | Tier | Platforms | What Actually Worked | Hard Limits & Warnings |
 | --- | --- | --- | --- |
-| **Tier 1: Free Primary Hubs** | `Tombo.pt`, `Digitarq`/`ANTT`, `AUC`, `ADAVR`, `FamilySearch Full-Text Search`, `Shanghai Lib`, `ZSLib`, `Familio.org`, `Yandex Archives`, `OpenList`, `gwar.mil.ru`, `Pamyat Naroda` | Highest return on real primary images ($0); AI Full-Text Search unlocks unindexed wills/deeds; Yandex AI indexes Russian church books for free. | **Never** treat **FamilySearch Global Tree** as primary (strangers merge lines overnight). Exclude offline boxes (`AUC` boxes, Vatican `AAV`, rural *zupu*). |
-| **Tier 2: Commercial Subscriptions & DNA Specialists** | **Ancestry**, **MyHeritage**, **23andMe**, **Geneanet**, **My China Roots**, **FamilyTreeDNA / YFull** | **Ancestry:** US censuses, manifests, North American DNA pool.<br>**MyHeritage:** **One-to-Many Chromosome Browser**, CSV segment exports, AutoClusters, European diaspora inbox.<br>**23andMe:** Cleanest ethnicity breakdown + Asian/diaspora matches.<br>**FTDNA/YFull:** Deep Y-DNA & mtDNA trees. | **MyHeritage Complete Caveat:** Automated record hints heavily recycle unsourced user trees (~85% in audit sampling) and pre-1880 rural non-Anglophone hits are sparse; exported GEDCOMs can also split multi-byte UTF-8 across `CONC`. **Playbook:** Sprint `1 month` or promo pricing strictly to export DNA CSVs + message cousins, then disable auto-renew. |
+| **Tier 1: Free Primary Hubs** | `Tombo.pt`, `Digitarq`/`ANTT`, `AUC`, `ADAVR`, `FamilySearch Full-Text Search`, `Shanghai Lib`, `ZSLib`, `Familio.org`, `Yandex Archives`, `OpenList`, `gwar.mil.ru`, `Pamyat Naroda` | Highest return on real primary images ($0); AI Full-Text Search unlocks unindexed wills/deeds; Yandex AI indexes Russian church books for free. | The shared **FamilySearch Family Tree** is not evidence: anybody can change it, and people get merged by name. Exclude offline boxes (`AUC` boxes, Vatican `AAV`, rural *zupu*). |
+| **Tier 2: Commercial Subscriptions & DNA Specialists** | **Ancestry**, **MyHeritage**, **23andMe**, **Geneanet**, **My China Roots**, **FamilyTreeDNA / YFull** | **Ancestry:** US censuses, manifests, North American DNA pool.<br>**MyHeritage:** **One-to-Many Chromosome Browser**, CSV segment exports, AutoClusters, European diaspora inbox.<br>**23andMe:** Cleanest ethnicity breakdown + Asian/diaspora matches.<br>**FTDNA/YFull:** Deep Y-DNA & mtDNA trees. | **MyHeritage Complete Caveat:** Many of its hints come from other people's trees without sources, and hits for villages before 1880 are rare outside the English-speaking countries; exported GEDCOMs can also split multi-byte UTF-8 across `CONC`. **Playbook:** Sprint `1 month` or promo pricing strictly to export DNA CSVs + message cousins, then disable auto-renew. |
 | **Tier 3: Fragile, Echo & Geo-Gated** | **Geni**, **Filae**, **KleioBase**, **Kinroll**, **Banyan**, **Zovo**, **`kaisa.ru`** | Quick lead-spotting only. | `Geni`/`Filae` loop unverified trees back into hints; **`Kinroll` vanished from DNS completely** (never store your master tree only on a SaaS site!); `kaisa.ru` blocks non-`+7` phones. |
