@@ -11,7 +11,7 @@ Chamo-me Raymond de Oliveira. Esta página é para os meus familiares e para que
 | [raymonddeoliveira.com/roots](https://www.raymonddeoliveira.com/roots) | As histórias da família, cada uma com o registo que a prova (em inglês). **Se uma das árvores parecer desatualizada, veja primeiro este site. Pode estar mais atualizado.** |
 | [Geneanet](https://gw.geneanet.org/raydeoliveira) | A árvore histórica completa |
 | [FamilySearch](https://www.familysearch.org/en/groups/research-tree/9MMN-FC9/details) | A mesma árvore numa edição mais antiga (14 de dezembro de 2026). É preciso uma conta gratuita. |
-| [Ancestry](https://www.ancestry.com/family-tree/tree/214256852/family) | A mesma árvore que está no Geneanet. É preciso uma conta no Ancestry. Ali cada nova edição recebe um endereço novo. Se esta ligação deixar de funcionar, use o Geneanet, cujo endereço não muda. |
+| [Ancestry](https://www.ancestry.com/family-tree/tree/214257641/family) | A mesma árvore que está no Geneanet. É preciso uma conta no Ancestry. Ali cada nova edição recebe um endereço novo. Se esta ligação deixar de funcionar, use o Geneanet, cujo endereço não muda. |
 
 Atualizo as cópias à mão e por isso às vezes não coincidem. As pessoas vivas não aparecem em nenhuma delas.
 
