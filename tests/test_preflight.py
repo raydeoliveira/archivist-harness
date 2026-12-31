@@ -1001,6 +1001,12 @@ class PublishTests(GateCase):
         hidden = self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, person("L", "Graça /Cotovia/", "F", "BIRT 1950", "+2 PLAC Vila Nova, mas moradora no Moinho")))
         self.assertNotIn("Moinho", json.dumps(hidden))
 
+    def test_a_note_says_who_is_shown_here(self) -> None:
+        def tree(*families: str) -> bytes:
+            return whole(*self.PEOPLE, self.SOURCE, person("C", "Ivo /Melro/", "M", "BIRT 1702", "+1 NOTE So Tomé Papoila, who is shown here, is probably not his father."), *families)
+        self.says(self.publish("ASK", tree()), "1 note says who is or isn't shown here", "@C@: \"So Tomé Papoila, who is shown here")
+        self.assertNotIn("shown here", json.dumps(self.publish("ASK", tree(family("F", "A", "", "C")))["reasons"]))
+
     def test_a_name_cut_out_of_a_sentence_stops_the_release(self) -> None:
         self.says(self.publish("STOP", "Wife of and daughter of across seven records.", "note.md"), "A name was cut out")
 

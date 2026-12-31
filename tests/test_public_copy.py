@@ -49,5 +49,45 @@ class PublicCopyTests(unittest.TestCase):
         self.assertEqual(pc.relatives_left_out(private, copy), NOTHING)
 
 
+class ShownHereTests(unittest.TestCase):
+    """A note that says who "is shown here" must fit the file it goes with."""
+
+    BOTH, FATHER, MARRIED = family("F", "T", "Z", "C"), family("F", "T", "", "C"), family("G", "H", "C")
+
+    def wrong(self, note: str, *families: str) -> dict[str, str]:
+        rosa = person("C", "Rosa /Papoila/", "F", "BIRT 1701", *(["+1 NOTE " + note] if note else []))
+        return pc.notes_that_do_not_fit(facts_of(
+            rosa, person("T", "Tomé Luís /Papoila/", "M", "BIRT 1670"), person("Z", "Zita /Melro/", "F", "BIRT 1672"), person("H", "Ivo /Cotovia/", "M", "BIRT 1699"), *families,
+        ))
+
+    def test_whoever_is_shown_here_stands_on_the_card(self) -> None:
+        zita = "Open question. So Zita Melro, who is shown here, is probably not her mother."
+        self.assertEqual(self.wrong(zita, self.FATHER), {"@C@": "So Zita Melro, who is shown here, is probably not her mother."})
+        self.assertEqual(self.wrong(zita, self.BOTH), {})
+        self.assertEqual(self.wrong("Tomé Papoila, who is shown here, was a miller.", self.FATHER), {})
+        self.assertEqual(self.wrong("The father shown here is not certain.", self.FATHER), {})
+        self.assertIn("@C@", self.wrong("The father shown here is not certain."))
+        self.assertIn("@C@", self.wrong("The mother shown here is not certain.", self.FATHER))
+
+    def test_whoever_is_not_shown_here_does_not_stand_there(self) -> None:
+        for note in ("Her parents are not proved, so none are shown here.", "That is why no parents are shown here.", "Her father isn't proved. He isn't shown here."):
+            self.assertEqual(self.wrong(note), {}, note)
+            self.assertIn("@C@", self.wrong(note, self.FATHER), note)
+        for name, fits in (("Rui Cotovia", True), ("Ivo Cotovia", False)):
+            self.assertEqual(self.wrong(f"Her husband was a certain {name}. It is not settled which one, so he is not shown here.", self.MARRIED) == {}, fits, name)
+
+    def test_other_sentences_are_left_alone(self) -> None:
+        for note in ("The Rosa who is shown here married in 1720.", "About Zita Melro: her parents are not proved, so none are shown here.", "The act is shown here."):
+            self.assertEqual(self.wrong(note, self.BOTH), {}, note)
+
+    def test_in_a_note_on_a_couple_the_father_is_the_husband(self) -> None:
+        for wife_only, wrong in ((False, False), (True, True)):
+            couple = family("F", "" if wife_only else "T", "Z", "C") + "\n1 NOTE The father shown here is not certain."
+            self.assertEqual("@F@" in self.wrong("", couple), wrong)
+
+    def test_notes_of_people_who_may_be_living_are_not_repeated(self) -> None:
+        self.assertEqual(pc.notes_that_do_not_fit(facts_of(person("L", "Graça /Cotovia/", "F", "BIRT 1950", "+1 NOTE The father shown here is not certain."))), {})
+
+
 if __name__ == "__main__":
     unittest.main()

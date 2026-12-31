@@ -1,6 +1,6 @@
 # Where the lines stop
 
-These are 285 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
+These are 289 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
 
 How to read it:
 
@@ -67,7 +67,6 @@ Books: [Tocha on Tombo.pt](https://tombo.pt/en/f/cnt14)
 | Manoel Francisco Maricato and Natália Gonçalves (mother only) | 16 November 1692 | Manoel: born before 1678; died 21 July 1741<br>Natália: born about 1672; died 24 January 1745 | Marcelina Francisca |
 | Manuel Domingues and Josefa Rodrigues | before 1712 | Manuel: born before 1696; died before 16 December 1742<br>Josefa: born before 1698; died before 16 December 1742 | Luísa Maria |
 | Manuel Fernandes Repas and Ana Gomes |  | Manuel: born about 1672; died before 12 August 1745<br>Ana: born about 1675; died after 12 August 1745 | Manuel Fernandes Repas |
-| Manuel Fernandes Salhadas and Maria Jorge |  | Manuel: born before 1701; died before 10 March 1732<br>Maria: born before 1703 | Marcelina Francisca |
 | Manuel Gomes and Maria Domingues | before 1690 | Manuel: born about 1660; died before 2 March 1710<br>Maria: born about 1664; died after 2 March 1710 | Manuel Gomes Nogueira |
 | Manuel Gonçalves de Cima and Isabel Simões |  | Manuel: born before 1682; died after 6 May 1725<br>Isabel: born before 1685; died after 6 May 1725 | Maria Marques |
 | Manuel Jorge and Ana de Freitas | before 1731 | Manuel: born before 1700; died before 6 February 1730<br>Ana: born before 1700; died after 27 July 1743 | Antónia de Freitas |
@@ -288,6 +287,9 @@ Books: [Liceia on Tombo.pt](https://tombo.pt/en/f/mmv05)
 
 | Whose parents are missing | Married | Known about them | Their child in this line |
 |---|---|---|---|
+| António Jorge and Luísa Francisca |  | António: born before 1654<br>Luísa: born before 1656 | Maria Francisca |
 | Madalena Simões |  | born before 1714 | António João |
 | Manoel Francisco and Maria |  | Manoel: born before 1714<br>Maria: born before 1714 | Isabel Francisca |
+| Domingos Fernandes and Maria Domingues |  | Domingos: born before 1624<br>Maria: born before 1626 | Manuel Fernandes Talhadas |
 | Manuel António and Luzia Gomes |  | Manuel: born before 1606<br>Luzia: born before 1608 | Domingos António |
+| Matias Domingues and Maria Domingues |  | Matias: born before 1622<br>Maria: born before 1624 | Maria Domingues |
