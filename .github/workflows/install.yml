@@ -1,0 +1,120 @@
+name: Install
+
+# Tries every way to install that the README names, each on a clean computer.
+# It runs when one of the files behind them changes. After a release, start it by hand:
+#   gh workflow run install.yml
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/install.yml
+      - Dockerfile
+      - SKILL.md
+      - packaging/**
+      - pyproject.toml
+
+permissions:
+  contents: read
+
+env:
+  SOURCE: git+https://github.com/${{ github.repository }}@${{ github.event.pull_request.head.sha || github.sha }}
+  HELLO: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"ci","version":"1.0"},"capabilities":{}}}'
+  TOOLS: '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  uvx:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - run: pipx install uv
+      - name: The commands of the README
+        run: |
+          uvx --from "$SOURCE" archivist lessons --step search > lessons.txt
+          grep "earlier-work-first" lessons.txt
+          uvx --from "$SOURCE" archivist traps "MMV07" > traps.txt
+          grep "MMV05" traps.txt
+      - name: The server, as Claude Desktop, Cursor and others start it
+        run: |
+          export ARCHIVIST_VAULT="$PWD/vault"
+          printf '%s\n%s\n' "$HELLO" "$TOOLS" | uvx --from "$SOURCE" archivist-mcp > answer.txt
+          grep -q '"archivist_check_archive_traps"' answer.txt
+
+  homebrew:
+    runs-on: macos-latest
+    steps:
+      - run: brew install raydeoliveira/tap/archivist-harness
+      - run: brew test raydeoliveira/tap/archivist-harness
+      - name: Use both programs
+        run: |
+          archivist --version
+          archivist lessons --step search > lessons.txt
+          grep "earlier-work-first" lessons.txt
+          printf '%s\n%s\n' "$HELLO" "$TOOLS" | archivist-mcp > answer.txt
+          grep -q '"archivist_check_archive_traps"' answer.txt
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build --tag archivist .
+      - run: |
+          printf '%s\n%s\n' "$HELLO" "$TOOLS" | docker run --rm --interactive archivist > answer.txt
+          grep -q '"archivist_check_archive_traps"' answer.txt
+
+  claude-desktop-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B packaging/build_release.py --output-dir "$RUNNER_TEMP/out"
+      - name: Anthropic's own program reads the bundle
+        working-directory: ${{ runner.temp }}
+        run: |
+          npx --yes @anthropic-ai/mcpb info out/*.mcpb
+          npx --yes @anthropic-ai/mcpb unpack out/*.mcpb unpacked
+          npx --yes @anthropic-ai/mcpb validate unpacked/manifest.json
+      - name: Start the server with the command that the bundle names
+        working-directory: ${{ runner.temp }}
+        run: |
+          cat > start.py <<'PY'
+          import json, os, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          config = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["server"]["mcp_config"]
+          command = [part.replace("${__dirname}", str(root)) for part in [config["command"], *config["args"]]]
+          os.execvp(command[0], command)
+          PY
+          printf '%s\n%s\n' "$HELLO" "$TOOLS" | python3 start.py "$PWD/unpacked" > answer.txt
+          grep -q '"archivist_check_archive_traps"' answer.txt
+
+  skill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The rules as a skill, for one project
+        run: |
+          mkdir project
+          cd project
+          npx --yes skills add raydeoliveira/archivist-harness --list
+          npx --yes skills add raydeoliveira/archivist-harness --agent claude-code --yes
+          find . -name SKILL.md | grep "archivist-harness"
+
+  claude-code:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pipx install uv
+      - run: npm install --global @anthropic-ai/claude-code
+      - run: uvx --from "$SOURCE" archivist --version
+      - name: The command of the README
+        run: |
+          claude mcp add archivist -e ARCHIVIST_VAULT="$PWD/vault" -- uvx --from "$SOURCE" archivist-mcp
+          claude mcp list | tee list.txt
+          grep "archivist.*Connected" list.txt
