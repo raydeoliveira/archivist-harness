@@ -37,3 +37,14 @@ jobs:
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"ci","version":"1.0"},"capabilities":{}}}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
             | python3 -B tools/archivist_mcp.py | grep -q '"archivist_check_archive_traps"'
+      - name: Install the package as a user does, and use it in another folder
+        run: |
+          python3 -m pip install --quiet .
+          cd "$(mktemp -d)"
+          archivist lessons --step search > lessons.txt
+          archivist playbook handwriting_steps --section "The list of a book" > playbook.txt
+          archivist tree-check --list-tests > tests.txt
+          archivist init > init.txt
+          archivist acts new CNT14/3/7 > acts.txt
+          archivist before search --register CNT14/3/7 --years 1700-1710 --person "Rosa Papoila" > search.txt
+          grep "GO: before search" search.txt
