@@ -26,7 +26,7 @@ _SENTENCES = (
     "FIRST-LAST", "HOW AND AT WHAT SIZE", "WHAT IT DOES NOT RULE OUT", "YOUR-MODEL", "TYPED-PAGE", "WHY THIS YEAR STANDS THERE",
     "YES-OR-NO", "WORDS FROM THE ACT", "YEAR-MONTH-DAY",
 )
-_WORDS = "TEXT NAME CODE FILE HASH MODEL PASSAGE CITATION TASK TOKEN SITE CLASS PIXELS FAMILY FOLDER RELATION SPAN PATH OUTCOME TREE".split()
+_WORDS = "TEXT NAME CODE FILE HASH MODEL PASSAGE CITATION TASK TOKEN SITE CLASS PIXELS FAMILY FOLDER RELATION SPAN PATH OUTCOME TREE PERSON".split()
 _SENTENCE = "|".join(r"[\W_]+".join(re.findall(r"\w+", sentence)) for sentence in _SENTENCES)
 _NEVER_AN_ANSWER = re.compile(rf"\b(?:{_SENTENCE}|CITATION)\b|^\s*<[^<>]*>\s*$")
 _SAMPLE = re.compile(rf"\b(?:(?i:{_SENTENCE})|{'|'.join(_WORDS)})\b")
@@ -64,7 +64,7 @@ _SHORT = {
     "register": "CNT14/3/7", "source_id": "CNT14/3/7", "resource": "register:CNT14/3/7", "years": "1700-1710", "page": "m0012", "image_id": "m0012",
     "person": "Rosa Papoila", "owner": "ana", "reconciler": "ana", "model": "claude-opus-5-6", "model_id": "claude-opus-5-6", "answered_by": "claude-opus-5-6",
     "relation": "child-of", "to": "ancestry.com", "span_id": "CNT14-3-7-image-12-act-3", "reading": "P[e]res", "could_also_be": "1751", "field_scope": "act 3, line 2",
-    "for_family": "openai-gpt-frontier",
+    "for_family": "openai-gpt-frontier", "root": "Rosa Papoila",
 }
 _AFTER = {"evidence": "=", "resource": ":"}  # act=CITATION, register:CODE
 

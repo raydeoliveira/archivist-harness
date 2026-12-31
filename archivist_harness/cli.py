@@ -53,7 +53,7 @@ CLI_COMMANDS: list[dict[str, str]] = [
      "example": "archivist quote-check --page typed_page.txt --quote 'filho de Tomé Papoila'"},
     {"name": "same-facts", "summary": "Names, numbers and dates of a shortened or translated text that do not stand in the old text.",
      "example": "archivist same-facts vault/stage_a/README_Sample_Dossier.md typed_page.txt"},
-    {"name": "readback", "summary": "After an upload: what the website must show, and what differs in the tree that you exported from it. Also compares two editions of your own tree.",
+    {"name": "readback", "summary": "Compare your own tree (FILE) with the one exported from a website (EXPORT): wrong parents and dates first, then what is missing. With --root only one person and the ancestors. Also compares two editions. FILE alone: the numbers that the website must show.",
      "example": "archivist readback vault/sample_tree.ged"},
     {"name": "acts", "summary": "List a register once, act by act (new), check the list (check), and compare all acts with the tree and with the empty searches (match).",
      "example": "archivist acts match --gedcom vault/sample_tree.ged --vault vault"},

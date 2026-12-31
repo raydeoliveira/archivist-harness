@@ -67,11 +67,25 @@ def run_tests(facts: tr.Facts, names: Iterable[str]) -> list[tr.Finding]:
     return [finding for run in functions for finding in run(facts) if finding.test in wanted]
 
 
+def person_id(tree: gm.Tree, said: str) -> str:
+    """The record number that stands behind "@I1@", "I1" or a full name that only one person has."""
+    root = f"@{said.strip().strip('@')}@"
+    if root in tree.people:
+        return root
+    wanted = gm.name_key(said).full.strip()
+    found = [person for person in tree.people.values() if wanted and person.key.full.strip() == wanted]
+    if len(found) == 1:
+        return found[0].id
+    if not found:
+        raise ValueError(f'"{said.strip()}" is not a person in this file. Give the record number, such as @I1@, or the full name as it stands in the file.')
+    living = tr.Facts(tree, gm.day_of(date.today())).living
+    shown = [person.id if person.id in living or not (known := person.date("BIRT", "BAPM", "CHR", "DEAT", "BURI")) else f"{person.id} ({known.raw})" for person in found[:10]]
+    raise ValueError(f"{len(found)} people in this file have this name. Give the record number of the right one: {', '.join(shown)}{' and more' if len(found) > 10 else ''}.")
+
+
 def ancestors(tree: gm.Tree, root: str) -> dict[str, int]:
-    """Person ID -> generation, with the root as 1."""
-    root = f"@{root.strip().strip('@')}@"
-    if root not in tree.people:
-        raise ValueError(f"{root} is not a person in this file.")
+    """Person ID -> generation, with the root as 1. The root is a record number or a name that only one person has."""
+    root = person_id(tree, root)
     found, queue = {root: 1}, deque([root])
     while queue:
         pid = queue.popleft()
@@ -177,7 +191,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("gedcom", type=Path, nargs="?", help="GEDCOM file to check.")
     p.add_argument("--json", action="store_true", help="Print the full report as JSON.")
     p.add_argument("--only", action="append", default=[], metavar="TEST", help="Run only this test. Repeat, or separate with commas.")
-    p.add_argument("--root", default="", metavar="@I1@", help="Show only findings about this person and the ancestors, nearest first.")
+    p.add_argument("--root", default="", metavar="PERSON", help="Show only findings about this person and the ancestors, nearest first. A record number such as @I1@, or a full name.")
     p.add_argument("--ignore", type=Path, metavar="FILE", help="JSON file with reviewed exceptions. Each needs a reason.")
     p.add_argument("--limit", type=int, default=10, help="Findings shown for each test in the text report; 0 shows all.")
     p.add_argument("--list-tests", action="store_true", help="Print the tests with their reasons.")

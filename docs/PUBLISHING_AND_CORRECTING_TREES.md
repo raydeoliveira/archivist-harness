@@ -45,6 +45,28 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 
 ## Fixing a mistake that is already online
 
+### First find all of them
+
+A list of what you changed in your own tree is not a comparison with the website. We learned this late. We had corrected more than a thousand values on one site, read every one of them again, and believed that the tree was right. Then we went up both trees from the same person, father with father and mother with mother. 28 dates of direct ancestors still didn't fit: 12 were wrong or old estimates, 16 were only less exact than what we knew by then. They had been like that before our list began, so they stood on no list.
+
+So compare the trees themselves, before you begin and once more at the end:
+
+```bash
+archivist readback your-tree.ged export.ged --root "Rosa Papoila"
+```
+
+Rosa Papoila stands for the person from whom you go up, as your own file writes the name. If several people have that name, the command shows their record numbers, and you give the right one. It then names children with other parents first, then other names and dates that can't be right on both sides, then what is missing. Without `--root` it compares everybody.
+
+- **Make a fresh export each time.** Ours was a week old, and it listed parents and weddings as wrong that we had corrected since. Before you change anything, look at the page as it is today.
+- **No export?** Many sites show ten or more generations of one person on one page. Read the ancestors there, one generation after the other.
+- **That page doesn't show everything.** Ours had no baptisms and no weddings. Compare those separately, or write down that you didn't.
+- **Look for the usual mistake first.** 44 birthdays on that site were still wrong, most of them in side lines. 29 of the 44 were the day of the baptism.
+- **Decide again about old exceptions.** We had left some dates alone because they were "only less exact". Later we found the exact day, and nobody looked at them again.
+- **The website can be right.** Look at the record behind your own date before you change anything online.
+- **"Somebody changed our tree."** Before you say so, open the site's page of recent changes. It names the account and the day. We wrote that somebody else had added 108 people. 98 of them came from a relative's own account and ten from an AI helper of ours.
+
+### Then correct them, one by one
+
 1. **Correct your own tree first,** and write down the old value, the new value and the record that proves it. Put it into the note in clear words, such as "born 3 May 1700, not 4 May 1700". Then `archivist before write` asks before somebody changes it back.
 2. **Search for the old value.** Look in every copy, in the notes, and in each website. Wrong dates often survive in the note beside the corrected field.
 3. **Make a list for each site:** person, link, old value, new value, record.
@@ -52,7 +74,7 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 5. **Check that the site still shows the old value.** Someone may have fixed it already.
 6. **Check that a missing person is really missing.** Open the page of the child and read which parents it shows today. A list of ours named 49 ancestors who were not on a site. 39 of them were there. We had added most of them by hand a week before, and the list didn't know their numbers. Write the number of every person you add into your list.
 7. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not. If you added or joined people, read the site's number of people before and after. It must have changed by exactly that many.
-8. **Look at the people whom your comparison left out.** Somebody whom you added by hand has a number that your list doesn't know, so the comparison passes over them without a word. Take the number of people on the site, subtract the number compared, and look at the rest one by one. When we did that, 18 of some 80 people lacked dates that we had found since we added them, and six couples had no wedding. On a site that a relative shares with us, somebody else had added 108 people. About 70 of them stood there already.
+8. **Look at the people whom your comparison left out.** Somebody whom you added by hand has a number that your list doesn't know, so the comparison passes over them without a word. Take the number of people on the site, subtract the number compared, and look at the rest one by one. When we did that, 18 of some 80 people lacked dates that we had found since we added them, and six couples had no wedding. On another tree 108 people had come in from elsewhere. About 70 of them stood there already.
 9. **Note what you did,** including what you left alone and why.
 
 ### Linking people who are already there
@@ -91,7 +113,7 @@ Download a backup before any merge or deletion. A person should make that decisi
 - **Read the list of places, if the site has one.** A place that your file doesn't have stands out at once, such as a state of the USA in a tree of Portuguese farmers.
 - **Read what stands beside the tree:** title, description, welcome text, captions. Old claims live on there.
 - **Change the links, then put the old copy away.** If the tree has a new address, first change every link that points to the old one: on your own page, in your guides, in the descriptions on other sites. Then rename the old copy "Archive" with its date, make it private and take it out of the site's search. We once did it the other way around, and the links in two guides led nowhere for half an hour. Delete the old copy only when a person has decided so.
-- **Export it back,** if the site lets you, and compare it with your own file: `archivist readback your-tree.ged export.ged`. It lists lost people, dates, places, parents, partners, sources and notes. It matches people by name, dates and relatives, because record numbers change. So far we tried it only on our own files and on invented changes, not on a real export from a website. Between two of our files, built one day apart, 4,685 people had got other numbers.
+- **Export it back,** if the site lets you, and compare it with your own file: `archivist readback your-tree.ged export.ged`. It lists lost people, dates, places, parents, partners, sources and notes. It matches people by name, dates and relatives, because record numbers change. Between two of our files, built one day apart, 4,685 people had got other numbers. We tried it on three real exports from MyHeritage. The largest two have about 15,000 people each, and the comparison took less than five seconds. Where we knew who is who, 99 of 100 pairs were right. In each of the two, about 1,000 people found no match in our tree: most of them stand on the website twice, or we had joined them in our own tree since.
 
 "Uploaded" and "published correctly" are two different things. Write down which one you know: the site, what you compared, and the number. What you checked on one site says nothing about the next one.
 
