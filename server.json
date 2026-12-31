@@ -14,7 +14,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/raydeoliveira/archivist-harness/releases/download/v0.3.0/archivist-harness-0.3.0.mcpb",
       "version": "0.3.0",
-      "fileSha256": "2f0f6a8fb25732db6fae067313f9990c54d0d9fb6296f4bb055654f3d14a8518",
+      "fileSha256": "0af2f8359a39db0bec0cb878d59e4c4702e45a6f042d10e723f1a10fbe905812",
       "transport": {
         "type": "stdio"
       }
