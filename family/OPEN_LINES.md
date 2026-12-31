@@ -1,6 +1,6 @@
 # Where the lines stop
 
-These are 290 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
+These are 289 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
 
 How to read it:
 
@@ -11,7 +11,7 @@ How to read it:
 
 Before you start, read [the guide](CONTINUE_THE_OLIVEIRA_TREE.md). [Ask me](mailto:contact@raymonddeoliveira.com) what has already been tried, because I have searched for many of these. The same list as a spreadsheet: [open_lines.csv](open_lines.csv).
 
-Made on 31 December 2026 from the public tree.
+Made on 31 December 2026 from the public tree. Solved on the same day, and not in the public trees yet: the parents of José Francisco Felício of Labrengos are Manuel Rodrigues Hirinimias and Isabel Francisca.
 
 ### Cadima (Cantanhede)
 
@@ -85,7 +85,6 @@ Books: [Covões on Tombo.pt](https://tombo.pt/en/f/cnt06)
 
 | Whose parents are missing | Married | Known about them | Their child in this line |
 |---|---|---|---|
-| José Francisco Felício and Maria Francisca | before 15 October 1713 | José: born before 1697; died after 9 February 1752<br>Maria: born before 1699; died after 9 February 1752 | Pedro da Cruz |
 | António Dias and Maria da Cruz | before 1 June 1710 | António: born before 1695; died 6 October 1741<br>Maria: born before 1697; died 6 April 1725 | Manoel Dias |
 | António João and Isabel Rodrigues |  | António: died before 20 March 1717<br>Isabel: died before 20 March 1717 | Ana Rodrigues |
 | António João (father only), husband of Isabel Francisca | 10 May 1714 | born before 1714 | Maria Francisca |
@@ -206,6 +205,7 @@ Books: [Vilarinho do Bairro on Tombo.pt](https://tombo.pt/en/f/and13)
 | Madalena Francisca (mother only), wife of André dos Santos | 16 February 1678 | born about 1641; died 8 April 1706 | João dos Santos |
 | Manuel Fernandes (mother only) and Isabel Fernandes (mother only) | 26 January 1682 | Manuel: born about 1659; died before 8 October 1708<br>Isabel: born about 1662; died between 7 February 1714 and 1 December 1743 | Isabel Gonçalves |
 | Manuel João and Maria Francisca |  | Manuel: born about 1643; died after 1684<br>Maria: born about 1646; died after 1684 | Pedro de Oliveira |
+| Maria Francisca, wife of José Francisco Felício | before 15 October 1713 | born before 1699; died after 9 February 1752 | Pedro da Cruz |
 | Miguel Francisco Baixo and Isabel Francisca |  | Miguel: died 18 March 1719<br>Isabel: died 25 April 1728 | Bartolomeu Francisco |
 | Domingos |  | born before 1641 | Madalena Francisca |
 | Manuel Francisco, husband of Maria Dias | 28 August 1665 | died 26 April 1697 | Manuel Francisco Pinheiro |

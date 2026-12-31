@@ -50,7 +50,7 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 4. **Find the person by parents, spouse and place.** Do not match by ID number. The numbers change every time a tree is exported.
 5. **Check that the site still shows the old value.** Someone may have fixed it already.
 6. **Check that a missing person is really missing.** Open the page of the child and read which parents it shows today. A list of ours named 49 ancestors who were not on a site. 39 of them were there. We had added most of them by hand a week before, and the list didn't know their numbers. Write the number of every person you add into your list.
-7. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not.
+7. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not. If you added or joined people, read the site's number of people before and after. It must have changed by exactly that many.
 8. **Note what you did,** including what you left alone and why.
 
 ### Site warnings
