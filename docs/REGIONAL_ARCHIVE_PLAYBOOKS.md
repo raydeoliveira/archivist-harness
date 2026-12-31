@@ -47,9 +47,9 @@ What stands here comes from one family's research in Portugal, China and Russia,
 
 #### Marriage license files
 
-Cousins needed permission from the church court to marry. The file (*processo de dispensa*) often holds the family tree of the couple up to the common ancestors, drawn by the priest from his books and from old people. Many files also hold certified copies of baptisms and weddings, mostly on the last pages. They can lead back to 1700 and help where a book is lost.
+Cousins needed permission from the church court to marry. The file (*processo de dispensa*) often holds the family tree of the couple up to the common ancestors, drawn by the priest from his books and from old people. Many files also hold certified copies of baptisms and weddings, mostly on the last pages. They can lead back to 1700 and help where a book is lost. A file of 1822 gave us a wedding of 1706 and, with it, the parents of an ancestor. A file of 1821 gave us a wedding of 1718 from years whose pages are lost.
 
-The files of Coimbra are on FamilySearch as "Processos Matrimoniais: Coimbra. Marriage Dispensation Records". The originals are PT/AUC/DIO/CDCBR-CEC/001. You need a free account. The files run from about 1776 to 1913. The early ones, up to about 1810, are worth the most: their trees begin with people born between about 1660 and 1700.
+The files of Coimbra are on FamilySearch as "Processos Matrimoniais: Coimbra. Marriage Dispensation Records". The originals are PT/AUC/DIO/CDCBR-CEC/001. You need a free account. The files run from about 1776 to 1913. The early ones, up to about 1810, are worth the most: their trees begin with people born between about 1660 and 1700. Look at the later ones for their certified copies.
 
 1. Use the full-text search, not the search by name. Limit it to the place Coimbra.
 2. Require every word: a plus sign before each one, and quotation marks around a name, as in `+"João Antonio" +parentes`. Good second words are *Impetrantes* (the couple), *parentes*, *gráo*, *Irmãos*, *tronco* and the name of a hamlet. *Impetrantes* found more than *parentes*. Use the old spelling, and try how a machine might misread it: *Poutena* also stands there as *Pontena* and *Poutina*.
@@ -59,7 +59,7 @@ The files of Coimbra are on FamilySearch as "Processos Matrimoniais: Coimbra. Ma
 6. Trust the certified copy more than the priest's tree. In one file the priest had taken the wedding of another couple for that of the great-grandparents. The file of a cousin had the right one.
 7. A wedding act that says nothing about kinship does not mean that there is no file. In one parish the priests left the license out of wedding acts of 1788 to 1790, and the files of those couples survive.
 
-In one day this gave us the parents of an ancestor and about 15 files that touch the direct line. One had the date of a wedding of 1732 that two searches had missed. Another showed that a baptism of 1718, read as José, says João.
+In one day this gave us the parents of two ancestors and about 15 files that touch the direct line. One had the date of a wedding of 1732 that two searches had missed. Another showed that a baptism of 1718, read as José, says João.
 
 ### Other countries in Western and Southern Europe
 

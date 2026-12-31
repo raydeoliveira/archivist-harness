@@ -606,9 +606,9 @@
     {
       "id": "silent-check-is-no-proof",
       "title": "A check without warnings proves nothing",
-      "rule": "Write \"none of these kinds of conflict found\" and name the kinds. Never write \"verified\" or \"no errors\" because a program is silent.",
-      "why": "One tree had no conflict left in its checks. The reading that followed corrected 373 dates and 276 parent links. Nearly half of the wrong parents break no rule that a program can see.",
-      "guard": "Say what the check cannot see. Look at how many records it compared: \"nothing was compared\" is not \"nothing is wrong\". Compare each person with the attached text and the acts before you call a branch checked.",
+      "rule": "Write \"none of these kinds of conflict found\", name the kinds, and say how many people the check left out. Never write \"verified\" or \"no errors\" because a program is silent.",
+      "why": "One tree had no conflict left in its checks. The reading that followed corrected 373 dates and 276 parent links. Nearly half of the wrong parents break no rule that a program can see. And a comparison of a website with our tree found nothing more to correct. It had passed over some 80 people whom we had added there by hand, because the list didn't know their numbers. 18 of them lacked dates that we had found since, and six couples lacked their wedding.",
+      "guard": "Say what the check cannot see. Look at how many records it compared: \"nothing was compared\" is not \"nothing is wrong\". On a website, subtract the people compared from all people there, and look at the rest one by one. Compare each person with the attached text and the acts before you call a branch checked.",
       "steps": [
         "write",
         "publish",

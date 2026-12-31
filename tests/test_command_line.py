@@ -56,6 +56,15 @@ class StartTests(CommandCase):
                     done = self.run_process(str(path), "--help")
                     self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_the_program_says_how_to_call_it_where_the_command_is_missing(self) -> None:
+        with mock.patch.object(hio.shutil, "which", return_value=None):
+            self.assertIn("cli.py", hio.how_to_call())
+        with mock.patch.object(hio.shutil, "which", return_value="archivist"):
+            self.assertEqual(hio.how_to_call(), "")
+            for cache in ("archive-v0", "environments-v2"):  # uvx: the command is on the PATH, but only while it runs
+                with self.subTest(cache), mock.patch.object(hio.sys, "prefix", str(self.folder / cache / "a1b2")):
+                    self.assertTrue(hio.how_to_call().endswith("uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist"))
+
     def test_the_vault_can_come_from_the_environment(self) -> None:
         vault = str(self.folder / "my vault")
         self.assertEqual(self.run_process(str(ROOT / "archivist_harness" / "cli.py"), "init", "--demo", ARCHIVIST_VAULT=vault).returncode, 0)

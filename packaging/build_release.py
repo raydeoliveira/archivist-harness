@@ -7,6 +7,9 @@ With --stamp it also writes the version, the addresses and the new digests into 
 Do that last, when no other file will change, and upload exactly the files that it built. These two manifests are left
 out of the source ZIP, because a file cannot hold its own digest. --stamp refuses while a document names another version
 or another number of tools.
+
+After the release, try it on clean computers: gh workflow run install.yml. The unit tests don't see a start script that
+calls a Python which Homebrew never creates. Up to 0.3.5 ours did, and the installed program could not start.
 """
 from __future__ import annotations
 

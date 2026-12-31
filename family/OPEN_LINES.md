@@ -1,6 +1,6 @@
 # Where the lines stop
 
-These are 289 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
+These are 290 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
 
 How to read it:
 
@@ -11,7 +11,7 @@ How to read it:
 
 Before you start, read [the guide](CONTINUE_THE_OLIVEIRA_TREE.md). [Ask me](mailto:contact@raymonddeoliveira.com) what has already been tried, because I have searched for many of these. The same list as a spreadsheet: [open_lines.csv](open_lines.csv).
 
-Made on 31 December 2026 from the public tree. Solved on the same day, and not in the public trees yet: the parents of José Francisco Felício of Labrengos are Manuel Rodrigues Hirinimias and Isabel Francisca.
+Made on 31 December 2026 from the public tree. Solved on the same day: the parents of José Francisco Felício of Labrengos are Manuel Rodrigues Hirinimias and Isabel Francisca. The parents of João Jorge of Carreiros are Domingos Jorge and Ana Jorge.
 
 ### Cadima (Cantanhede)
 
@@ -28,7 +28,6 @@ Books: [Cadima on Tombo.pt](https://tombo.pt/en/f/cnt03)
 | António Gomes Ferrão and Maria Francisca | by 1683 | António: born about 1650<br>Maria: born about 1650; died before 27 February 1713 | Francisco Gomes Viandeiro |
 | Domingos Simões and Isabel Francisca | before 1690 | Domingos: died before 27 November 1704<br>Isabel: died before 27 November 1704 | Domingos Simões |
 | João Francisco Loureiro (mother only) and Madalena Francisca Balseira | before 1725 | João: born about 1670; died after 9 January 1719<br>Madalena: born about 1673; died 7 July 1717 | Manuel Francisco Loureiro |
-| João Jorge, husband of Madalena Jorge | 31 August 1707 | born about 1680; died after 28 July 1735 | Maria Jorge |
 | Manuel Francisco Faim Caçador and Maria Francisca | before 20 March 1695 | Manuel: born before 1677; died between 8 May 1729 and 21 April 1746<br>Maria: born before 1679; died 21 April 1746 | Francisco João Faim |
 | Manuel Francisco Tavarede and Ana Gomes | before 13 February 1696 | Manuel: born before 1676; died 28 April 1730<br>Ana: born before 1678; died between 8 May 1729 and 24 July 1737 | Joana Gomes |
 | Manuel Teixeira and Maria Gomes |  | Manuel: born before 1682; died after 25 February 1726<br>Maria: born before 1685; died after 25 February 1726 | Maria Teixeira |
@@ -37,6 +36,7 @@ Books: [Cadima on Tombo.pt](https://tombo.pt/en/f/cnt03)
 | Baptista Fernandes Escuro and Isabel Antónia Fernandes Escuro |  | Baptista: born about 1635; died 5 January 1718<br>Isabel: born about 1620; died after 1665 | Maria Fernandes Ribeira |
 | Domingos Fernandes and Isabel Jorge | before 1687 | Domingos: born before 1665; died before 31 August 1707<br>Isabel: born before 1665; died before 31 August 1707 | Madalena Jorge |
 | Domingos Francisco Nicolau and Maria Simões Nicolau |  | Domingos: born before 1615; died 13 July 1686<br>Maria: born before 1618; died 7 January 1682 | Domingos Francisco Nicolau |
+| Domingos Jorge and Ana Jorge (also called Ana Gaspar) | before 1706 | Domingos: died after 10 February 1706<br>Ana: died after 10 February 1706 | João Jorge |
 | Domingos Simões and Isabel Fernandes | before 1673 | Domingos: born before 1673; died after 19 June 1702<br>Isabel: died 15 August 1700 | Isabel Simões |
 | Francisco Loureiro |  | born about 1642; died after 1670 | João Francisco Loureiro |
 | Francisco Nicolau and Maria Ferroa (mother only) | 13 September 1680 | Francisco: born before 1666; died 15 July 1722<br>Maria: born before 1666 | Manuel Francisco Nicolau |

@@ -28,7 +28,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 | **FamilySearch, "Genealogies"** | Files a fixed copy. You can't edit it. | The number of search results is not the number of people. | There is no private setting. Deleting an old copy is final, and its comparison history goes with it. |
 | **FamilySearch, the shared Family Tree** | Nothing. You don't upload here. | | Everyone in the world edits the same person. Change it only with the record in hand, and never merge two people because their names match. |
 | **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. Many edits in a short time get you locked out for a while. We waited a few seconds between edits. The form that adds a parent has no field for the wedding. Enter the wedding afterwards, on the page of one of the two. |
-| **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you add a child by hand, link it to one parent, then add the other parent as that one's partner. Linking both parents to the child gave us two families and a "stepmother". |
+| **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you link people by hand, start on the page of the child: see [below](#linking-people-who-are-already-there). Other ways gave us two families, a "stepmother" and a "stepfather". |
 | **Kinroll** | Makes a new tree. | Notes were cut at 500 characters, although the import report said that nothing had been shortened. | The site disappeared from the internet a few weeks later. |
 | **23andMe** | Holds a link to your tree, not the tree. | | When Ancestry gives you a new address, this link is out of date. |
 
@@ -41,6 +41,7 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 - **A limit is not a date.** "Before 1610" means nobody knows. A site may calculate with 1610, and then warn that a mother was eight years old. All five warnings we had on one site came from this. The tree was right and the arithmetic was wrong. Leave the limit as it is.
 - **An act date is not always the event.** A baptism is not a birth. If you only have the baptism, enter a baptism.
 - **Two dates for one event** confuse most sites. Put the better one first and explain the other in a note.
+- **A date that is only probable needs a mark that readers see.** On Geneanet choose "Possibly" as the kind of date. The page then says "possibly May 19, 1762". On Ancestry the date looks like any other, so begin its description with "Very probable, not proven" and say why. In your own file, write it into the person's note.
 
 ## Fixing a mistake that is already online
 
@@ -51,7 +52,19 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 5. **Check that the site still shows the old value.** Someone may have fixed it already.
 6. **Check that a missing person is really missing.** Open the page of the child and read which parents it shows today. A list of ours named 49 ancestors who were not on a site. 39 of them were there. We had added most of them by hand a week before, and the list didn't know their numbers. Write the number of every person you add into your list.
 7. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not. If you added or joined people, read the site's number of people before and after. It must have changed by exactly that many.
-8. **Note what you did,** including what you left alone and why.
+8. **Look at the people whom your comparison left out.** Somebody whom you added by hand has a number that your list doesn't know, so the comparison passes over them without a word. Take the number of people on the site, subtract the number compared, and look at the rest one by one. When we did that, 18 of some 80 people lacked dates that we had found since we added them, and six couples had no wedding. On a site that a relative shares with us, somebody else had added 108 people. About 70 of them stood there already.
+9. **Note what you did,** including what you left alone and why.
+
+### Linking people who are already there
+
+When both parents stand in the online tree already, link them. Don't type them in again, or the family is there twice. First see that the two are joined as a couple. Then link the child to the couple. The way is different on each site, and this is how it worked for us in December 2026:
+
+- **Ancestry.** Open the parent with the rarer name. Choose "Add", then "Son" or "Daughter", then "From your tree". Type the name, compare the dates, pick the person and save. The list shows 20 people at most, in the order of the uploaded file. If two entries look the same, that order tells you which is which. If the right person isn't among the 20, go the other way: open that person's page and add the relative there. As long as the list is open, a click on "Cancel" can hit a name in it and pick it. Close the list first.
+- **Geneanet.** Open one parent, click the pencil and "Add child". Choose the partner at the top. Click "Link" on the bar "Child", search by last name and first name, and submit. The notes and sources of the child stayed as they were. When you type in a new person, the site shows everybody with the same name first. Look at their dates and partners before you choose "New individual".
+- **KleioBase.** Open the child, not the parent. "Link existing person", "Father", then "Add to this existing family". That makes the child a child of both.
+- **MyHeritage.** The site offers whole families. If the father stands there only with a wife who is not the mother, you can't link him alone. Leave it, and write down why.
+
+Afterwards open the page of the child again. It should show one father, one mother, and the brothers and sisters you expect.
 
 ### Site warnings
 
@@ -75,6 +88,7 @@ Download a backup before any merge or deletion. A person should make that decisi
 - **Compare the counts** with your file. `archivist readback your-tree.ged` prints what the site must show: people, births, deaths, weddings and more. A difference has a reason. Find it.
 - **Compare everyone, if you can.** Some sites list all births, all deaths or all weddings on one page, as Geneanet does. Put the list beside your file. For 7,843 people that took a few minutes.
 - **Look at who is shown as living.** Dead for 300 years and hidden is a common mistake.
+- **Read the list of places, if the site has one.** A place that your file doesn't have stands out at once, such as a state of the USA in a tree of Portuguese farmers.
 - **Read what stands beside the tree:** title, description, welcome text, captions. Old claims live on there.
 - **Change the links, then put the old copy away.** If the tree has a new address, first change every link that points to the old one: on your own page, in your guides, in the descriptions on other sites. Then rename the old copy "Archive" with its date, make it private and take it out of the site's search. We once did it the other way around, and the links in two guides led nowhere for half an hour. Delete the old copy only when a person has decided so.
 - **Export it back,** if the site lets you, and compare it with your own file: `archivist readback your-tree.ged export.ged`. It lists lost people, dates, places, parents, partners, sources and notes. It matches people by name, dates and relatives, because record numbers change. So far we tried it only on our own files and on invented changes, not on a real export from a website. Between two of our files, built one day apart, 4,685 people had got other numbers.
