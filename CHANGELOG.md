@@ -34,6 +34,7 @@ New texts:
 - `docs/CHECKING_A_TREE.md`: what the tree check finds, how often it was right, and odd facts that are true.
 - A third practice case, about a corrected date that still stands on other cards.
 - `family/OPEN_LINES.md` and `open_lines.csv`: 285 people whose parents are missing. The guides for relatives have the state of 31 December 2026 and name the lists of parish entries that volunteers have made.
+- The start page has a short table of old Portuguese words that mislead: *menor* is a child, and *8bro* is October. A small model had read them wrong.
 - `docs/REGIONAL_ARCHIVE_PLAYBOOKS.md`, the oldest guide, is now in the same plain words as the others.
 
 Repaired, after a review of every program (about 40 faults, each with a test):
@@ -44,6 +45,7 @@ Repaired, after a review of every program (about 40 faults, each with a test):
 - Act lists that a spreadsheet program saved are read correctly, and so are years such as `1820-24` and `1820s`.
 - `~` works in the vault path of an MCP configuration.
 - For an option that doesn't exist, a command shows the options that it has.
+- The tests also run on Windows and macOS. On Windows the printed commands now work as they stand, and a lock is no longer taken from a program that still runs.
 
 What works differently:
 

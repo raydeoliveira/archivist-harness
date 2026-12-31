@@ -23,6 +23,8 @@ They test care, not handwriting: the pages are already typed. Reading a real pag
 | 21 to 26 | search notes, sort, fill in forms, compare dates |
 | fewer, or a ★ missed | nothing that ends up in the tree |
 
-The limits in this table are our judgment, not a measurement. In December 2026 a small, fast model (Claude Haiku 5.5) solved the first two cases almost completely, with and without our start page. In one of five runs it didn't question the wife's surname and took *menor* for "the younger brother". In another it deleted the living person from the tree itself, where a second file for publication was needed. We have since put the first two points on the start page.
+The limits in this table are our judgment, not a measurement. On 31 December 2026 we gave the cases to a small, fast model (Claude Haiku 5.5) eight times, each time in a new conversation: case 1 three times, case 2 once, case 3 four times. We graded the answers ourselves. Each got 8½ to 10 of 10 points.
+
+What went wrong: twice it took the 11th in "Aos onze dias … faleceo" for the day of the burial, and *menor*, a child, for "the younger son". So we wrote [Words that mislead](../START_HERE.md#words-that-mislead). The next three answers read both correctly. In case 3 it still wanted to repeat an old search that had nothing to do with the wrong date.
 
 If you change the rules for your own project, run the cases again. It takes a few minutes and shows you what your change did.
