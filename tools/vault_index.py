@@ -163,10 +163,19 @@ def _add_file(conn: sqlite3.Connection, vault: Path, rel: str, stat: os.stat_res
     )
 
 
+def _delete_unfinished(db_file: Path) -> None:
+    """A program that was killed, for example by a time limit, leaves its unfinished index. It is as large as the index."""
+    for left in db_file.parent.glob(f".{db_file.name}.*.tmp*"):
+        pid = left.name.removeprefix(f".{db_file.name}.").partition(".")[0]
+        if pid.isdigit() and hio._pid_alive(int(pid)) is False:
+            left.unlink(missing_ok=True)
+
+
 def build_index(vault: Path) -> dict[str, Any]:
     """Build the index beside the old one and replace it in one step."""
     db_file, files = db_path_for(hio.require_vault(vault)), _vault_files(vault)
     fresh = db_file.with_name(f".{db_file.name}.{os.getpid()}.tmp")
+    _delete_unfinished(db_file)
     fresh.unlink(missing_ok=True)
     try:
         conn = _connect(fresh)
@@ -180,8 +189,11 @@ def build_index(vault: Path) -> dict[str, Any]:
         finally:
             conn.close()
         os.replace(fresh, db_file)
+    except sqlite3.Error as exc:
+        raise OSError(f"The search index could not be written into {db_file.parent} ({exc}). Is the disk full, or the folder read-only?") from exc
     finally:
         fresh.unlink(missing_ok=True)
+        fresh.with_name(f"{fresh.name}-journal").unlink(missing_ok=True)
     return {"vault": str(vault), "db_path": str(db_file), "files_indexed": len(files), "chunks_indexed": chunks, "not_searched": left_out}
 
 
@@ -197,6 +209,7 @@ def _refresh(vault: Path) -> None:
     """Add new and changed files and drop deleted ones."""
     db_file = db_path_for(vault)
     with hio.file_lock(db_file):
+        _delete_unfinished(db_file)
         if not db_file.exists() or _layout(db_file) != LAYOUT:
             build_index(vault)
             return
@@ -321,7 +334,7 @@ def verify_index(vault: Path) -> dict[str, Any]:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Local SQLite FTS5 genealogy vault search (--vault PATH accepted anywhere)")
+    p = hio.Parser(description="Local SQLite FTS5 genealogy vault search (--vault PATH accepted anywhere)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("build")

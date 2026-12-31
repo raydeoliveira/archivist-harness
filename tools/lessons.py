@@ -89,12 +89,14 @@ def load_lessons(path: Path | None = None) -> list[dict[str, Any]]:
     return data["lessons"]
 
 
-def for_step(step: str = "", *, limit: int = DEFAULT_LIMIT, path: Path | None = None) -> dict[str, Any]:
-    """The rules for one step, most serious first. `limit` 0 returns all of them."""
+def for_step(step: str = "", *, limit: int | None = None, path: Path | None = None) -> dict[str, Any]:
+    """The rules for one step, most serious first: every critical one, and at least five. `limit` 0 returns all of them."""
     if step and step not in STEPS:
         raise ValueError(f"Unknown step {step!r}. Steps: {', '.join(STEPS)}.")
     chosen = [item for item in load_lessons(path) if not step or step in item["steps"]]
     chosen.sort(key=lambda item: SEVERITIES.index(item["severity"]))
+    if limit is None:
+        limit = max(DEFAULT_LIMIT, sum(item["severity"] == "critical" for item in chosen))
     shown = chosen[:limit] if limit > 0 else chosen
     return {"step": step or "all", "shown": len(shown), "total": len(chosen), "lessons": shown}
 
@@ -118,9 +120,9 @@ def format_lessons(result: dict[str, Any], *, full: bool = False) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="archivist lessons", description="Print the rules that matter for one step, most serious first.")
+    p = hio.Parser(prog="archivist lessons", description="Print the rules that matter for one step, most serious first.")
     p.add_argument("--step", choices=STEPS, default="", help="The step you are about to take. Without it, all rules are listed.")
-    p.add_argument("--limit", type=int, default=None, help=f"How many rules; 0 shows all. Default {DEFAULT_LIMIT} for one step.")
+    p.add_argument("--limit", type=int, default=None, help=f"How many rules; 0 shows all. For one step the default is every critical rule, and at least {DEFAULT_LIMIT}.")
     p.add_argument("--full", action="store_true", help="Also print the reason and the guard of each rule.")
     p.add_argument("--json", action="store_true", help="Print JSON.")
     p.add_argument("--check", nargs="?", const=str(DEFAULT_LESSONS_PATH), metavar="FILE", help="Only validate a lessons file.")
@@ -133,8 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         print(f"{len(load_lessons(Path(args.check)))} rules, no problems.")
         return 0
-    limit = args.limit if args.limit is not None else DEFAULT_LIMIT if args.step else 0
-    result = for_step(args.step, limit=max(0, limit))
+    limit = max(0, args.limit) if args.limit is not None else None if args.step else 0
+    result = for_step(args.step, limit=limit)
     print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else format_lessons(result, full=args.full))
     return 0
 

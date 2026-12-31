@@ -5,16 +5,22 @@ Safe to run repeatedly on a new directory; zero network calls and zero personal 
 """
 from __future__ import annotations
 
-import argparse
 import json
 from pathlib import Path
 import sys
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
+import acts_index as ai  # noqa: E402
 import harness_io as hio  # noqa: E402
 import vault_index as vi  # noqa: E402
+import vault_lookup as vl  # noqa: E402
 
+
+DEMO_BOOKS = [{
+    "code": "CNT14/3", "years": "1698-1715", "lost": ["1706"], "pictures": "1-40", "pair": ["12:11r", "20:19r", "30:29r"], "film": ["7891234+118"],
+    "also": ["people confirmed in 1703, on pictures 36-40"], "index": ["https://example.org/sample-index"],
+}]
 
 DEMO_GEDCOM = """0 HEAD
 1 SOUR ARCHIVIST_HARNESS_DEMO
@@ -58,10 +64,28 @@ DEMO_GEDCOM = """0 HEAD
 2 PLAC Harbor County, Guangdong, China
 0 TRLR
 """
+# picture, side, act, date, kind, person, partner, father, mother, partner_father, partner_mother, place, sure, reader, remark
+DEMO_ACTS = {
+    "CNT14/3": (
+        ("12", "left", "1", "3 MAY 1701", "baptism", "Zita", "", "Bras Melro", "Rosa Papoila", "", "", "Vila Nova", "yes", "ana", "godmother Ines Cotovia"),
+        ("12", "left", "2", "8 MAY 1701", "baptism", "Ivo", "", "Thome Lagarto", "Maria [..]", "", "", "Moinho Velho", "no", "ana", "a stain on the name of the mother"),
+        ("12", "right", "1", "16 MAY 1701", "baptism", "Rui", "", "Tome Papoila", "Ines Cotovia", "", "", "Vila Nova", "yes", "ana", ""),
+        ("13", "", "", "", ai.UNREADABLE, "", "", "", "", "", "", "", "", "ana", "water"),
+        ("14-15", "", "", "", f"{ai.SEARCHED} Bras Melro", "", "", "", "", "", "", "", "", "ana", ""),
+    ),
+    "Sample Parish, marriages": (
+        ("41", "left", "1", "24 FEB 1824", "wedding", "Manoel da Sylva", "Maria da Costa", "Antonio da Sylva", "Josefa Papoila", "Joze da Costa", "Anna [..]", "River Parish", "yes", "ana", ""),
+        ("41", "right", "1", "2 MAR 1824", "wedding", "Rui Cotovia", "Luisa Ventoinha", "Bras Cotovia", "Ines Melro", "Tome Ventoinha", "Zita Lagarto", "Mill Town", "yes", "ana", ""),
+    ),
+}
 
 
 def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, object]:
-    for sub in ("primaries", "stage_a", "patches", "crops"):
+    if others := vl.files_of_another_archive(target_dir):
+        # An empty list of readings beside a real one would answer that every page may be read again.
+        raise ValueError(f"{target_dir} is no vault, and it holds other files ({', '.join(others[:3])}{', ...' if len(others) > 3 else ''}). Nothing was made there. "
+                         "Name a new folder: archivist init --vault NEW_FOLDER. If this archive has its own list of readings and searches, keep to that list.")
+    for sub in ("primaries", "stage_a", "patches", "crops", ai.FOLDER):
         (target_dir / sub).mkdir(parents=True, exist_ok=True)
 
     if not (target_dir / "Negative_Searches.md").exists():
@@ -75,8 +99,12 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
         ]
         if demo:
             neg.append("| 2026-12-01 | Sample Parish, marriages | 1810-1812, pictures 1-64 | page by page at full size | not found, for Manuel Silva and Maria Costa | pictures 33 and 34 are unreadable; a wedding in the parish of the bride |")
-            neg.append("| 2026-12-02 | Sample provincial library, clan catalogue | whole catalogue, by surname | question to the librarian | no book of the clan Chen from this village | books that stand under another village name |")
+            neg.append("| 2026-12-01 | Sample Parish, marriages | 1823-1825, pictures 30-64 | small previews | not found, for Manuel Silva and Maria Costa | the previews are too small to read a name with certainty |")
+            neg.append("| 2026-12-02 | Sample provincial library, clan catalog | whole catalog, by surname | question to the librarian | no book of the clan Chen from this village | books that stand under another village name |")
         hio.write_text_atomic(target_dir / "Negative_Searches.md", "\n".join(neg) + "\n")
+
+    if not (target_dir / vl.FOLDERS_FILE).exists():
+        hio.write_text_atomic(target_dir / vl.FOLDERS_FILE, "# Other folders with pictures of registers, one in each line. `archivist held` and the gates look there too.\n")
 
     if not (target_dir / "Correspondence_Tracker.md").exists():
         corr = [
@@ -163,6 +191,14 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
     if demo and not (target_dir / "sample_tree.ged").exists():
         hio.write_text_atomic(target_dir / "sample_tree.ged", DEMO_GEDCOM)
 
+    if demo and not (target_dir / vl.BOOKS_FILE).exists():
+        hio.write_json_atomic(target_dir / vl.BOOKS_FILE, {"schema_version": 1, "books": DEMO_BOOKS})
+
+    for book, rows in DEMO_ACTS.items() if demo else ():
+        acts = target_dir / ai.FOLDER / ai.file_name(book)
+        if not acts.exists():
+            hio.write_text_atomic(acts, ai.HEADER.format(book=book) + "".join("\t".join(row) + "\n" for row in rows))
+
     if demo and not (target_dir / "stage_a" / "README_Sample_Dossier.md").exists():
         hio.write_text_atomic(
             target_dir / "stage_a" / "README_Sample_Dossier.md",
@@ -175,8 +211,8 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
 
 @hio.refusals_as_text
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="Initialize clean Archivist Harness genealogy vault")
-    p.add_argument("--dir", "--vault", default=hio.default_vault(), help="Target vault directory")
+    p = hio.Parser(description="Initialize clean Archivist Harness genealogy vault")
+    p.add_argument("--dir", "--vault", type=hio.from_home, default=hio.default_vault(), help="Target vault directory")
     p.add_argument("--demo", action="store_true", help="Populate 100% synthetic sample records to test every CLI command immediately")
     args = p.parse_args(argv)
     res = initialize_vault(Path(args.dir).resolve(), demo=args.demo)

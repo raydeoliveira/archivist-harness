@@ -7,6 +7,7 @@ COPY tools /app/tools/
 COPY config /app/config/
 COPY docs /app/docs/
 COPY prompts /app/prompts/
+COPY START_HERE.md /app/START_HERE.md
 COPY LICENSE /app/LICENSE
 
 USER nobody

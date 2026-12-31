@@ -5,6 +5,7 @@ import json
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import random
+import re
 import sys
 import tempfile
 import time
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import gedcom_model as gm  # noqa: E402
 import named_relatives as nr  # noqa: E402
+import text_facts as tf  # noqa: E402
 import tree_check as tc  # noqa: E402
 import tree_rules as tr  # noqa: E402
 
@@ -546,6 +548,176 @@ class DuplicateAndNameTests(unittest.TestCase):
         self.assertIn("Leave an unknown place empty", item["message"])
 
 
+class OneNameTests(unittest.TestCase):
+    """Two cards of one name that contradict each other. A pair is reported once, by the test that says most."""
+
+    def two_homes(self, first: tuple, second: tuple, father: str = "Baltasar /Ventoinha/", mother: str = "Quitéria /Papoila/") -> dict:
+        """Tomé stands with Anselmo and Quitéria, and once more with another couple."""
+        return check(
+            *COUPLE, person("A", "Tomé /Ventoinha/", "M", *first), family("F", "H", "W", "A"),
+            person("H2", father, "M", "DEAT 1790"), person("W2", mother, "F", "DEAT 1791"),
+            person("B", "Tomé /Ventoinha/", "M", *second), family("G", "H2", "W2", "B"),
+        )
+
+    def test_one_birth_date_and_two_fathers(self) -> None:
+        birth = ("BIRT 1 JUN 1730",)
+        report = self.two_homes(birth, birth)
+        item = one(report, "one-person-other-parents")
+        self.assertEqual((item["level"], item["records"]), ("review", ["@A@", "@B@", "@F@", "@G@"]))
+        self.assertIn("one birth date (1 JUN 1730), but not the same father (@H@ Anselmo Ventoinha and @H2@ Baltasar Ventoinha).", item["message"])
+        self.assertIn("take the parents from it", item["message"])
+        self.assertNotIn("mother", item["message"])
+        self.assertNotIn("duplicate-person", found(report))
+        both = one(self.two_homes(("BURI 3 MAY 1780",), ("BURI 3 MAY 1780",), mother="Zita /Cotovia/"), "one-person-other-parents")
+        self.assertIn("one burial date (3 MAY 1780), but not the same father", both["message"])
+        self.assertIn("and not the same mother (@W@ Quitéria Papoila and @W2@ Zita Cotovia)", both["message"])
+
+    def test_two_spellings_of_a_parent_are_not_two_parents(self) -> None:
+        birth = ("BIRT 1 JUN 1730",)
+        for father in ("Ancelmo /Ventoinha/", "José Anselmo /Ventoinha/", "Unknown /Ventoinha/", "A. /Ventoinha/"):
+            with self.subTest(father):
+                self.assertNotIn("one-person-other-parents", found(self.two_homes(birth, birth, father)))
+        self.assertNotIn("one-person-other-parents", found(self.two_homes(birth, ("BIRT ABT 1730",))))
+        self.assertNotIn("one-person-other-parents", found(self.two_homes(birth, ("BIRT 2 JUN 1730",))))
+
+    def test_people_who_are_told_apart_are_not_one(self) -> None:
+        birth = "BIRT 1 JUN 1730"
+        for name, sex in (("Tomé /Ventoinha/, o moço", "M"), ("Tomé /Ventoinha/", "F")):
+            with self.subTest(name + sex):
+                report = check(
+                    *COUPLE, person("A", "Tomé /Ventoinha/, o velho", "M", birth), family("F", "H", "W", "A"),
+                    person("H2", "Baltasar /Melro/", "M"), person("B", name, sex, birth), family("G", "H2", "", "B"),
+                )
+                self.assertNotIn("one-person-other-parents", found(report))
+
+    def test_three_cards_give_one_finding(self) -> None:
+        birth = "BIRT 1 JUN 1730"
+        third = (person("H3", "Rui /Melro/", "M"), person("C", "Tomé /Ventoinha/", "M", birth), family("K", "H3", "", "C"))
+        report = check(
+            *COUPLE, person("A", "Tomé /Ventoinha/", "M", birth), family("F", "H", "W", "A"),
+            person("H2", "Baltasar /Melro/", "M"), person("B", "Tomé /Ventoinha/", "M", birth), family("G", "H2", "", "B"), *third,
+        )
+        self.assertEqual(one(report, "one-person-other-parents")["records"], ["@A@", "@B@", "@C@", "@F@", "@G@", "@K@"])
+
+    def test_one_death_date_and_two_births(self) -> None:
+        death = "DEAT 5 MAR 1770"
+        def lives(first: str, second: str, *more: str) -> dict:
+            return check(person("A", "Tomé /Ventoinha/", "M", first, death), person("B", "Tomé Rui /Ventoinha/", "M", second, death, *more))
+        item = one(lives("BIRT 3 MAY 1700", "BIRT 1 JUN 1714"), "one-day-two-lives")
+        self.assertEqual((item["level"], item["records"]), ("review", ["@A@", "@B@"]))
+        self.assertIn("one death date (5 MAR 1770), but the births lie at least 14 years apart (born 3 MAY 1700 and born 1 JUN 1714)", item["message"])
+        self.assertIn("Read the act of that day", item["message"])
+        for second in ("BIRT 1701", "BIRT ABT 1709", "OCCU 1750"):
+            with self.subTest(second):
+                self.assertNotIn("one-day-two-lives", found(lives("BIRT 3 MAY 1700", second)))
+        on_hold = lives("BIRT 3 MAY 1700", "OCCU 1750", "+1 BIRT", "+2 _DISPUTED_DATE 1 JUN 1714")
+        self.assertNotIn("one-day-two-lives", found(on_hold))
+        births = check(
+            person("A", "Tomé /Ventoinha/", "M", "BAPM 3 MAY 1700", "DEAT 1740"), person("B", "Tomé /Ventoinha/", "M", "BAPM 3 MAY 1700", "BURI 9 JAN 1761"),
+        )
+        self.assertIn("one baptism date (3 MAY 1700), but the deaths lie at least 19 years apart", one(births, "one-day-two-lives")["message"])
+
+    def test_inside_one_family_only_the_older_test_speaks(self) -> None:
+        report = household(
+            person("A", "Tomé /Ventoinha/", "M", "BIRT 1 JUN 1726", "DEAT 5 MAR 1770"), person("B", "Tomé /Ventoinha/", "M", "BIRT 9 JUL 1731", "DEAT 5 MAR 1770"),
+        )
+        self.assertIn("same-date-relatives", found(report))
+        self.assertNotIn("one-day-two-lives", found(report))
+        father = check(
+            person("A", "Tomé /Ventoinha/", "M", "BIRT 1700", "DEAT 5 MAR 1770"), person("B", "Tomé /Ventoinha/", "M", "BIRT 1730", "DEAT 5 MAR 1770"), family("F", "A", "", "B"),
+        )
+        self.assertNotIn("one-day-two-lives", found(father))
+
+    def test_one_part_of_a_date_differs_between_two_cards(self) -> None:
+        for second, slip in (
+            ("BIRT 3 APR 1731", "another year of birth (3 APR 1730 and 3 APR 1731)"), ("BIRT 3 AUG 1730", "another month of birth (3 APR 1730 and 3 AUG 1730)"),
+            ("BIRT 8 APR 1730", "another day of birth (3 APR 1730 and 8 APR 1730)"),
+        ):
+            with self.subTest(second):
+                report = self.two_homes(("BIRT 3 APR 1730",), (second,), "Anselmo /Cotovia/")
+                item = one(report, "copies-differ")
+                self.assertEqual((item["level"], item["records"]), ("review", ["@A@", "@B@"]))
+                self.assertIn(slip, item["message"])
+                self.assertIn("Look at the act, then correct every card.", item["message"])
+                self.assertNotIn("duplicate-person", found(report))
+        self.assertNotIn("copies-differ", found(self.two_homes(("BIRT 3 APR 1730",), ("BIRT 8 AUG 1730",), "Anselmo /Cotovia/")))
+        self.assertNotIn("copies-differ", found(self.two_homes(("BIRT 3 APR 1730",), ("BIRT APR 1731",), "Anselmo /Cotovia/")))
+        self.assertNotIn("copies-differ", found(self.two_homes(("BIRT 3 APR 1730",), ("BIRT 3 APR 1731",))))  # another father
+
+    def test_birth_and_baptism_of_two_cards_give_one_finding(self) -> None:
+        item = one(self.two_homes(("BIRT 3 APR 1730", "BAPM 9 APR 1730"), ("BIRT 3 APR 1731", "BAPM 9 APR 1731"), "Anselmo /Cotovia/"), "copies-differ")
+        self.assertIn("another year of birth (3 APR 1730 and 3 APR 1731) and another year of baptism (9 APR 1730 and 9 APR 1731)", item["message"])
+
+    def test_a_wife_of_one_name_also_shows_that_two_cards_are_one_person(self) -> None:
+        def husbands(second_wife: str) -> dict:
+            return check(
+                person("A", "Tomé /Ventoinha/", "M", "DEAT 3 APR 1790"), person("V", "Zita /Melro/", "F"), family("F", "A", "V"),
+                person("B", "Tomé /Ventoinha/", "M", "DEAT 3 APR 1799"), person("V2", second_wife, "F"), family("G", "B", "V2"),
+            )
+        self.assertIn("another year of death", one(husbands("Zita /Melro/"), "copies-differ")["message"])
+        self.assertNotIn("copies-differ", found(husbands("Zita /Lagarto/")))
+
+    def test_a_later_child_of_the_same_couple_is_not_a_copy(self) -> None:
+        report = household(person("A", "Tomé /Ventoinha/", "M", "BIRT 3 APR 1730", "DEAT 1731"), person("B", "Tomé /Ventoinha/", "M", "BIRT 3 APR 1735", "DEAT 1790"))
+        self.assertNotIn("copies-differ", found(report))
+
+    def test_one_part_of_a_wedding_differs_between_two_families(self) -> None:
+        def couples(second: str, *more: str) -> dict:
+            others = person("H2", "Anselmo /Ventoinha/", "M"), person("W2", "Quitéria /Papoila/", "F")
+            return check(*COUPLE, *others, family("F", "H", "W", *more, wedding="4 MAY 1725"), family("G", "H2", "W2", wedding=second))
+        item = one(couples("4 MAY 1735"), "copies-differ")
+        self.assertEqual(item["records"], ["@H@", "@W@", "@H2@", "@W2@", "@F@", "@G@"])
+        self.assertIn("another year of the wedding (4 MAY 1725 and 4 MAY 1735)", item["message"])
+        self.assertNotIn("copies-differ", found(couples("7 JUN 1725")))
+        self.assertNotIn("copies-differ", found(couples("4 MAY 1755", "H2")))  # a son with the name of his father
+
+    def test_one_wedding_day_and_two_wives(self) -> None:
+        def weddings(second_wife: str, second_day: str = "4 MAY 1725", *parents: str) -> dict:
+            return check(
+                *COUPLE, family("F", "H", "W", wedding="4 MAY 1725"), person("H2", "Anselmo /Ventoinha/", "M"), person("W2", second_wife, "F"),
+                family("G", "H2", "W2", wedding=second_day), *parents,
+            )
+        item = one(weddings("Zita /Cotovia/"), "one-wedding-two-partners")
+        self.assertEqual((item["level"], item["records"]), ("review", ["@H@", "@H2@", "@W@", "@W2@", "@F@", "@G@"]))
+        self.assertIn("one wedding day (4 MAY 1725). The husband has the same name in each family", item["message"])
+        self.assertIn("the wife has not (@W@ Quitéria Papoila and @W2@ Zita Cotovia)", item["message"])
+        self.assertNotIn("one-wedding-two-partners", found(weddings("Quiteria Rosa /Cotovia/")))
+        self.assertNotIn("one-wedding-two-partners", found(weddings("Zita /Cotovia/", "5 MAY 1725")))
+        fathers = person("X", "Rui /Ventoinha/", "M"), family("K", "X", "", "H"), person("Y", "Gil /Ventoinha/", "M"), family("L", "Y", "", "H2")
+        self.assertNotIn("one-wedding-two-partners", found(weddings("Zita /Cotovia/", "4 MAY 1725", *fathers)))  # two grooms of one name
+        one_man = check(*COUPLE, person("V", "Zita /Cotovia/", "F"), family("F", "H", "W", wedding="4 MAY 1725"), family("G", "H", "V", wedding="4 MAY 1725"))
+        self.assertEqual(one(one_man, "one-wedding-two-partners")["records"], ["@H@", "@W@", "@V@", "@F@", "@G@"])
+
+    def test_a_son_with_the_wedding_day_of_his_father_is_left_to_the_older_test(self) -> None:
+        report = check(
+            *COUPLE, person("B", "Anselmo /Ventoinha/", "M"), person("V", "Zita /Cotovia/", "F"),
+            family("F", "H", "W", "B", wedding="4 MAY 1725"), family("G", "B", "V", wedding="4 MAY 1725"),
+        )
+        self.assertIn("wedding-date-copied", found(report))
+        self.assertNotIn("one-wedding-two-partners", found(report))
+
+    def test_a_dead_namesake_gives_nothing_away_about_a_living_person(self) -> None:
+        """One card has a death and the other has none. They share the name and the day."""
+        birth = "BIRT 1 JUN 1971"
+        reports = (
+            check(
+                person("A", "Zulmira /Melro/", "F", birth, "+1 FAMC @F@"), person("H", "Rui /Melro/", "M", "DEAT 1999"), family("F", "H", "", "A"),
+                person("B", "Zulmira /Melro/", "F", birth, "DEAT 1980"), person("H2", "Gil /Melro/", "M", "DEAT 1999"), family("G", "H2", "", "B"),
+            ),
+            check(
+                person("A", "Zulmira /Melro/", "F", birth), person("V", "Gil /Melro/", "M", "DEAT 1999"), family("F", "V", "A", wedding="7 AUG 1995"),
+                person("B", "Zulmira /Melro/", "F", "BIRT 1 JUN 1972", "DEAT 1999"), person("V2", "Gil /Melro/", "M", "DEAT 1999"), family("G", "V2", "B", wedding="7 AUG 1996"),
+            ),
+            check(person("A", "Zulmira /Melro/", "F", birth), person("B", "Zulmira /Melro/", "F", birth, "DEAT 1980")),
+        )
+        for report, test in zip(reports, ("one-person-other-parents", "copies-differ", "duplicate-person")):
+            with self.subTest(test):
+                items = [f for f in report["findings"] if f["test"] == test]
+                self.assertTrue(items)
+                for secret in ("Zulmira", "1971", "1972", "1995", "1996"):
+                    self.assertNotIn(secret, json.dumps(items, ensure_ascii=False))
+
+
 class NamedRelativeTests(unittest.TestCase):
     def child(self, note: str, name: str = "Tomé /Ventoinha/", sex: str = "M") -> dict:
         others = [person(f"X{i}", f"{n} /Cotovia/", s, "DEAT 1799") for i, (n, s) in enumerate((("Baltasar", "M"), ("Úrsula", "F"), ("Tecla", "F")))]
@@ -567,6 +739,7 @@ class NamedRelativeTests(unittest.TestCase):
             "Pai: Baltasar Cotovia<br>Mãe: Úrsula Cotovia<br/>Fonte: um livro",
             "&lt;p&gt;Father: Baltasar Cotovia&lt;/p&gt;&lt;p&gt;Mother: &lt;b&gt;Úrsula&lt;/b&gt; Cotovia&lt;/p&gt;",
             "Parents: Baltasar Cotovia, &amp;Uacute;rsula Cotovia&lt;br&gt;Sex: Male",
+            "Parentſ: Baltasar Cotovia, Úrsula Cotovia",
         ):
             with self.subTest(note=note):
                 item = one(self.child(note), "note-parents")
@@ -629,6 +802,321 @@ class NamedRelativeTests(unittest.TestCase):
         self.assertEqual((statement.subject, statement.names), ("Rosa", (("father", "Baltasar Cotovia"), ("mother", "Úrsula"))))
 
 
+def source(xref: str, title: str) -> str:
+    return f"0 @{xref}@ SOUR\n1 TITL {title}"
+
+
+def many(name: str, sex: str, number: int = 12) -> list[str]:
+    """People who show to which sex their first name belongs in this tree."""
+    return [person(f"N{sex}{n}", name, sex, "DEAT 1770") for n in range(number)]
+
+
+class NameAndFieldTests(unittest.TestCase):
+    def test_a_first_name_of_the_other_sex(self) -> None:
+        item = one(check(*many("Rosa /Melro/", "F"), person("A", "Rosa /Papoila/", "M", "DEAT 1770")), "name-and-sex")
+        self.assertEqual((item["level"], item["records"]), ("review", ["@A@"]))
+        self.assertIn("@A@ Rosa Papoila is recorded as a man, but in this tree the first name nearly always belongs to a woman.", item["message"])
+        self.assertNotIn("name-and-sex", found(check(*many("Rosa /Melro/", "F", 5), person("A", "Rosa /Papoila/", "M"))))
+        self.assertNotIn("name-and-sex", found(check(*many("Rosa /Melro/", "F"), person("A", "Rosa /Papoila/", "U"))))
+
+    def test_husband_and_wife_in_the_wrong_places_give_one_finding(self) -> None:
+        couple = person("A", "Rosa /Papoila/", "M", "DEAT 1770"), person("B", "Ivo /Cotovia/", "F", "DEAT 1771"), family("F", "A", "B")
+        item = one(check(*many("Rosa /Melro/", "F"), *many("Ivo /Melro/", "M"), *couple), "name-and-sex")
+        self.assertEqual(item["records"], ["@A@", "@B@", "@F@"])
+        self.assertIn("Husband and wife have probably changed places. Correct both.", item["message"])
+
+    def noted(self, note: str, *more: str) -> dict:
+        """A note on Tomé. The tree also has Rosa (B) and her husband Ivo (C)."""
+        rest = person("B", "Rosa /Papoila/", "F", "DEAT 1770"), person("C", "Ivo /Melro/", "M", "DEAT 1771"), family("F", "C", "B")
+        return check(person("A", "Tomé /Ventoinha/", "M", "DEAT 1772", f"+1 NOTE {note}"), *rest, *more)
+
+    def test_a_number_beside_the_name_of_somebody_else(self) -> None:
+        for note in ("Godparent: @C@ Rosa Papoila.", "Godparent: Rosa Papoila (@C@).", "@C@ Rosa Papoila & @B@ Rosa Papoila"):
+            with self.subTest(note):
+                item = one(self.noted(note), "number-and-name")
+                self.assertEqual((item["level"], item["records"]), ("review", ["@C@", "@A@"]))
+                self.assertIn('The text in @A@ calls @C@ "Rosa Papoila", but this record is @C@ Ivo Melro.', item["message"])
+                self.assertIn("Correct the text.", item["message"])
+
+    def test_a_number_that_belongs_to_the_name_or_to_a_relative(self) -> None:
+        for note in (
+            "@C@ Ivo Melro", "Ivo José Melro (@C@)", "Yvo Melro (@C@)", "@C@, Rosa Papoila", "@C@ Rosa Papoila x Ivo Melro", "@C@ Rosa Papoila and Ivo Melro",
+            "Rosa Papoila x Tecla Papoila (@C@)", "widower of Rosa Papoila (@C@)", "filho de Rosa Papoila (@C@)", "@F@ Rosa Papoila", "@C@ Notary Papers",
+        ):
+            with self.subTest(note):
+                self.assertNotIn("number-and-name", found(self.noted(note)))
+
+    def test_a_number_without_a_record_is_only_advice(self) -> None:
+        item = one(self.noted("Godparent: @C9@ Rosa Papoila.", person("C1", "Gil /Melro/", "M")), "number-and-name")
+        self.assertEqual((item["level"], item["records"]), ("advice", ["@A@"]))
+        self.assertIn('@C9@ ("Rosa Papoila") in @A@ is no record of this tree. Write the number that this person has now.', item["message"])
+        self.assertNotIn("number-and-name", found(self.noted("Read in @C9@ Rosa Papoila.", person("C1", "Gil /Melro/", "M"), source("C9", "Letters"))))
+
+    def test_the_name_of_a_living_person_in_a_note_is_not_repeated(self) -> None:
+        living = person("L", "Zulmira /Cotovia/", "F", "BIRT 3 MAY 1971")
+        for note in ("Told by @C@ Zulmira Cotovia.", "Told by @L@ Rosa Papoila."):
+            with self.subTest(note):
+                item = one(self.noted(note, living), "number-and-name")
+                self.assertIn("another name", item["message"])
+                self.assertNotIn("Zulmira", item["message"])
+
+    def named(self, name: str, line: str) -> dict:
+        return check(person("A", name, "M", *[f"+{line}"] * bool(line), "DEAT 1770"))
+
+    def test_a_word_for_a_relative_in_a_name(self) -> None:
+        for name, line, word in (
+            ("Tomé /Ventoinha/", "2 NSFX (8º avô)", "8º avô"), ("Tomé /Ventoinha/", "2 NSFX Tetravô", "tetravô"), ("Tomé /Ventoinha/", "2 NSFX great-grandfather", "great-grandfather"),
+            ("Tomé /Ventoinha/", "2 NSFX tio", "tio"), ("Rosa", "2 _MARNM 2ª esposa", "esposa"), ("Aunt Rosa /Papoila/", "", "aunt"), ("(Pai de Ivo) /Melro/", "", "pai"),
+            ("Mãe de Ivo Melro", "", "mãe"), ("Rosa /Papoila/ (tia)", "", "tia"),
+        ):
+            with self.subTest(f"{name} {line}"):
+                item = one(self.named(name, line), "relative-word-in-name")
+                self.assertEqual(item["level"], "advice")
+                self.assertIn(f'the name holds "{word}". That says only what this person is to somebody else. Move it to a note.', item["message"])
+
+    def test_a_real_name_that_looks_like_a_word_for_a_relative(self) -> None:
+        for name, line in (
+            ("Nora /Primo/", ""), ("Daisy Mae /Cousin/", ""), ("Tia /Melro/", ""), ("Ivo /Cotovia/", "2 NPFX Father"), ("Ivo /Melro/", "2 NSFX Sobrinho"),
+            ("Ivo /Neto/", "2 NSFX Filho"), ("Ivo /Melro/", "2 SOUR Letter of his aunt"), ("Mãe Incógnita", ""),
+        ):
+            with self.subTest(f"{name} {line}"):
+                self.assertNotIn("relative-word-in-name", found(self.named(name, line)))
+
+    def test_a_source_in_the_wrong_field(self) -> None:
+        for line in ("2 CAUS CNT14-003-0007_m0012.tif", "2 PLAC Vila Nova, fls. 80", "2 PLAC PT/ABC/CNT14/3/7", "2 PLAC https://example.org/page", "2 CAUS p. 387"):
+            with self.subTest(line):
+                item = one(self.named("Tomé /Ventoinha/", line), "junk-in-field")
+                self.assertEqual(item["level"], "advice")
+                self.assertIn(f'@A@ Tomé Ventoinha: {line[2:6]} ("{line[7:]}") holds a file name, a web address, a shelf code or a page number.', item["message"])
+        for line in (
+            "2 PLAC Rua 5 de Maio, 12", "2 PLAC London SW1A 1AA", "2 PLAC Section F 12, New Cemetery", "2 CAUS Febre", "2 AGE 3m 12d", "1 OCCU Soldier, R.I. 15",
+            "2 SOUR CNT14/3/7, f. 80", "2 NOTE See scan.jpg", "1 OBJE\n2 TITL scan.jpg",
+        ):
+            with self.subTest(line):
+                self.assertNotIn("junk-in-field", found(self.named("Tomé /Ventoinha/", line)))
+        living = check(person("A", "Hélder /Ventoinha/", "M", "BIRT 1971", "+2 PLAC Vila Nova, fls. 80"))
+        self.assertNotIn("Vila Nova", one(living, "junk-in-field")["message"])
+
+    def test_two_brothers_with_a_wife_of_one_name(self) -> None:
+        def brothers(first: str, second: str, wife: str = "Zita /Melro/") -> dict:
+            return household(
+                person("A", "Tomé /Ventoinha/", "M", *first.split("; ")), person("B", "Tomé Rui /Ventoinha/", "M", *second.split("; ")), person("V", "Zita /Melro/", "F"), person("V2", wife, "F"),
+                family("G", "A", "V", wedding="7 JAN 1755"), family("K", "B", "V2", wedding="9 FEB 1759"),
+            )
+        item = one(brothers("BIRT 3 APR 1730", "OCCU 1760"), "duplicate-person")
+        self.assertEqual(item["records"], ["@A@", "@B@"])
+        self.assertIn("they share the name and the parents, with a husband or wife of one name. Never merge automatically.", item["message"])
+        self.assertNotIn("duplicate-person", found(brothers("BIRT 3 APR 1730", "OCCU 1760", "Tecla /Melro/")))
+        self.assertNotIn("duplicate-person", found(brothers("BIRT 3 APR 1730; DEAT 5 MAY 1756", "BIRT 9 AUG 1756")))
+
+
+class CitedActTests(unittest.TestCase):
+    def test_days_in_free_text(self) -> None:
+        may = (1750, 5, 3)
+        for text, days in {
+            "Baptism of Rosa, 3 May 1750": {may}, "3.º de maio de 1750": {may}, "3rd of May, 1750": {may}, "May 3, 1750": {may}, "1750-05-03": {may}, "3-MAY-1750, page of 3 May": {may},
+            "3/5/1750": {may, (1750, 3, 5)}, "27 and 30 March 1750": {(1750, 3, 27), (1750, 3, 30)}, "27 March and 3 May 1750": {(0, 3, 27), may},
+            "11 February 1731/32": {(1731, 2, 11), (1732, 2, 11)}, "page 12, May 1750": set(), "CNT14/3/1750": set(), "Book 3 of 1750": set(), "32 May 1750": set(),
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(tf.exact_days(text), days)
+        for text, days in {
+            "Rosa was baptized on 3 May 1750, born 1 May 1750": {may}, "Baptizada a 3 de maio de 1750": {may}, "Baptised at home, 3 May 1750": set(), "born 3 May 1750": set(),
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(tf.baptism_days(text), days)
+
+    def born(self, *facts: str, title: str = "Baptism of Tomé, 1 June 1726, CNT14/3/7, m0012") -> dict:
+        return check(person("A", "Tomé /Ventoinha/", "M", "BIRT 1 JUN 1726", "+2 SOUR @S1@", "DEAT 1770", *facts), source("S1", title))
+
+    def test_a_birth_with_the_day_of_the_cited_baptism(self) -> None:
+        item = one(self.born(), "birth-from-baptism")
+        self.assertEqual((item["level"], item["records"]), ("review", ["@A@"]))
+        self.assertIn("@A@ Tomé Ventoinha: the birth has the day of the baptism in its source @S1@ (1 JUN 1726). Read the act for the day of birth", item["message"])
+        noted = self.born("+1 NOTE Tomé was baptized on 1 June 1726 in Vila Nova.", title="Letter")
+        self.assertIn("the birth has the day of the baptism in its note (1 JUN 1726)", one(noted, "birth-from-baptism")["message"])
+
+    def test_a_birth_that_the_baptism_supports(self) -> None:
+        for title, *facts in (
+            ("Baptism of Tomé, 9 June 1726",), ("Birth and baptism of Tomé, 1 June 1726",), ("Letter of 1 June 1726",),
+            ("Baptism of Tomé, 1 June 1726", "+1 NOTE He was born and baptized on 1 June 1726."), ("Baptism of Tomé, 1 June 1726", "+1 NOTE Nasceu e foi baptizado a 1 de junho de 1726."),
+            ("Baptism of Tomé, 1 June 1726", "BAPM 1 JUN 1726"), ("Baptism of Tomé, 1 June 1726", "BAPM 9 JUN 1726"),
+        ):
+            with self.subTest(title=title, facts=facts):
+                self.assertNotIn("birth-from-baptism", found(self.born(*facts, title=title)))
+        self.assertIn("birth-is-baptism", found(self.born("BAPM 1 JUN 1726")))
+
+    def test_the_title_of_a_source_has_another_date(self) -> None:
+        def baptised(*titles: str) -> dict:
+            cited = [f"+2 SOUR @S{n}@" for n in range(len(titles))]
+            return check(person("A", "Tomé /Ventoinha/", "M", "BAPM 3 MAY 1750", *cited, "DEAT 1770"), *(source(f"S{n}", title) for n, title in enumerate(titles)))
+        item = one(baptised("Baptism of Thomé, 3 March 1750"), "title-date")
+        self.assertEqual((item["level"], item["records"]), ("review", ["@A@"]))
+        self.assertIn("The baptism of @A@ Tomé Ventoinha and the title of its source @S0@ have another month (3 MAY 1750 and 3 MAR 1750).", item["message"])
+        self.assertIn("Open the page and correct what is wrong: the date, the title or the source.", item["message"])
+        for titles in (
+            ("Baptism of Tomé, 3 May 1750",), ("Baptism of Tomé, 3 March 1750", "Tomé, baptised 3 May 1750"), ("Baptism of Rosa, 3 March 1750",), ("Baptisms, 3 March 1750",),
+            ("Burial of Tomé, 3 March 1750",), ("Birth and baptism of Tomé, 3 March 1750",), ("Baptism of Tomé, 9 March 1750",), ("Baptism of Tomé, 3 and 30 March 1750",),
+            ("Baptism of Tomé, 3 March 1750", "Baptisms 1750, no. 24, 3 May"), ("Baptism of Tomé, 1750, no. 24, 3 March",), ("Baptism of Tomé, 3/4/1750",),
+        ):
+            with self.subTest(titles):
+                self.assertNotIn("title-date", found(baptised(*titles)))
+
+    def test_the_title_of_a_wedding_needs_both_names_and_a_newspaper_comes_later(self) -> None:
+        def wed(title: str) -> dict:
+            return check(*COUPLE, family("F", "H", "W", wedding="4 MAY 1725", extra=("2 SOUR @S1@",)), source("S1", title))
+        self.assertIn("have another year (4 MAY 1725 and 4 MAY 1735)", one(wed("Marriage of Anselmo and Quitéria, 4 May 1735"), "title-date")["message"])
+        self.assertNotIn("title-date", found(wed("Marriage of Anselmo and Zita, 4 May 1735")))
+        def died(title: str) -> dict:
+            return check(person("A", "Tomé /Ventoinha/", "M", "DEAT 3 MAY 1905", "+2 SOUR @S1@"), source("S1", title))
+        self.assertNotIn("title-date", found(died("The Village News, 5 May 1905, death of Tomé Ventoinha")))
+        self.assertIn("title-date", found(died("Death of Tomé Ventoinha, 1 May 1905")))
+
+    def test_a_child_that_married_too_soon_after_the_parents(self) -> None:
+        def grown(day: str, *facts: str, first: str = "4 MAY 1725") -> dict:
+            return check(*COUPLE, person("A", "Tomé /Ventoinha/", "M", *facts), person("V", "Zita /Melro/", "F"), family("F", "H", "W", "A", wedding=first), family("G", "A", "V", wedding=day))
+        item = one(grown("4 MAY 1737"), "generation-gap")
+        self.assertEqual((item["level"], item["records"]), ("review", ["@A@", "@H@", "@W@", "@F@"]))
+        self.assertIn("married only 12 years after the wedding of the parents @H@ Anselmo Ventoinha and @W@ Quitéria Papoila (4 MAY 1737 and 4 MAY 1725).", item["message"])
+        self.assertIn("married before the wedding of the parents", one(grown("4 MAY 1720"), "generation-gap")["message"])
+        self.assertIn("married only 1 year after", one(grown("9 JUN 1726"), "generation-gap")["message"])
+        for day in ("4 MAY 1745", "ABT 1737", "BEF 1737", "1741"):
+            with self.subTest(day):
+                self.assertNotIn("generation-gap", found(grown(day)))
+        for first in ("ABT 1725", "AFT 1725", "BEF 1725"):
+            with self.subTest(first=first):
+                self.assertNotIn("generation-gap", found(grown("4 MAY 1737", first=first)))
+        for facts, other in ((("BIRT 3 MAR 1715",), "born-before-wedding"), (("BIRT 3 MAR 1726",), "marriage-age")):
+            with self.subTest(other):
+                report = grown("4 MAY 1737", *facts)
+                self.assertIn(other, found(report))
+                self.assertNotIn("generation-gap", found(report))
+        late = one(grown("9 JUN 1772"), "generation-gap")
+        self.assertEqual((late["level"], late["records"]), ("advice", ["@A@", "@H@", "@W@", "@F@"]))
+        self.assertIn("@A@ Tomé Ventoinha has no exact birth date and married 47 years after the wedding of the parents", late["message"])
+        self.assertIn("Is a generation missing, or was this a second wedding?", late["message"])
+        self.assertIn("generation-gap", found(grown("9 JUN 1772", "BIRT ABT 1740")))
+        for day, *facts in (("9 APR 1770",), ("9 JUN 1772", "BAPM 3 MAY 1740"), ("9 JUN 1772", "BIRT 3 MAY 1740")):
+            with self.subTest(day=day, facts=facts):
+                self.assertNotIn("generation-gap", found(grown(day, *facts)))
+        very_late = grown("9 JUN 1772", "BIRT 1757")
+        self.assertIn("born-long-after-wedding", found(very_late))
+        self.assertNotIn("generation-gap", found(very_late))
+
+    def test_one_act_as_two_sources(self) -> None:
+        def cited(*titles: str, together: bool = False) -> dict:
+            links = tuple(f"1 SOUR @S{n}@" for n in range(len(titles)) if together)
+            owners = person("A", "Tomé /Ventoinha/", "M", "DEAT 1770"), person("B", "Rosa /Melro/", "F", "DEAT 1771"), person("C", "Ivo /Ventoinha/", "M", "DEAT 1772"), person("D", "Miguel /Ventoinha/", "M", "DEAT 1773"), family("F", "A", "B", "C", "D", extra=links)
+            return check(*owners, *(source(f"S{n}", title) for n, title in enumerate(titles)))
+        title = "Vila Nova, CNT14/3/7 m0012, left page, baptism of Rosa, 3 May 1750"
+        for other in (
+            "São Miguel de Vila Nova, CNT14-003-0007_m0012, baptism of Rosa, daughter of Tomé, 3 May 1750", "CNT14/3/7, m0012: Roza, filha de Tomé, baptizada a 3 de maio de 1750", title,
+        ):
+            with self.subTest(other):
+                item = one(cited(title, other), "source-twice")
+                self.assertEqual((item["level"], item["records"]), ("advice", []))
+                self.assertIn("The titles of @S0@ and @S1@ name the same book, page, day and kind of act.", item["message"])
+        for other in (
+            "CNT14/3/7 m0012, baptism of Ivo, 3 May 1750", "CNT14/3/7 m0012, baptism of Ivo, son of Rosa, 3 May 1750", "CNT14/3/7 m0013, baptism of Rosa, 3 May 1750",
+            "CNT14/3/8 m0012, baptism of Rosa, 3 May 1750", "CNT14/3/7 m0012, baptism of Rosa, 4 May 1750", "CNT14/3/7 m0012, burial of Rosa, 3 May 1750",
+            "CNT14/3/7 m0012, baptism, 3 May 1750", "CNT14/3/7, baptism of Rosa, 3 May 1750", "CNT14/3/7 m0012, baptism of Rosa, 3 and 4 May 1750",
+        ):
+            with self.subTest(other):
+                self.assertNotIn("source-twice", found(cited(title, other)))
+        self.assertIn("source-twice", found(cited(title, "CNT14/3/7 m0012, baptism, 3 May 1750", together=True)))
+        self.assertNotIn("source-twice", found(cited(title, "CNT14/3/7 m0012, baptism of Ivo, 3 May 1750", together=True)))  # twins
+        born = "CNT14/3/7 m0012, baptism of Rosa on 3 May 1750, born 1 May 1750"
+        self.assertIn("source-twice", found(cited(born, born)))
+        three = one(cited(title, title, title), "source-twice")
+        self.assertIn("@S0@, @S1@ and @S2@", three["message"])
+
+    def test_husband_and_wife_with_a_common_ancestor(self) -> None:
+        def cousins(steps: int, *extra: str, wedding: str = "4 MAY 1790") -> dict:
+            """Two lines that begin with Anselmo and Quitéria. The last man of one line marries the last woman of the other."""
+            out, parents = [family("F", "H", "W", "A1", "B1")], {"A": "F", "B": "F"}
+            for n in range(1, steps + 1):
+                for line in "AB":
+                    out.append(person(f"{line}{n}", "Tomé /Ventoinha/" if line == "A" else "Rosa /Ventoinha/", "M" if line == "A" else "F", "DEAT 1800"))
+                    if n < steps:
+                        out.append(family(f"{line}F{n}", f"{line}{n}" if line == "A" else "", f"{line}{n}" if line == "B" else "", f"{line}{n + 1}"))
+            return check(*COUPLE, *out, family("G", f"A{steps}", f"B{steps}", wedding=wedding, extra=extra), source("S1", "Wedding of Tomé and Rosa\n1 TEXT dispensados no 2.º grau"))
+        item = one(cousins(2), "kin-couple")
+        self.assertEqual((item["level"], item["records"]), ("advice", ["@A2@", "@B2@", "@H@", "@W@", "@G@"]))
+        self.assertIn("@A2@ Tomé Ventoinha and @B2@ Rosa Ventoinha have common ancestors 2 and 2 steps up: @H@ Anselmo Ventoinha and @W@ Quitéria Papoila.", item["message"])
+        self.assertIn("A silent act alone proves nothing.", item["message"])
+        self.assertIn("4 and 4 steps up", one(cousins(4), "kin-couple")["message"])
+        self.assertIn("kin-couple", found(cousins(2, wedding="")))
+        self.assertNotIn("kin-couple", found(cousins(5)))
+        self.assertNotIn("kin-couple", found(cousins(2, wedding="4 MAY 1950")))
+        recent = check(
+            person("H", "Rui /Melro/", "M", "BIRT 1900", "DEAT 1970"), person("A", "Gil /Melro/", "M", "BIRT 1925", "DEAT 1990"), person("B", "Inês /Melro/", "F", "BIRT 1927", "DEAT 1991"),
+            person("C", "Hélder /Melro/", "M", "BIRT 1951"), person("D", "Graça /Melro/", "F", "BIRT 1953"),
+            family("F", "H", "", "A", "B"), family("K", "A", "", "C"), family("L", "", "B", "D"), family("G", "C", "D"),
+        )
+        self.assertIn("maybe-living", found(recent))
+        self.assertNotIn("kin-couple", found(recent))
+        for note in ("1 NOTE Dispensados no segundo grau de consanguinidade.", "1 NOTE They were first cousins.", "1 SOUR @S1@"):
+            with self.subTest(note):
+                self.assertNotIn("kin-couple", found(cousins(2, note)))
+
+
+class FileFaultTests(unittest.TestCase):
+    """Faults of the file itself. They stand above the findings, and the exit code is 1."""
+
+    def warnings(self, *records: str) -> list[str]:
+        return check(person("A", "Tomé /Ventoinha/", "M", "DEAT 1770"), *records)["file_warnings"]
+
+    def test_a_link_to_a_record_that_is_not_there(self) -> None:
+        for lines, place in (
+            ("1 BIRT\n2 SOUR @S9@", "@B@ BIRT SOUR @S9@"), ("1 NOTE @N9@", "@B@ NOTE @N9@"), ("1 OBJE @M9@", "@B@ OBJE @M9@"), ("1 ADOP\n2 FAMC @F9@", "@B@ ADOP FAMC @F9@"),
+            ("1 ASSO @I9@\n2 RELA Godfather", "@B@ ASSO @I9@"), ("1 FAMC @F9@", "@B@ FAMC @F9@"),
+        ):
+            with self.subTest(place):
+                self.assertEqual(self.warnings(f"0 @B@ INDI\n1 NAME Rosa\n{lines}"), [f"No such record in the file: {place}. Add the record, or take the link out."])
+
+    def test_a_link_that_leads_somewhere_or_is_no_link(self) -> None:
+        for lines in (
+            "1 SOUR @S1@", "1 NOTE @VOID@", "1 NOTE @@B9@@ in the old numbering", "1 BIRT\n2 DATE @#DJULIAN@ 3 MAY 1750", "1 NOTE @see the letter@", "1 NOTE Rosa (@I9@)", "1 NOTE First line\n2 CONT @I9@",
+        ):
+            with self.subTest(lines):
+                self.assertEqual(self.warnings(f"0 @B@ INDI\n1 NAME Rosa\n{lines}", source("S1", "Baptisms")), [])
+        self.assertEqual(check("0 HEAD\n1 SUBM @U1@", person("A", "Tomé /Ventoinha/", "M"))["file_warnings"], [])
+
+    def test_a_date_or_a_place_twice_in_one_event(self) -> None:
+        self.assertEqual(self.warnings("0 @B@ INDI\n1 BIRT\n2 DATE 1750\n2 PLAC Vila Nova\n2 DATE 1751"), [
+            "DATE or PLAC twice in one event: @B@ BIRT DATE. Programs read only one of them. Keep the right line, and put the other into a note."])
+        self.assertIn("@F@ MARR PLAC.", self.warnings("0 @F@ FAM\n1 HUSB @A@\n1 MARR\n2 PLAC Vila Nova\n2 PLAC Vila Velha")[0])
+        for lines in ("1 BIRT\n2 DATE 1750\n1 BIRT\n2 DATE 1751", "1 BIRT\n2 DATE 1750\n2 SOUR @S1@\n3 DATA\n4 DATE 1755\n4 DATE 1756", "1 BIRT\n2 DATE 1750\n2 _DISPUTED_DATE 1751", "1 _LOG\n2 DATE 1750\n2 DATE 1751"):
+            with self.subTest(lines):
+                self.assertEqual(self.warnings(f"0 @B@ INDI\n{lines}", source("S1", "Baptisms")), [])
+
+    def test_a_jump_in_the_level_numbers(self) -> None:
+        for lines, place in (("1 BIRT\n3 PLAC Vila Nova", "@B@ BIRT PLAC"), ("1 NOTE Old\n2 CONT text\n3 PAGE 5", "@B@ NOTE PAGE"), ("1 NOTE Old\n3 CONT text", "@B@ NOTE CONT"), ("2 DATE 1750", "@B@ DATE")):
+            with self.subTest(place):
+                self.assertEqual(self.warnings(f"0 @B@ INDI\n{lines}"), [
+                    f"Jump in the level numbers: {place}. A line above it is missing, so programs lose this one. Put the missing line back, or correct the number."])
+        for lines in ("1 NOTE Old\n2 CONT text\n3 CONC more\n2 CONT end\n1 SEX F", "1 NOTE Old\n2 CONT text\n2 SOUR @S1@\n3 PAGE 5", "1 BIRT\n2 SOUR @S1@\n3 DATA\n4 TEXT Act\n5 CONT end\n1 DEAT Y"):
+            with self.subTest(lines):
+                self.assertEqual(self.warnings(f"0 @B@ INDI\n{lines}", source("S1", "Baptisms")), [])
+
+    def test_one_number_for_two_records(self) -> None:
+        wanted = "One number for two records: {}. Many programs read only the first. Give one a new number, or join the two."
+        self.assertEqual(self.warnings(source("S1", "Baptisms"), source("S1", "Burials")), [wanted.format("@S1@")])
+        self.assertEqual(self.warnings("0 @A@ FAM\n1 HUSB @A@"), [wanted.format("@A@")])
+        tree = gm.parse_tree(gedcom(source("S1", "Baptisms"), source("S1", "Burials"), person("A", "Rosa /Melro/", "F"), person("A", "Tomé /Ventoinha/", "M")))
+        self.assertEqual((tree.titles["@S1@"], tree.people["@A@"].name), ("Baptisms", "Rosa Melro"))
+
+    def test_many_places_give_one_line_and_no_private_word(self) -> None:
+        records = [f"0 @L{n}@ INDI\n1 NAME Zulmira /Cotovia/\n1 BIRT\n2 DATE 3 MAY 1971\n2 DATE 4 MAY 1971\n1 SOUR @S{n}@" for n in range(12)]
+        report = check(*records)
+        self.assertEqual(report["file_warnings"][0], "No such record in the file: @L0@ SOUR @S0@, @L1@ SOUR @S1@, @L2@ SOUR @S2@ and 9 more. Add the record, or take the link out.")
+        self.assertEqual(len(report["file_warnings"]), 2)
+        text = tc.format_report(report, 3)
+        self.assertIn("! DATE or PLAC twice in one event: @L0@ BIRT DATE", text)
+        for secret in ("Zulmira", "1971"):
+            self.assertNotIn(secret, text)
+
+
 class PrivacyTests(unittest.TestCase):
     def test_possibly_living_people_are_listed_by_id_only(self) -> None:
         report = check(
@@ -659,6 +1147,40 @@ class PrivacyTests(unittest.TestCase):
         for secret in ("1971", "1976", "1978", "1979", "1981", "1982", "Hélder", "Graça", "Zita", "Rui", "Tecla"):
             self.assertNotIn(secret, text)
 
+    def test_no_distance_beside_a_shown_date_gives_a_hidden_date_away(self) -> None:
+        for test, parents, wedding, elder, younger in (
+            ("parent-age", "1921", "", "", "1932"), ("parent-age", "1885", "", "", "1950"), ("births-too-far-apart", "1885", "", "1905", "1950"),
+            ("births-too-close", "1920", "", "3 MAY 1950", "3 SEP 1950"), ("born-before-wedding", "1900", "1935", "", "1925"), ("born-long-after-wedding", "1900", "1920", "", "1955"),
+        ):
+            for death, hidden in (("+1 DEAT Y", True), ("DEAT 1990", False)):
+                children = [person("K", "Zita /Papoila/", "F", f"BIRT {younger}", death)] + ([person("E", "Rui /Papoila/", "M", f"BIRT {elder}", "DEAT 1990")] if elder else [])
+                couple = person("H", "Tomé /Papoila/", "M", f"BIRT {parents}", "DEAT 1990"), person("W", "Rosa /Melro/", "F", f"BIRT {parents}", "DEAT 1990")
+                report = check(*couple, *children, family("F", "H", "W", "K", *(["E"] if elder else []), wedding=wedding))
+                messages = [f["message"] for f in report["findings"] if f["test"] == test]
+                with self.subTest(test=test, hidden=hidden, messages=messages):
+                    self.assertTrue(messages)
+                    self.assertEqual(any(re.search(r"\d+ (?:years?|days)\b|at (?:most|least) \d", message) for message in messages), not hidden)
+
+    def test_the_tests_of_names_and_cited_acts_hide_living_people_too(self) -> None:
+        birth = ("BIRT 1 JUN 1971", "+2 SOUR @S1@")
+        report = check(
+            *many("Zulmira /Melro/", "F"), source("S1", "Baptism of Zulmira, 1 June 1971"), source("S2", "Baptism of Hélder, 9 May 1973"),
+            person("A", "Zulmira /Cotovia/", "M", *birth, "+1 OCCU See page 7.pdf", "+1 NOTE Told by @B@ Tecla Papoila."),
+            person("B", "Hélder /Cotovia/ (tio)", "M", "BIRT 1 MAY 1973", "+1 BAPM", "+2 DATE 9 MAY 1974", "+2 SOUR @S2@"),
+            person("P", "Hélder /Ventoinha/", "M", "BIRT 1950"), person("Q", "Graça /Papoila/", "F", "BIRT 1951"), person("V", "Tecla /Melro/", "F", "BIRT 1973"),
+            family("F", "P", "Q", "B", wedding="4 JUL 1972"), family("G", "B", "V", wedding="8 JUL 1984"),
+        )
+        wanted = {"name-and-sex", "birth-from-baptism", "title-date", "number-and-name", "relative-word-in-name", "junk-in-field"}
+        self.assertEqual(wanted - found(report), set())
+        text = json.dumps([f for f in report["findings"] if f["test"] != "unconnected"], ensure_ascii=False)  # the dead namesakes stand there
+        for secret in ("Hélder", "Graça", "Zulmira", "Tecla", "1971", "1972", "1973", "1974", "1984", "page 7"):
+            self.assertNotIn(secret, text)
+        young = check(
+            person("P", "Hélder /Ventoinha/", "M"), person("Q", "Graça /Papoila/", "F"), person("B", "Rui /Ventoinha/", "M"), person("V", "Tecla /Melro/", "F", "BIRT 1973"),
+            family("F", "P", "Q", "B", wedding="4 JUL 1972"), family("G", "B", "V", wedding="8 JUL 1984"),
+        )
+        self.assertIn("@B@ (possibly living) married only 12 years after the wedding of the parents @P@ (possibly living) and @Q@ (possibly living) (date hidden).", one(young, "generation-gap")["message"])
+
     def test_a_death_needs_more_than_a_tick(self) -> None:
         """`DEAT` and `DEAT Y` alone do not show the death of somebody born less than 110 years ago."""
         def listed(*lines: str) -> bool:
@@ -676,6 +1198,26 @@ class PrivacyTests(unittest.TestCase):
     def test_old_relatives_show_that_an_undated_person_is_dead(self) -> None:
         report = household(person("A", "Tomé /Ventoinha/", "M"), person("B", "Rosa /Ventoinha/", "F", "+1 FAMS @G@"), "0 @G@ FAM\n1 WIFE @B@")
         self.assertNotIn("maybe-living", found(report))
+
+    def test_one_wrong_link_does_not_make_a_young_person_dead(self) -> None:
+        """A father who died in 1740 stood at somebody born in 1990. The rule "old relatives show that somebody is dead" hid that person."""
+        father, mother = person("A", "Tomé /Ventoinha/", "M", "BIRT 1700", "DEAT 1740"), person("B", "Rosa /Papoila/", "F")
+        young, sibling = person("P", "Graça /Ventoinha/", "F", "BIRT 4 MAY 1990"), person("Q", "Rui /Ventoinha/", "M")
+        old, wed = person("O", "Ivo /Ventoinha/", "M", "BIRT 1735"), person("W", "Zita /Ventoinha/", "F")
+        homes = family("F", "A", "B", "P", "Q", "O", "W"), family("G", "", "W", wedding="11 NOV 1744")
+        report = check(father, mother, young, sibling, old, wed, *homes)
+        living = {f["records"][0]: f["message"] for f in report["findings"] if f["test"] == "maybe-living"}
+        self.assertEqual(living.keys(), {"@P@", "@Q@", "@B@"})  # not @W@: her own wedding shows how old she is
+        self.assertIn("by the own date born less than 110 years ago", living["@P@"])
+        self.assertIn("the dates in this family contradict each other", living["@Q@"])
+        self.assertNotIn("1990", json.dumps(report, ensure_ascii=False))
+        dead = check(father, mother, person("P", "Graça /Ventoinha/", "F", "BIRT 4 MAY 1990", "DEAT 7 JUN 1991"), sibling, old, wed, *homes)
+        self.assertEqual({f["records"][0] for f in dead["findings"] if f["test"] == "maybe-living"}, {"@Q@", "@B@"})  # the brother may still live
+
+    def test_a_grandmother_without_dates_is_not_young_because_of_her_child(self) -> None:
+        report = check(person("A", "Tomé /Ventoinha/", "M", "BIRT 1880", "DEAT 1950"), person("B", "Rosa /Papoila/", "F"),
+                       person("C", "Graça /Ventoinha/", "F", "BIRT 1921"), family("F", "A", "B", "C"))
+        self.assertEqual({f["records"][0] for f in report["findings"] if f["test"] == "maybe-living"}, {"@C@"})
 
     def test_a_person_without_links(self) -> None:
         report = check(*COUPLE, person("Z", "Zita /Cotovia/", "F", "DEAT 1770"), family("F", "H", "W"))
@@ -722,9 +1264,12 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("not which side is wrong", report["meaning"])
         self.assertIn("no proof", report["limits"])
         self.assertIn("weight", report["tests"]["event-order"])
-        for name, levels in tr.MEASURED.items():
+        self.assertFalse(tr.MEASURED.keys() & tr.JUDGED.keys())
+        for name, levels in (tr.MEASURED | tr.JUDGED).items():
             self.assertIn(name, tr.TESTS)
-            self.assertTrue(all(level in tr.LEVELS and 0 < fixed <= seen for level, seen, fixed in levels), name)
+            self.assertTrue(all(level in tr.LEVELS and 0 < wrong <= seen for level, seen, wrong in levels), name)
+        self.assertEqual(tr.weight("title-date", "review"), "In one real tree 7 of 11 of these were wrong, judged by the cards alone.")
+        self.assertEqual(tr.weight("title-date", "advice"), "")
 
     def test_each_test_alone_finds_what_the_full_run_finds(self) -> None:
         full = json.loads(self.run_cli("--json")[1])["findings"]

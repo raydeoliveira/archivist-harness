@@ -1,0 +1,107 @@
+0 HEAD
+1 SOUR MYTREE
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Maria /João/
+1 SEX F
+1 DEAT
+2 DATE 5 MAY 1764
+2 SOUR @S1@
+1 NOTE Changed on 29 December 2026. Before: 3 MAY 1746.
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Simão /Ferreira/
+1 SEX M
+1 FAMS @F1@
+1 FAMC @F4@
+0 @I3@ INDI
+1 NAME António /Ferreira/
+1 SEX M
+1 BIRT
+2 DATE 2 AUG 1740
+1 FAMC @F1@
+0 @I4@ INDI
+1 NAME Maria /João/
+1 SEX F
+1 DEAT
+2 DATE 3 MAY 1746
+1 FAMS @F2@
+0 @I5@ INDI
+1 NAME Simão /Ferreira/
+1 SEX M
+1 NOTE Of Outeiro.
+1 FAMS @F2@
+0 @I6@ INDI
+1 NAME José /Ferreira/
+1 SEX M
+1 BIRT
+2 DATE 30 JAN 1751
+2 SOUR @S2@
+1 FAMC @F2@
+0 @I7@ INDI
+1 NAME Maria /João/
+1 SEX F
+1 DEAT
+2 DATE 3 MAY 1746
+1 NOTE Of Ribeira.
+1 FAMS @F3@
+0 @I8@ INDI
+1 NAME Bento /Luís/
+1 SEX M
+1 NOTE Of Ribeira.
+1 FAMS @F3@
+0 @I9@ INDI
+1 NAME Maria /João/
+1 SEX F
+1 DEAT
+2 DATE 3 MAY 1746
+2 SOUR @S3@
+1 NOTE Of Casal. Never married.
+1 FAMC @F5@
+0 @I10@ INDI
+1 NAME Domingos /Dias/
+1 SEX M
+1 NOTE Of Casal.
+1 FAMS @F5@
+0 @I11@ INDI
+1 NAME Joana /Francisca/
+1 SEX F
+1 FAMS @F4@
+0 @I12@ INDI
+1 NAME Manuel /Ferreira/
+1 SEX M
+1 FAMS @F4@
+0 @I13@ INDI
+1 NAME Rosa /Ferreira/
+1 SEX F
+1 BIRT
+2 DATE 14 JUN 1958
+1 NOTE She typed the first version of this tree.
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I1@
+1 CHIL @I3@
+0 @F2@ FAM
+1 HUSB @I5@
+1 WIFE @I4@
+1 CHIL @I6@
+0 @F3@ FAM
+1 HUSB @I8@
+1 WIFE @I7@
+0 @F4@ FAM
+1 HUSB @I12@
+1 WIFE @I11@
+1 CHIL @I2@
+0 @F5@ FAM
+1 HUSB @I10@
+1 CHIL @I9@
+0 @S1@ SOUR
+1 TITL Burials of Vale de Cima, VCX05/2, image 14
+0 @S2@ SOUR
+1 TITL Baptisms of Vale de Cima, VCX02/1, image 151
+0 @S3@ SOUR
+1 TITL Burials of Vale de Cima, VCX05/1, image 38
+0 TRLR

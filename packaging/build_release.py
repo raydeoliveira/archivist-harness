@@ -48,7 +48,7 @@ SOURCE_TOP_FILES = (
 )
 SOURCE_EXTRA_DIRS = (".cursor", "skills", "tests", "automations")
 IF_PRESENT = ("family", "practice")
-LEFT_OUT = (".github/", ".gitignore", "assets/", "packaging/homebrew/", "server.json")  # on purpose
+LEFT_OUT = (".github/", ".gitattributes", ".gitignore", "assets/", "packaging/homebrew/", "server.json")  # on purpose
 SERVER_JSON, FORMULA = PROJECT / "server.json", PROJECT / "packaging/homebrew/archivist-harness.rb"
 RELEASES = "https://github.com/raydeoliveira/archivist-harness/releases/download"
 
@@ -116,8 +116,8 @@ def manifest(version: str) -> bytes:
 def outdated_statements(texts: dict[str, str], version: str) -> list[str]:
     """Documents that name another version or another number of tools than the program has."""
     truth = {
-        r"\bversion\W{1,4}(\d+\.\d+\.\d+)": version, r"\b(\d+)\s+(?:MCP\s+)?tools\b": str(len(mcp.TOOLS)),
-        r"\b(\d+)\s+(?:MCP\s+|workflow\s+)?prompts\b": str(len(mcp.PROMPTS)), r"\b(\d+)\s+(?:MCP\s+)?resources\b": str(len(mcp.RESOURCES)),
+        r"\bversion\W{1,4}(\d+\.\d+\.\d+)": version, r"\b(\d+)`?[\s_]+(?:MCP\s+)?tools\b": str(len(mcp.TOOLS)),
+        r"\b(\d+)`?\s+(?:MCP\s+|workflow\s+)?prompts\b": str(len(mcp.PROMPTS)), r"\b(\d+)`?\s+(?:MCP\s+)?resources\b": str(len(mcp.RESOURCES)),
     }
     return [
         f"{name}: \"{' '.join(found[0].split())}\", but it is {right}"

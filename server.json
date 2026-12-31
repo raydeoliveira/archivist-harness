@@ -3,7 +3,7 @@
   "name": "io.github.raydeoliveira/archivist-harness",
   "title": "Archivist Harness | AI Genealogy",
   "description": "Genealogy with AI: a gate before risky steps, tree error checks, a log of readings, local search.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "websiteUrl": "https://www.raymonddeoliveira.com/roots",
   "repository": {
     "url": "https://github.com/raydeoliveira/archivist-harness",
@@ -12,8 +12,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/raydeoliveira/archivist-harness/releases/download/v0.2.0/archivist-harness-0.2.0.mcpb",
-      "version": "0.2.0",
+      "identifier": "https://github.com/raydeoliveira/archivist-harness/releases/download/v0.3.0/archivist-harness-0.3.0.mcpb",
+      "version": "0.3.0",
       "fileSha256": "2f0f6a8fb25732db6fae067313f9990c54d0d9fb6296f4bb055654f3d14a8518",
       "transport": {
         "type": "stdio"

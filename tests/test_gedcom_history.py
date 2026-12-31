@@ -1,6 +1,7 @@
 """Tests for undo files and for the checks before a tree replaces another or goes public. All families are invented."""
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
+import gzip
 import io
 import json
 from pathlib import Path
@@ -13,8 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import gedcom_history as gh  # noqa: E402
+import gedcom_model as gm  # noqa: E402
 from test_preflight import whole  # noqa: E402
-from test_tree_check import family, gedcom, person  # noqa: E402
+from test_tree_check import COUPLE, family, gedcom, person, source  # noqa: E402
 
 THIS_YEAR = date.today().year
 
@@ -71,12 +73,132 @@ class ReplaceTests(TreeCase):
         self.assertEqual(code, 2)
         self.assertIn("1 new probable error.", result["reason"])
 
+    def test_only_new_faults_in_single_lines_block(self) -> None:
+        """An old link that leads nowhere is no reason to refuse every correction."""
+        fine, faulty = whole(person("A", "Anselmo /Ventoinha/", "M", "BIRT 1700")), whole(person("A", "Anselmo /Ventoinha/", "M", "BIRT 1700", "+2 SOUR @S9@"))
+        self.assertEqual(self.replace(faulty, faulty.replace(b"1700", b"1701"))[0], 0)
+        self.assertEqual(self.replace(faulty, fine)[0], 0)
+        code, result = self.replace(fine, faulty)
+        self.assertEqual(code, 2)
+        self.assertEqual(result["reason"], "The new version brings 1 new fault. First: No such record in the file: @A@ BIRT SOUR @S9@. Add the record, or take the link out.")
+
     def test_the_public_check_is_possible_in_the_same_step(self) -> None:
         old, new = village(3), gedcom(*village(3).decode().splitlines()[2:-1], person("L", "Zulmira /Papoila/", "F", f"BIRT 1 MAY {THIS_YEAR - 30}"))
         self.assertEqual(self.replace(old, new)[0], 0)
         code, result = self.replace(old, new, "--public-check")
         self.assertEqual(code, 2)
         self.assertIn("privacy", result["reason"])
+
+
+class LostSourceTests(unittest.TestCase):
+    """A fact, a person or a couple that named a source in the old version and names none in the new one."""
+
+    ACT = source("S1", "Baptisms of Vila Nova, 1690-1710")
+    CITED = ("+2 SOUR @S1@",)
+    BIRTH = "birth 3 MAY 1700 of @B@ Rosa Papoila"
+
+    @staticmethod
+    def rosa(*lines: str, birth: str = "BIRT 3 MAY 1700", xref: str = "B", name: str = "Rosa /Papoila/") -> str:
+        return person(xref, name, "F", birth, *lines)
+
+    def lost(self, old: tuple[str, ...], new: tuple[str, ...]) -> list[str]:
+        return gh.facts_without_their_source(gm.parse_tree(gedcom(*old)), gm.parse_tree(gedcom(*new)))
+
+    def test_the_source_of_a_fact_is_gone(self) -> None:
+        old = self.rosa(*self.CITED), self.ACT
+        for name, new in (
+            ("the line", (self.rosa(), self.ACT)), ("the source record", (self.rosa(*self.CITED),)), ("everything in the source record", (self.rosa(*self.CITED), "0 @S1@ SOUR\n1 TITL\n1 CHAN\n2 DATE 1 JAN 2020")),
+            ("only a page is left", (self.rosa("+2 SOUR", "+3 PAGE f. 80"), self.ACT)), ("somebody was added", (self.rosa(), person("I7", "Ivo /Melro/", "M"), self.ACT)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.lost(old, new), [self.BIRTH])
+        self.assertEqual(self.lost(old, (self.rosa(xref="I7"), self.ACT)), ["birth 3 MAY 1700 of @I7@ Rosa Papoila"])
+
+    def test_the_same_fact_in_another_spelling(self) -> None:
+        old = self.rosa(*self.CITED, birth="CHR 3 MAY 1700"), self.ACT
+        self.assertEqual(self.lost(old, (self.rosa(birth="BAPM 03 May 1700"), self.ACT)), ["baptism 03 May 1700 of @B@ Rosa Papoila"])
+        self.assertEqual(self.lost(old, (self.rosa(*self.CITED, "BAPM 3 MAY 1700", birth="CHR 3 MAY 1700"), self.ACT)), [])  # one of the two lines names it
+
+    def test_nothing_is_lost(self) -> None:
+        old = self.rosa(*self.CITED), self.ACT
+        for name, new in (
+            ("the same", old), ("a cleaned title", (self.rosa(*self.CITED), source("S1", "Baptisms"))), ("another source", (self.rosa("+2 SOUR @S2@"), source("S2", "Baptisms"))),
+            ("the source in words", (self.rosa("+2 SOUR Baptisms of Vila Nova"),)), ("the person was taken out", (person("A", "Ivo /Melro/", "M"),)), ("no fact, no source", (person("B", "Rosa /Papoila/", "F", "+1 SOUR @S1@"), self.ACT)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.lost(old, new), [])
+        self.assertEqual(self.lost((self.rosa(),), (self.rosa(),)), [])  # there never was one
+
+    def test_people_of_one_name_and_one_date(self) -> None:
+        first, second = self.rosa(*self.CITED), self.rosa(*self.CITED, xref="C")
+        self.assertEqual(self.lost((first, second, self.ACT), (first, self.rosa(xref="C"), self.ACT)), ["birth 3 MAY 1700 of @C@ Rosa Papoila"])
+        self.assertEqual(self.lost((first, self.rosa(xref="C"), self.ACT), (first, self.rosa(xref="C"), self.ACT)), [])
+        self.assertEqual(self.lost((first, second, self.ACT), (first, self.ACT)), [])
+        third = self.rosa(xref="D")  # never had a source, and one of the others still has it
+        self.assertEqual(self.lost((first, second, third, self.ACT), (first, third, self.ACT)), [])
+
+    def test_two_cards_were_joined_and_the_source_stood_on_the_other_one(self) -> None:
+        old = self.rosa(*self.CITED), self.rosa(xref="C"), self.ACT
+        self.assertEqual(self.lost(old, (self.rosa(xref="C"), self.ACT)), ["birth 3 MAY 1700 of @C@ Rosa Papoila"])
+        self.assertEqual(self.lost(old, (self.rosa(*self.CITED, xref="C"), self.ACT)), [])
+        self.assertEqual(self.lost((*old, self.rosa(xref="D")), (self.rosa(*self.CITED, xref="C"), self.rosa(xref="D"), self.ACT)), [])
+        moved = self.rosa(*self.CITED, birth="BIRT 4 MAY 1700"), self.rosa(xref="C"), self.ACT  # nobody was joined: @B@ got another date
+        self.assertEqual(self.lost(old, moved), [])
+
+        def couples(day: str) -> tuple[str, ...]:
+            people = [person(xref, name, sex, "DEAT 1770") for xref, name, sex in (("H", "Tomé /Cotovia/", "M"), ("W", "Rosa /Papoila/", "F"), ("I", "Tomé /Cotovia/", "M"), ("X", "Rosa /Papoila/", "F"))]
+            return *people, family("F", "H", "W", wedding=day, extra=("2 SOUR @S1@",)), family("G", "I", "X", wedding="4 MAY 1725"), self.ACT
+        self.assertEqual(self.lost(couples("4 MAY 1725"), couples("9 JUN 1731")), [])
+
+    def test_a_person_or_a_couple_without_any_source(self) -> None:
+        """Many trees cite a source for the whole person, and not below one fact."""
+        old, whole_person = (self.rosa("+1 SOUR @S1@"), self.ACT), ["person @B@ Rosa Papoila"]
+        self.assertEqual(self.lost(old, (self.rosa(), self.ACT)), whole_person)
+        self.assertEqual(self.lost(old, (self.rosa(birth="BIRT 4 MAY 1700"), self.ACT)), whole_person)
+        self.assertEqual(self.lost(old, (self.rosa(name="Rosa /Papoila Melro/"), self.ACT)), ["person @B@ Rosa Papoila Melro"])
+        self.assertEqual(self.lost(old, (self.rosa(xref="I7"), self.ACT)), ["person @I7@ Rosa Papoila"])
+        self.assertEqual(self.lost(old, (self.rosa(*self.CITED), self.ACT)), [])  # moved to the birth
+        two = self.rosa("+1 SOUR @S1@", "+1 SOUR @S2@"), self.ACT, source("S2", "Burials")
+        self.assertEqual(self.lost(two, old), [])
+        self.assertEqual(self.lost((self.rosa(*self.CITED, "+1 SOUR @S1@"), self.ACT), (self.rosa(), self.ACT)), [self.BIRTH])  # said once
+
+        def couple(*lines: str) -> tuple[str, ...]:
+            return *COUPLE, "\n".join(("0 @F@ FAM", "1 HUSB @H@", "1 WIFE @W@", *lines)), self.ACT
+        self.assertEqual(self.lost(couple("1 MARR", "2 SOUR @S1@"), couple("1 MARR Y")), ["couple @H@ Anselmo Ventoinha and @W@ Quitéria Papoila"])
+        self.assertEqual(
+            self.lost(couple("1 MARR", "2 DATE 4 MAY 1725", "2 SOUR @S1@"), couple("1 MARR", "2 DATE 4 MAY 1725")), ["wedding 4 MAY 1725 of @H@ Anselmo Ventoinha and @W@ Quitéria Papoila"])
+        other_wife = *couple("1 MARR")[:2], person("Z", "Zita /Cotovia/", "F", "DEAT 1770"), "0 @F@ FAM\n1 HUSB @H@\n1 WIFE @Z@\n1 MARR Y", self.ACT
+        self.assertEqual(self.lost(couple("1 MARR", "2 SOUR @S1@"), other_wife), ["couple @H@ Anselmo Ventoinha and @Z@ Zita Cotovia"])
+
+    def test_a_copy_with_other_numbers(self) -> None:
+        """@A@ is somebody else in the copy. Only names and dates tell who is who."""
+        def tree(a: str, b: str, *cited: str) -> tuple[str, ...]:
+            rosa, ivo = person(a, "Rosa /Papoila/", "F", "BIRT 1700", "+1 SOUR @S1@"), person(b, "Ivo /Melro/", "M", "BIRT 1698", *cited)
+            return rosa, ivo, self.ACT
+        self.assertEqual(self.lost(tree("A", "B"), tree("B", "A")), [])
+        self.assertEqual(self.lost(tree("A", "B", "+1 SOUR @S1@"), tree("B", "A")), ["person @A@ Ivo Melro"])
+        # Of two people with one name only the one without a source came into the copy.
+        self.assertEqual(self.lost((self.rosa("+1 SOUR @S1@"), self.rosa(birth="BIRT 1730", xref="C"), self.ACT), (self.rosa(birth="BIRT 1730", xref="I7"), self.ACT)), [])
+
+        def child(xref: str, father: str, *cited: str) -> tuple[str, ...]:
+            return person(xref, "Rosa /Papoila/", "F", *cited), person(f"P{xref}", father, "M", "DEAT 1770"), family(f"F{xref}", f"P{xref}", "", xref)
+        self.assertEqual(self.lost((*child("B", "Tomé /Papoila/", "+1 SOUR @S1@"), *child("C", "Rui /Papoila/"), self.ACT), (*child("I7", "Rui /Papoila/"), self.ACT)), [])
+
+    def test_nobody_who_may_be_living_is_named(self) -> None:
+        def zulmira(*lines: str, xref: str = "B", death: tuple[str, ...] = ()) -> str:
+            return self.rosa(*lines, *death, birth="BIRT 3 MAY 1971", xref=xref, name="Zulmira /Cotovia/")
+        old = zulmira(*self.CITED), self.ACT
+        self.assertEqual(self.lost(old, (zulmira(), self.ACT)), ["birth (date hidden) of @B@ (possibly living)"])
+        self.assertEqual(self.lost((zulmira("+1 SOUR @S1@"), self.ACT), (zulmira(), self.ACT)), ["person @B@ (possibly living)"])
+        self.assertEqual(self.lost((zulmira(*self.CITED, death=("DEAT 1980",)), self.ACT), (zulmira(), self.ACT)), ["birth (date hidden) of @B@ (possibly living)"])
+        for new in (zulmira(death=("DEAT 1980",)), zulmira(xref="I7", death=("DEAT 1980",))):  # only the old tree knows it
+            self.assertEqual(len(shown := self.lost(old, (new, self.ACT))), 1)
+            self.assertNotIn("Zulmira", shown[0])
+            self.assertNotIn("1971", shown[0])
+
+    def test_the_numbers_by_kind(self) -> None:
+        texts = ["death 1760 of @A@ Ivo Melro", "birth 1700 of @A@ Ivo Melro", "death 1761 of @B@ Rosa Papoila", "person @C@ Rui Melro", "person @D@ Gil Melro"]
+        self.assertEqual(gh.by_kind(texts), "2 deaths, 2 people, 1 birth")
 
 
 class AuditTests(TreeCase):
@@ -144,11 +266,29 @@ class AuditTests(TreeCase):
         self.assertEqual((code, result["clean"], result["structure_ok"]), (1, False, True))
         self.assertIn("Rosa", result["probable_errors"][0])
 
+    def test_faults_in_single_lines_are_listed_and_the_file_is_not_clean(self) -> None:
+        tree = whole(
+            person("A", "Anselmo /Ventoinha/", "M", "BIRT 1700", "+2 DATE 1701", "+2 SOUR @S1@", "+4 PAGE 5", "+1 NOTE @N1@", "+1 NOTE @N2@"), "0 @S1@ SOUR\n1 TITL Baptisms", "0 @S1@ SOUR\n1 TITL Burials",
+        )
+        code, result = self.audit(tree)
+        self.assertEqual((code, result["clean"], result["structure_ok"]), (1, False, True))
+        self.assertEqual([text.split(". ")[0] for text in result["line_faults"]], [
+            "No such record in the file: @A@ NOTE @N1@", "No such record in the file: @A@ NOTE @N2@", "DATE or PLAC twice in one event: @A@ BIRT DATE",
+            "Jump in the level numbers: @A@ BIRT SOUR PAGE", "One number for two records: @S1@",
+        ])
+        code, result = self.audit(whole(person("A", "Anselmo /Ventoinha/", "M", "BIRT 1700", "+1 FAMC @F9@")))
+        self.assertEqual((code, len(result["broken_pointers"]), result["line_faults"]), (2, 1, []))  # said once
+
     def test_a_letter_that_is_cut_in_two_is_named(self) -> None:
         cut = b"0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Ana\n1 NOTE Jo\xc3\n2 CONC \xa3o\n0 TRLR\n"
         code, result = self.audit(cut)
         self.assertEqual(code, 2)
         self.assertIn("@I1@", result["file_faults"][0])
+
+    def test_an_old_file_in_windows_1252_has_no_cut_letters(self) -> None:
+        old = "0 HEAD\n1 CHAR ANSI\n0 @I1@ INDI\n1 NAME Ana\n1 DEAT\n2 DATE 1760\n1 NOTE Jo\n2 CONC ão da Conceição\n0 TRLR\n".encode("cp1252")
+        self.assertEqual(self.audit(old)[1]["file_faults"], [])
+        self.assertIn("@I1@", self.audit(old.decode("cp1252").encode().replace(b"\n2 CONC \xc3\xa3", b"\xc3\n2 CONC \xa3"))[1]["file_faults"][0])
 
     def test_a_file_without_an_end_or_without_people(self) -> None:
         self.assertIn("cut off", self.audit(village(3).replace(b"0 TRLR", b""))[1]["file_faults"][0])
@@ -178,6 +318,17 @@ class UndoTests(TreeCase):
         code, text = self.run_tool("verify-patch", "--after", self.file("other.ged", village(3)), "--patch", str(self.dir / "undo.gz"))
         self.assertEqual(code, 2)
         self.assertIn("not the version to which this undo file belongs", text)
+
+    def test_a_damaged_undo_file_is_refused_with_its_name(self) -> None:
+        self.undo(village(5), village(4))
+        patch, new = self.dir / "undo.gz", self.file("new.ged", village(4))
+        good = patch.read_bytes()
+        damaged = [good[:i] + bytes([good[i] ^ 0xFF]) + good[i + 1:] for i in range(10, len(good))]  # the first ten bytes hold only the time
+        for content in (*damaged, b"", good[:-9], *(gzip.compress(text) for text in (b"[]", b"{}", b"null", b"1", b"\"ops\""))):
+            patch.write_bytes(content)
+            code, text = self.run_tool("verify-patch", "--after", new, "--patch", str(patch))
+            self.assertEqual(code, 2)
+            self.assertIn(f"NOT DONE: {patch} is not an undo file", text)
 
     def test_a_large_tree_takes_seconds(self) -> None:
         old = village(15000)

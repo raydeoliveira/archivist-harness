@@ -7,7 +7,7 @@
 [![CI](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-494B2B.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B_Stdlib-8C5E1A.svg)](#install)
-[![MCP](https://img.shields.io/badge/MCP-16_tools-8B372C.svg)](#for-developers)
+[![MCP](https://img.shields.io/badge/MCP-20_tools-8B372C.svg)](#for-developers)
 
 **[Start here](START_HERE.md)** · **[For relatives of the Oliveira family](family/CONTINUE_THE_OLIVEIRA_TREE.md)** · **[Install](#install)** · **[Lessons from real mistakes](docs/LESSONS_FROM_REAL_MISTAKES.md)** · **[The family story](https://www.raymonddeoliveira.com/roots)**
 
@@ -15,9 +15,9 @@
 
 # Family research with AI, without invented ancestors
 
-AI models read a parish book of 1720 better than most of us. They also make up a missing grandmother without blinking.
+AI models can read a parish book of 1720 that most of us can't. They also make up a missing grandmother without blinking.
 
-This repository holds the rules, guides and small programs that came out of one real project: a family tree of about 6,000 people, mostly farmers between Coimbra and Aveiro in Portugal, 1570 to 1900. Months of research with several AI models went into it. So did a long list of mistakes, and nearly every rule here is one of them turned around.
+This repository holds the rules, guides and small programs that came out of one real project: a family tree of nearly 8,000 people, mostly farmers between Coimbra and Aveiro in Portugal, 1570 to 1900. Months of research with several AI models went into it. So did a long list of mistakes, and nearly every rule here is one of them turned around.
 
 It is free, runs on your own computer, and works with Claude, ChatGPT, Gemini, Cursor or no AI at all.
 
@@ -38,16 +38,17 @@ It is free, runs on your own computer, and works with Claude, ChatGPT, Gemini, C
 - **Confident dates.** A baptism of 1802 was read as 1810, with "94% confidence". The entries above and below it are both of August 1802.
 - **Invented quotations.** In 23 of 39 passages that our tree quoted, some words are not on the page.
 - **"Not in the book."** Of five weddings recorded as absent from a book, three were in it.
-- **Clean checks.** One tree had no conflict left in its tests. The reading that followed corrected 276 parent links.
+- **Clean checks.** One tree had no conflict left in its tests. The reading that followed changed 276 parent links.
+- **A copy that forgot the parents.** The program that makes our public file left out everybody without a date. 629 people lost their parents that way, and every total looked fine.
 
 [Lessons from real mistakes](docs/LESSONS_FROM_REAL_MISTAKES.md) has all of them, each with a check that would have caught it, and a table for the hardest question: is it the same person?
 
 ## The programs
 
-They are small, they run offline, and they answer in words. This is what happens when an AI helper wants to join two people because the names match:
+They are small, they run offline, and they answer in words. Your notes, pictures and tree lie in one private folder, called the vault. This is what happens when an AI helper wants to join two people because the names match:
 
 ```text
-$ archivist before link --person 'Manuel Gomes, baptized 1743' --person 'Manuel Gomes, groom 1768' --relation same
+$ archivist before link --person 'Manuel Gomes, baptized 1743' --person 'Manuel Gomes, groom 1768' --relation same-as
 STOP: before link
 - STOP: Facts are missing. Do not guess them. Look them up or ask.
 ...
@@ -60,8 +61,13 @@ Rules for this step:
 | --- | --- |
 | `archivist lessons --step read` | Prints the few rules that matter for the step in front of you. |
 | `archivist before <step>` | Checks a risky step first: search, read, link, write or publish. It answers GO, STOP or ASK, with the reason. Publishing never gets GO. |
-| `archivist tree-check FILE.ged` | Lists probable errors in a tree, worst first: children on the wrong marriage, copied dates, impossible ages, people who may be living. |
+| `archivist task` | Reserves the pages you will read, so that two helpers don't do the same. Shows what came out and what was put off. |
+| `archivist acts` | Keeps a list of all acts for each book and compares it with the tree: who fits, who is missing, and which "not found" is wrong. |
+| `archivist held CODE PAGE` | Says whether the picture of a page is saved already, in the vault or in your other folders. |
+| `archivist book CODE` | The card of a book: its years, the lost years, and which picture shows leaf 86. |
+| `archivist tree-check FILE.ged` | Lists probable errors in a tree, worst first: children on the wrong marriage, two cards of one person that don't agree, copied dates, impossible ages, people who may be living. |
 | `archivist quote-check` | Names the quoted words that are not on the page you typed. |
+| `archivist same-facts OLD NEW` | Names every name, number and date that a shortened or translated text added. |
 | `archivist search` | Searches your notes, your tree and your empty searches, with or without accents, also in Chinese. |
 | `archivist traps` | Knows archive codes that point to the wrong book. |
 
@@ -73,7 +79,7 @@ It can't judge whether a source title gives away something private, and it can't
 
 ## Install
 
-You need Python 3.11 or newer, and nothing else. Nothing is sent anywhere.
+You need Python 3.11 or newer, and nothing else. (Only `archivist crop`, which enlarges a piece of a page, needs the package Pillow.) The programs send nothing anywhere.
 
 **Try it without installing** (with [uv](https://docs.astral.sh/uv/)):
 
@@ -137,6 +143,8 @@ python3 archivist_harness/cli.py tree-check vault/sample_tree.ged
 python3 -m unittest discover -s tests
 ```
 
+On Windows, write `python` instead of `python3`.
+
 </details>
 
 **No programs at all?** Give any AI model this sentence:
@@ -166,16 +174,17 @@ python3 -m unittest discover -s tests
 
 | Guide | What is in it |
 | --- | --- |
-| [START_HERE.md](START_HERE.md) | Ten rules, eight steps, three forms, and when to stop. One page. |
+| [START_HERE.md](START_HERE.md) | Ten rules, eight steps, six forms, and when to stop. One page. |
 | [AGENTS.md](AGENTS.md) | Thirty short rules for AI agents, and which guide to read for which job. |
 | [Old handwriting, step by step](docs/HANDWRITING_STEP_BY_STEP.md) | 15 steps, and tables of Portuguese words, figures and short forms that look alike. |
 | [When readings disagree](docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md) | How to ask for a second opinion, and what settles a dispute. |
 | [Lessons from real mistakes](docs/LESSONS_FROM_REAL_MISTAKES.md) | The stories, the checks, "is it the same person?", and what to try when you are stuck. |
 | [Evidence rules](docs/EVIDENCE_PROTOCOL.md) | Keeping what a page says apart from what you conclude. Empty searches. Living people. |
-| [Publishing and correcting trees](docs/PUBLISHING_AND_CORRECTING_TREES.md) | What nine websites do to an uploaded tree, and how to repair a mistake that is already online. |
+| [Checking a tree for mistakes](docs/CHECKING_A_TREE.md) | What the tree check finds, how often it was right, and odd facts that are true. |
+| [Publishing and correcting trees](docs/PUBLISHING_AND_CORRECTING_TREES.md) | What each website does to an uploaded tree, and how to repair a mistake that is already online. |
 | [Where to look](docs/REGIONAL_ARCHIVE_PLAYBOOKS.md) | Free archives for Portugal, China and Russia, immigrants, DNA. |
 | [Which model for which job](docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md) | What small models do well, and the two jobs they shouldn't do. |
-| [Test a model first](practice/README.md) | Two small made-up cases with real traps, and an answer key. |
+| [Test a model first](practice/README.md) | Three small made-up cases with real traps, and an answer key. |
 | [What AI can't do here](docs/LIMITATIONS_AND_HUMAN_ESCALATION.md) | When to telephone your aunt instead. |
 | [Prompts to copy](prompts/ORDERED_PROMPT_PLAYBOOK.md) | From the first day to the first upload. |
 | [Automations](automations/README.md) | Templates for a nightly check and similar jobs. |
@@ -185,7 +194,7 @@ python3 -m unittest discover -s tests
 Everything is Python's standard library. The same functions are available on the command line, as single scripts in `tools/`, and through a local MCP server on stdin and stdout.
 
 <details>
-<summary><b>MCP: 16 tools, 4 prompts, 4 resources</b></summary>
+<summary><b>MCP: 20 tools, 4 prompts, 4 resources</b></summary>
 
 | Tool | Purpose |
 | --- | --- |
@@ -193,12 +202,16 @@ Everything is Python's standard library. The same functions are available on the
 | `archivist_before_step` | The check before search, read, link, write or publish. |
 | `archivist_tree_check` | Probable errors in a GEDCOM file. |
 | `archivist_quote_check` | Quotations against the typed page. |
+| `archivist_same_facts` | What a shortened or translated text added. |
+| `archivist_held` | Is the picture of this page saved already? |
+| `archivist_book` | The card of a book: years, pictures, which leaf is where. |
+| `archivist_acts` | The list of all acts of a book, compared with the tree. |
 | `archivist_check_archive_traps` | Archive codes that point to the wrong book. |
-| `archivist_audit_gedcom_text` | Broken links, circular ancestry, damaged characters, private text. |
+| `archivist_audit_gedcom_text` | Broken links, dates that stand twice, circular ancestry, damaged characters, private text. |
 | `archivist_get_playbook` | Reads one of the guides, or one section of it. |
 | `archivist_init_vault` | Makes the folders. Never overwrites. |
 | `archivist_vault_search` | Full-text search with accents folded and Chinese characters. |
-| `archivist_task_lease` | Claim, checkpoint and release work, so that two agents don't do the same. |
+| `archivist_task_lease` | Claim, checkpoint and release work, so that two agents don't do the same. Notes planned runs. |
 | `archivist_steward_audit` | Health of the vault, a daily report, a self-test. |
 | `archivist_classify_paleo_model` | Sorts a model name for the log of readings. |
 | `archivist_paleo_preflight` | Is this passage closed for this reader? |
@@ -215,7 +228,7 @@ Resources: `archivist://config/archive-traps`, `archivist://docs/evidence-protoc
 
 ## Privacy
 
-No accounts, no telemetry, no network calls. Your tree stays on your computer. The folder `vault/` and `*.ged` files don't belong in a public repository. This one has no living people in it, and we would like to keep it that way: please leave them out of issues and pull requests too.
+No accounts, no telemetry, no network calls. The programs keep your tree on your computer. An AI model that runs online still sees whatever you let it read, so give it a copy without living people. The folder `vault/` and `*.ged` files don't belong in a public repository. This one names no living person except its author, and we would like to keep it that way: please leave them out of issues and pull requests too.
 
 ## Help and corrections
 

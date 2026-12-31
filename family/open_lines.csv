@@ -1,10 +1,12 @@
 parish,municipality,books_url,person,missing,spouse,married,baptized,born,died,child_in_line
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Bernardo Jorge Mendes,both parents,Isabel Mendes Loureira,23 March 1724,perhaps March 1706 (not proved),,19 June 1771,Manuel Mendes
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Isabel Mendes Loureira,both parents,Bernardo Jorge Mendes,23 March 1724,,before 1710,after 12 May 1761,Manuel Mendes
-Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Francisco António Frade,both parents,Francisca Gomes,,,about 1678,22 January 1744,Paulino de Oliveira
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Francisco António Frade,both parents,Francisca Gomes,,,about 1678,very probably 22 January 1744,Paulino de Oliveira
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Francisca Gomes,both parents,Francisco António Frade,,,about 1681,3 January 1736,Paulino de Oliveira
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel de Oliveira do Casal dos Oliveiras,both parents,Maria Josefa,before April 1723,,about 1695,before 7 January 1754,António de Oliveira
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Josefa,both parents,Manuel de Oliveira do Casal dos Oliveiras,before April 1723,,about 1700,7 January 1754,António de Oliveira
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,António Domingues,both parents,Maria Francisca,before 1690,,before 1688,,Maria da Cruz
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Francisca,both parents,António Domingues,before 1690,,before 1688,,Maria da Cruz
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,António Francisco,both parents,,,,before 1662,27 February 1700,António Francisco Gaiteiro
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,António Francisco Giraldo,both parents,Ana Francisca,,,about 1685,before 15 May 1735,João Francisco Giraldo
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ana Francisca,both parents,António Francisco Giraldo,,,about 1688,before 15 May 1735,João Francisco Giraldo
@@ -22,7 +24,6 @@ Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ana Gomes,both parents,Manuel Fran
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Teixeira,both parents,Maria Gomes,,,before 1682,after 25 February 1726,Maria Teixeira
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Gomes,both parents,Manuel Teixeira,,,before 1685,after 25 February 1726,Maria Teixeira
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Esteves,both parents,Domingos Francisco Nicolau,between 1675 and 1683,,before 1665,10 January 1702,Maria Teresinha Domingues
-Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ana Antónia,both parents,,before 1669,,,between 8 August 1686 and 11 September 1687,Francisco Domingues Matias
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,António Fernandes,both parents,Ana Francisca Vaz,,,about 1635,12 December 1687,António Fernandes
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ana Francisca Vaz,both parents,António Fernandes,,,about 1642,after 27 February 1696,António Fernandes
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Baptista Fernandes Escuro,both parents,Isabel Antónia Fernandes Escuro,,,about 1635,5 January 1718,Maria Fernandes Ribeira
@@ -31,17 +32,25 @@ Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Domingos Fernandes,both parents,Is
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Isabel Jorge,both parents,Domingos Fernandes,before 1687,,before 1665,before 31 August 1707,Madalena Jorge
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Domingos Francisco Nicolau,both parents,Maria Simões Nicolau,,,before 1615,13 July 1686,Domingos Francisco Nicolau
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Simões Nicolau,both parents,Domingos Francisco Nicolau,,,before 1618,7 January 1682,Domingos Francisco Nicolau
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Domingos Simões,both parents,Isabel Fernandes,before 1673,,before 1673,after 19 June 1702,Isabel Simões
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Isabel Fernandes,both parents,Domingos Simões,before 1673,,,15 August 1700,Isabel Simões
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Francisco Loureiro,both parents,,,,about 1642,after 1670,João Francisco Loureiro
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Francisco Nicolau,both parents,Maria Ferroa,13 September 1680,,before 1666,15 July 1722,Manuel Francisco Nicolau
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Ferroa,mother,Francisco Nicolau,13 September 1680,,before 1666,,Manuel Francisco Nicolau
-Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Isabel Fernandes,both parents,,before 1673,,,15 August 1700,Isabel Simões
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Cardoso,both parents,Maria Antónia,before 1670,,before 1644,,Ana Cardosa
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Antónia,both parents,Manuel Cardoso,before 1670,,before 1640,before 15 February 1706,Ana Cardosa
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Domingues Matias,both parents,Ana Antónia,before 1669,,before 1669,after 11 September 1687,Francisco Domingues Matias
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ana Antónia,both parents,Manuel Domingues Matias,before 1669,,,between 8 August 1686 and 11 September 1687,Francisco Domingues Matias
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Domingues Rodrigues Padelho,both parents,Mariana Rodrigues,before 8 October 1685,,before 1685,after 23 May 1702,Izabel Rodrigues Padelho
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Mariana Rodrigues,both parents,Manuel Domingues Rodrigues Padelho,before 8 October 1685,,before 1685,after 23 May 1702,Izabel Rodrigues Padelho
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Francisco Rodrigo (o Moço),both parents,Madalena Francisca,before 1678,,about 1645,22 August 1688,António Francisco Rodrigo
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Madalena Francisca,both parents,Manuel Francisco Rodrigo (o Moço),before 1678,,about 1650,16 February 1688,António Francisco Rodrigo
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Francisco Rodrigues Gaiteiro,both parents,Ana Antónia,before 1670,,before 1670,after 11 September 1687,Isabel Francisca
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ana Antónia,both parents,Manuel Francisco Rodrigues Gaiteiro,before 1670,,before 1670,after 11 September 1687,Isabel Francisca
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Francisco dos Santos Santo,both parents,Isabel Francisca dos Santos,before 1680,,,31 January 1694,Isabel Francisca dos Santos Romião
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Isabel Francisca dos Santos,both parents,Manuel Francisco dos Santos Santo,before 1680,,about 1650,after 1682,Isabel Francisca dos Santos Romião
-Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Neto,both parents,,before 30 April 1679,,about 1659,after 27 November 1707,Isabel Francisca
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel Neto,both parents,Ana João,before 30 April 1679,,about 1659,after 27 November 1707,Isabel Francisca
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ana João,both parents,Manuel Neto,before 30 April 1679,,before 1679,after 27 November 1707,Isabel Francisca
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Tomé Gonçalves,both parents,Ângela Simões,before 7 March 1645,,before 1625,20 February 1681,Margarida João
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Ângela Simões,both parents,Tomé Gonçalves,before 7 March 1645,,before 1627,8 September 1675,Margarida João
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,António Gomes,both parents,,,,before 1648,,Maria Ferroa
@@ -50,11 +59,15 @@ Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Isabel Antónia Fernandes,both par
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Francisco Gomes,both parents,Maria Fernandes Gomes,,,about 1610,before 1700,Manuel Fernandes Escuro
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Fernandes Gomes,both parents,Francisco Gomes,,,before 1618,before 1700,Manuel Fernandes Escuro
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Isabel João,both parents,Simão Vaz,,,about 1620,11 February 1680,
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Domingos Francisco,both parents,Catarina Domingues,,,before 1628,after 14 May 1628,Isabel Francisca da Cruz
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Catarina Domingues,both parents,Domingos Francisco,,,before 1628,after 15 April 1646,Isabel Francisca da Cruz
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel da Cruz,both parents,Andresa Pires,before 4 February 1620,,before 1620,after 4 February 1620,Manuel da Cruz
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Andresa Pires,both parents,Manuel da Cruz,before 4 February 1620,,before 1620,after 4 February 1620,Manuel da Cruz
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Manuel de Oliveira de Cadima,both parents,Madalena de Barros de Oliveira,,,about 1595,after 25 March 1649,Manuel de Oliveira
 Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Madalena de Barros de Oliveira,both parents,Manuel de Oliveira de Cadima,,,about 1600,after 25 March 1649,Manuel de Oliveira
-Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Manuel,both parents,,,,April 1595,,Simão Vaz
-Tocha,Cantanhede,https://tombo.pt/en/f/cnt14,João Francisco da Sebastiana (o Velho),both parents,Polónia Marques,9 October 1680,,about 1651,20 July 1731,João Francisco ( o Moço) da Sebastiana
-Tocha,Cantanhede,https://tombo.pt/en/f/cnt14,Polónia Marques,both parents,João Francisco da Sebastiana (o Velho),9 October 1680,,about 1655,14 February 1705,João Francisco ( o Moço) da Sebastiana
+Cadima,Cantanhede,https://tombo.pt/en/f/cnt03,Maria Manuel,both parents,,,29 April 1595,April 1595,,Simão Vaz
+Tocha,Cantanhede,https://tombo.pt/en/f/cnt14,João Francisco da Sebastiana (o Velho),both parents,Polónia Marques,9 October 1680,,about 1651,20 July 1731,João Francisco (o Moço) da Sebastiana
+Tocha,Cantanhede,https://tombo.pt/en/f/cnt14,Polónia Marques,both parents,João Francisco da Sebastiana (o Velho),9 October 1680,,about 1655,14 February 1705,João Francisco (o Moço) da Sebastiana
 Tocha,Cantanhede,https://tombo.pt/en/f/cnt14,Manoel Francisco Maricato,both parents,Natália Gonçalves,16 November 1692,,before 1678,21 July 1741,Marcelina Francisca
 Tocha,Cantanhede,https://tombo.pt/en/f/cnt14,Natália Gonçalves,mother,Manoel Francisco Maricato,16 November 1692,,about 1672,24 January 1745,Marcelina Francisca
 Tocha,Cantanhede,https://tombo.pt/en/f/cnt14,Manuel Domingues,both parents,Josefa Rodrigues,before 1712,,before 1696,before 16 December 1742,Luísa Maria
@@ -88,8 +101,9 @@ Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António Dias,both parents,Maria 
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria da Cruz,both parents,António Dias,before 1 June 1710,,before 1697,6 April 1725,Manoel Dias
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António João,both parents,Isabel Rodrigues,,,,before 20 March 1717,Ana Rodrigues
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Isabel Rodrigues,both parents,António João,,,,before 20 March 1717,Ana Rodrigues
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António João,father,Isabel Francisca,10 May 1714,,before 1714,,Maria Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António Manuel Velho,both parents,Isabel João,before 17 April 1675,,before 1661,20 June 1719,António Manuel
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Isabel João,both parents,António Manuel Velho,before 17 April 1675,,before 1661,between 20 April 1703 and 20 March 1717,António Manuel
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Isabel João,both parents,António Manuel Velho,before 17 April 1675,,before 1661,between 20 April 1703 and 31 January 1717,António Manuel
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António Martins,both parents,Maria Rodrigues,4 December 1699,,about 1665,after 1 May 1735,António Martins
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria Rodrigues,both parents,António Martins,4 December 1699,,about 1668,after 1 May 1735,António Martins
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Isabel Francisca,mother,António Gomes,6 November 1697,,about 1675,after 26 April 1707,Manuel Gomes
@@ -98,14 +112,16 @@ Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Manuel Gomes,mother,Ana Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Manuel Pereira,mother,Mariana Antónia,5 November 1699,,before 1678,after April 1735,Mariana Antónia
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Agostinho Jorge,both parents,Isabel Antónia,18 February 1680,,before 1660,after 8 December 1707,Manuel Jorge
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Isabel Antónia,both parents,Agostinho Jorge,18 February 1680,,before 1665,after 18 February 1705,Manuel Jorge
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,André Francisco,both parents,,before 5 May 1675,,before 1647,,Manuel Francisco Diogo
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,André Francisco,both parents,Maria Antónia,before 5 May 1675,,before 1647,,Manuel Francisco Diogo
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria Antónia,both parents,André Francisco,before 5 May 1675,,before 1675,,Manuel Francisco Diogo
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António Jorge,both parents,Paula Francisca,,,about 1620,after 29 July 1685,Ana Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Paula Francisca,both parents,António Jorge,,,about 1625,after 29 July 1685,Ana Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António João Vendeiro,both parents,,,,before 1663,21 June 1699,Isabel João
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Domingos Francisco,both parents,,,,before 1659,after 1 November 1693,Isabel Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Domingos João,both parents,Isabel,,,,before 14 November 1707,Manoel Ferreira
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Isabel,both parents,Domingos João,,,,before 14 November 1707,Manoel Ferreira
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Manoel Manco,mother,Anna dos Santos,14 February 1685,,,before 14 November 1707,
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Isabel Francisca,both parents,Manuel de Oliveira,before 5 October 1677,,before 1662,,Manuel de Oliveira
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Manoel Manco,both parents,Anna dos Santos,14 February 1685,,,before 14 November 1707,Isabel dos Santos
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Manuel António (o Velho),both parents,Margarida João,before 26 June 1667,,before 1650,,Mariana Antónia
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Margarida João,both parents,Manuel António (o Velho),before 26 June 1667,,before 1650,,Mariana Antónia
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Manuel António Barregudo (o Novo),both parents,Maria Gomes,,,before 1656,,António Gomes
@@ -130,9 +146,11 @@ Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria Ferreira,both parents,Matia
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Miguel Fernandes,both parents,Maria Francisca,,,about 1650,,António Francisco Rosete
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria Francisca,both parents,Miguel Fernandes,,,about 1655,before 28 February 1707,António Francisco Rosete
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Pedro Galvão,both parents,Maria Antónia,before 10 February 1664,,before 1645,between 15 April 1682 and 26 April 1688,Manuel Pereira
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Tomé André,both parents,Ana Francisca,,,,before 6 February 1708,
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Ana Francisca,both parents,Tomé André,,,,before 6 February 1708,
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Tomé André,both parents,Ana Francisca,,,,before 6 February 1708,Ana Francisca
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Ana Francisca,both parents,Tomé André,,,,before 6 February 1708,Ana Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Tomé Gomes,both parents,,,,before 1655,,Manuel Gomes
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,André Gomes,both parents,Domingas André,,,before 1650,,Anna dos Santos
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Domingas André,both parents,André Gomes,,,before 1650,,Anna dos Santos
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António Francisco Tabanes,both parents,,,,before 1642,,Maria Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,António Jorge,both parents,Maria Migueis,,,before 1628,,António Jorge
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria Migueis,both parents,António Jorge,,,before 1630,,António Jorge
@@ -141,24 +159,24 @@ Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Ana Fernandes,both parents,Antón
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Francisca Simões,both parents,Afonso Pires,12 January 1625,,about 1605,after 1634,Manuel Pires
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Francisco João,both parents,Antónia Francisca,before 13 October 1675,,before 1655,,Maria Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Antónia Francisca,both parents,Francisco João,before 13 October 1675,,before 1658,,Maria Francisca
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Afonso Pires,both parents,Maria Domingues [Francisca],,,about 1582,between 1 July 1634 and 26 November 1640,Afonso Pires
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria Domingues [Francisca],both parents,Afonso Pires,,,about 1580,before 12 May 1622,Afonso Pires
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Afonso Pires,both parents,Maria Domingues [Francisca],before 12 May 1622,,about 1582,between 1 July 1634 and 26 November 1640,Afonso Pires
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Maria Domingues [Francisca],both parents,Afonso Pires,before 12 May 1622,,about 1580,before 12 May 1622,Afonso Pires
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Estêvão Francisco,both parents,Leonor João,before 1601,,before 1580,,Isabel Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Leonor João,both parents,Estêvão Francisco,before 1601,,before 1583,,Isabel Francisca
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Pedro Francisco,both parents,Leonor João,,,before 1580,,Maria Francisca
+Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Leonor João,both parents,Pedro Francisco,,,before 1582,,Maria Francisca
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Francisco Fernandes,both parents,Leonor Cristóvão,,,about 1560,between 18 January 1606 and 5 October 1625,Francisco Fernandes
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Leonor Cristóvão,both parents,Francisco Fernandes,,,about 1560,between 18 January 1606 and 5 October 1625,Francisco Fernandes
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Gaspar Jorge,both parents,Domingas João,,,about 1570,between 5 October 1625 and 3 June 1632,Maria Gaspar
 Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Domingas João,both parents,Gaspar Jorge,,,about 1575,between 3 June 1632 and 15 October 1642,Maria Gaspar
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Pedro Francisco,both parents,Leonor João,,,before 1580,,Maria Francisca
-Covões,Cantanhede,https://tombo.pt/en/f/cnt06,Leonor João,both parents,Pedro Francisco,,,before 1582,,Maria Francisca
 Cantanhede,Cantanhede,https://tombo.pt/en/f/cnt04,António Fernandes,both parents,Maria Monteira,before 1689,,before 1673,after 3 June 1719,Antónia Marques
 Cantanhede,Cantanhede,https://tombo.pt/en/f/cnt04,Maria Monteira,both parents,António Fernandes,before 1689,,before 1675,after 3 June 1719,Antónia Marques
 Cantanhede,Cantanhede,https://tombo.pt/en/f/cnt04,Manuel Jorge Neto,both parents,Maria Francisca,,,April 1606,after 1645,Francisco Jorge Rodrigo
 Cantanhede,Cantanhede,https://tombo.pt/en/f/cnt04,Maria Francisca,both parents,Manuel Jorge Neto,,,about 1612,after 1645,Francisco Jorge Rodrigo
-Pocariça,Cantanhede,https://tombo.pt/en/f/cnt11,Manuel Marques,both parents,Maria Marques,before July 1725,,about 1700,29 May 1737,José Marques
-Pocariça,Cantanhede,https://tombo.pt/en/f/cnt11,Maria Marques,both parents,Manuel Marques,before July 1725,,about 1700,after 1734,José Marques
-Ourentã,Cantanhede,https://tombo.pt/en/f/cnt09,Manuel Fernandes,both parents,Maria Francisca,,,about 1660,after 03 February 1706,Luís Fernandes
-Ourentã,Cantanhede,https://tombo.pt/en/f/cnt09,Maria Francisca,both parents,Manuel Fernandes,,,about 1663,after 03 February 1706,Luís Fernandes
+Pocariça,Cantanhede,https://tombo.pt/en/f/cnt11,Manuel Marques,both parents,Maria Marques,before 23 May 1723,,about 1700,29 May 1737,José Marques
+Pocariça,Cantanhede,https://tombo.pt/en/f/cnt11,Maria Marques,both parents,Manuel Marques,before 23 May 1723,,about 1700,after 1734,José Marques
+Ourentã,Cantanhede,https://tombo.pt/en/f/cnt09,Manuel Fernandes,both parents,Maria Francisca,,,about 1660,after 3 February 1706,Luís Fernandes
+Ourentã,Cantanhede,https://tombo.pt/en/f/cnt09,Maria Francisca,both parents,Manuel Fernandes,,,about 1663,after 3 February 1706,Luís Fernandes
 Ourentã,Cantanhede,https://tombo.pt/en/f/cnt09,Manuel Gonçalves Couceiro,both parents,Ana Francisca,before 25 March 1680,,,January 1696,José Fernandes Couceiro
 Ourentã,Cantanhede,https://tombo.pt/en/f/cnt09,Ana Francisca,both parents,Manuel Gonçalves Couceiro,before 25 March 1680,,,22 July 1716,José Fernandes Couceiro
 Ourentã,Cantanhede,https://tombo.pt/en/f/cnt09,Domingos Francisco,both parents,Isabel Francisca,,,about 1620,,Domingos Francisco o Santo
@@ -171,9 +189,10 @@ Bolho,Cantanhede,https://tombo.pt/en/f/cnt02,José Dias,both parents,Isabel Ferr
 Bolho,Cantanhede,https://tombo.pt/en/f/cnt02,Isabel Ferreira,both parents,José Dias,4 February 1708,,about 1687,after 27 March 1748,Luís Ferreira
 Bolho,Cantanhede,https://tombo.pt/en/f/cnt02,"Manuel João o Novo, o Cazurro",both parents,Maria Francisca,before 1701,,about 1670,between 29 November 1703 and 17 April 1723,Maria Francisca
 Bolho,Cantanhede,https://tombo.pt/en/f/cnt02,Maria Francisca,both parents,"Manuel João o Novo, o Cazurro",before 1701,,about 1675,after 17 April 1723,Maria Francisca
+Mira,Mira,https://tombo.pt/en/f/mir01,António Francisco,both parents,Maria Nunes,before 12 July 1678,,before 1678,,Luísa Francisca
+Mira,Mira,https://tombo.pt/en/f/mir01,Maria Nunes,both parents,António Francisco,before 12 July 1678,,,before 27 November 1704,Luísa Francisca
 Mira,Mira,https://tombo.pt/en/f/mir01,Manuel Gomes,both parents,Maria Domingues,before 1691,,before 1648,between 17 November 1697 and 16 April 1708,Ana Gomes
 Mira,Mira,https://tombo.pt/en/f/mir01,Maria Domingues,both parents,Manuel Gomes,before 1691,,about 1660,28 May 1738,Ana Gomes
-Mira,Mira,https://tombo.pt/en/f/mir01,Maria Nunes,both parents,,before 12 July 1678,,,before 27 November 1704,Luísa Francisca
 Mira,Mira,https://tombo.pt/en/f/mir01,Manuel Gonçalves Andrade,both parents,Maria Domingues,before 10 October 1680,,before 1664,after 12 January 1686,Maria Domingues
 Mira,Mira,https://tombo.pt/en/f/mir01,Maria Domingues,both parents,Manuel Gonçalves Andrade,before 10 October 1680,,before 1666,after 12 January 1686,Maria Domingues
 Mira,Mira,https://tombo.pt/en/f/mir01,António Simões,both parents,Maria Domingues,before 1655,,before 1630,after 6 October 1675,Angela Marques
@@ -195,24 +214,32 @@ Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria Gomes,mother,Antón
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,João,both parents,,,,before 1653,,Maria Francisca
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,João António,both parents,Maria Francisca,before 15 September 1699,,,before 6 August 1730,Manuel Francisco
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria Francisca,both parents,João António,before 15 September 1699,,,before 31 January 1734,Manuel Francisco
-Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,João Manuel,both parents,,before 26 February 1702,,before 1653,between 17 January 1691 and 26 February 1702,António João
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,João Manuel,both parents,Maria Manuel,before 26 February 1702,,before 1653,between 17 January 1691 and 26 February 1702,António João
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Madalena Francisca,mother,André dos Santos,16 February 1678,,about 1641,8 April 1706,João dos Santos
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel Fernandes,mother,Isabel Fernandes,26 January 1682,,about 1659,before 8 October 1708,Isabel Gonçalves
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Isabel Fernandes,mother,Manuel Fernandes,26 January 1682,,about 1662,between 7 February 1714 and 1 December 1743,Isabel Gonçalves
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel João,both parents,Maria Francisca,,,about 1643,after 1684,Pedro de Oliveira
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria Francisca,both parents,Manuel João,,,about 1646,after 1684,Pedro de Oliveira
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Miguel Francisco Baixo,both parents,Isabel Francisca,,,before 1698,after 25 March 1718,Bartolomeu Francisco
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Isabel Francisca,both parents,Miguel Francisco Baixo,,,before 1698,after 25 March 1718,Bartolomeu Francisco
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Domingos,both parents,,,,before 1641,,Madalena Francisca
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel Francisco,both parents,Maria Dias,28 August 1665,,,26 April 1697,Manuel Francisco Pinheiro
-Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel Gomes,both parents,Maria João,,,before 1631,between 3 November 1680 and July 1693,Manuel Gomes mariano
-Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria João,both parents,Manuel Gomes,,,before 1633,after 3 November 1680,Manuel Gomes mariano
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel Gomes,both parents,Maria João,,,before 1631,between 3 November 1680 and July 1693,Manuel Gomes Mariano
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria João,both parents,Manuel Gomes,,,before 1633,after 3 November 1680,Manuel Gomes Mariano
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel João,mother,Maria Francisca,18 February 1697,,before 1680,after 1690,Manuel João
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel João,both parents,,,,before 1665,,António João
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel Rodrigues Hirinimias,both parents,Isabel Francisca,before 6 April 1676,,before 1662,after 13 February 1700,António Francisco Labrengos
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Isabel Francisca,both parents,Manuel Rodrigues Hirinimias,before 6 April 1676,,before 1664,13 February 1700,António Francisco Labrengos
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria Francisca,mother,Manuel João,20 February 1667,,before 1647,after 18 February 1705,Maria Francisca
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria Manuel,both parents,João Manuel,before 26 February 1702,,before 1689,,Josefa João
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Pedro Fernandes,both parents,,,,before 1645,,Manuel Fernandes
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Pedro Francisco,both parents,Maria Simões,before 2 September 1677,,before 1677,after 16 August 1699,Maria dos Santos
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Maria Simões,both parents,Pedro Francisco,before 2 September 1677,,before 1677,after 2 May 1694,Maria dos Santos
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Pedro João,both parents,Luzia Francisca,,,,before 5 November 1708,João Francisco
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Luzia Francisca,both parents,Pedro João,,,,before 5 November 1708,João Francisco
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Tomé Fernandes,both parents,,,,before 1631,,Isabel Fernandes
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,António Dias Cobreiro,both parents,Isabel,,,before 1640,after 1640,Maria Dias
+Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Isabel,both parents,António Dias Cobreiro,,,before 1640,after 1640,Maria Dias
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,António Pires,both parents,Maria Simões,before 4 April 1640,,before 1627,,Maria Francisca
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel João,both parents,,,,before 1655,,Manuel João
 Vilarinho do Bairro,Anadia,https://tombo.pt/en/f/and13,Manuel João,both parents,Ana Fernandes,before 1647,,before 1627,after 20 February 1667,Manuel João
@@ -223,7 +250,7 @@ São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,António Fernandes,b
 São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,António Rodrigues,both parents,Isabel Ferreira,,,,between 5 June 1725 and 21 April 1732,Isabel Rodrigues
 São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,Isabel Ferreira,both parents,António Rodrigues,,,,6 November 1742,Isabel Rodrigues
 São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,Manuel Fernandes,both parents,Madalena João,,,,6 October 1742,Manuel João
-São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,Madalena João,both parents,Manuel Fernandes,,,,between 2 November 1750 and 10 November 1750,Manuel João
+São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,Madalena João,both parents,Manuel Fernandes,,,,10 November 1750,Manuel João
 São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,Manuel Pires,both parents,Isabel Fernandes,16 February 1665,,,2 May 1699,Mariana Pires
 São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,Maria Fernandes,both parents,Lourenço Fernandes,,,about 1618,22 September 1669,Isabel Fernandes
 São Lourenço do Bairro,Anadia,https://tombo.pt/en/f/and10,Silvestre Fernandes,both parents,Marta João,,,about 1580,after 1615,Lourenço Fernandes
@@ -246,11 +273,14 @@ Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,Pero João,bot
 Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,Isabel Simões,both parents,Pero João,,,,,Maria Simões
 Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,António Francisco,both parents,Maria João,,,about 1573,after 25 April 1633,Maria Francisca
 Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,Maria João,both parents,António Francisco,,,about 1576,28 November 1623,Maria Francisca
-Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,Pedro André,both parents,Isabel Afonso,,,about 1570,28 March 1616,joão André
-Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,Isabel Afonso,both parents,Pedro André,,,about 1573,31 May 1610,joão André
+Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,Pedro André,both parents,Isabel Afonso,,,about 1570,28 March 1616,João André
+Oliveira do Bairro,Oliveira do Bairro,https://tombo.pt/en/f/olb04,Isabel Afonso,both parents,Pedro André,,,about 1573,31 May 1610,João André
 Liceia,Montemor-o-Velho,https://tombo.pt/en/f/mmv05,João Gonçalves Matias,both parents,Mariana Gonçalves,before 19 January 1708,,before 1694,2 April 1755,Amaro Gonçalves
 Liceia,Montemor-o-Velho,https://tombo.pt/en/f/mmv05,Mariana Gonçalves,both parents,João Gonçalves Matias,before 19 January 1708,,before 1694,1 August 1765,Amaro Gonçalves
 Montemor-o-Velho (town),Montemor-o-Velho,,Simoa Ribeira,mother,António Francisco Gaiteiro,28 September 1699,,before 1685,12 December 1743,Brígida Maria
 Montemor-o-Velho (town),Montemor-o-Velho,,João Francisco Liteiro,both parents,,,,before 1662,5 March 1718,Simoa Ribeira
+,,,Madalena Simões,both parents,,,,before 1714,,António João
+,,,Manoel Francisco,both parents,Maria,,,before 1714,,Isabel Francisca
+,,,Maria,both parents,Manoel Francisco,,,before 1714,,Isabel Francisca
 ,,,Manuel António,both parents,Luzia Gomes,,,before 1606,,Domingos António
 ,,,Luzia Gomes,both parents,Manuel António,,,before 1608,,Domingos António

@@ -9,7 +9,7 @@ Levels:
 - review: two records or two facts need a comparison by eye.
 - advice: often right. Worth a look when you work on this family anyway.
 A date with ABT, EST, CAL or INT, or on hold (`2 _DISPUTED_DATE`), never gives more than `review`.
-Within a level the score follows `MEASURED`: how often such a finding led to a correction in a real tree.
+Within a level the score follows `MEASURED` and `JUDGED`: how often such a finding was right in a real tree.
 Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
@@ -21,12 +21,15 @@ from itertools import combinations
 from pathlib import Path
 import re
 import sys
-from typing import Callable, Iterable, Iterator
+from typing import Callable, Collection, Iterable, Iterator
+import unicodedata
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
 import named_relatives as nr  # noqa: E402
+import text_facts as tf  # noqa: E402
+import vault_lookup as vl  # noqa: E402
 
 YOUNGEST = {"mother": 16, "father": 16}
 YOUNGEST_CERTAIN = {"mother": 13, "father": 14}
@@ -39,6 +42,10 @@ LONGEST_BIRTH_SPAN = 27
 LONGEST_BIRTH_SPAN_CERTAIN = 30
 LATEST_BIRTH_AFTER_WEDDING = 30
 YOUNGEST_MARRIAGE = 12
+YOUNGEST_GENERATION = 16
+LONGEST_GENERATION = 45
+KIN_STEPS = 4
+LAST_DISPENSATIONS = 1917
 LATE_BAPTISM_DAYS = 60
 GROWN_UP = 12
 LONGEST_LIFE = 105
@@ -98,6 +105,12 @@ def _begin_or_end(person: gm.Person, own: tuple, label: str, stand_in: tuple, ot
     return _window(held, label, held=True) if held else None
 
 
+def listed(parts: Iterable[str]) -> str:
+    """"A, B and C"."""
+    *most, last = [*parts] or [""]
+    return f"{', '.join(most)} and {last}" if most else last
+
+
 def _years(days: int) -> float:
     return days / gm.YEAR
 
@@ -137,10 +150,15 @@ class Facts:
     def living(self) -> dict[str, str]:
         return possibly_living(self)
 
+    @cached_property
+    def one_day(self) -> list[tuple[str, str, str]]:
+        """(event, a, b) for two people of one name who share an exact day of birth, baptism, death or burial."""
+        return list(_one_name_one_day(self))
+
     def born(self, pid: str) -> Window | None:
         """Birth, or else the baptism as its latest day, or else a birth date on hold."""
         if pid not in self._born:
-            self._born[pid] = _begin_or_end(self.tree.people[pid], ("BIRT",), "born", ("BAPM", "CHR"), "baptised", 366)
+            self._born[pid] = _begin_or_end(self.tree.people[pid], ("BIRT",), "born", ("BAPM", "CHR"), "baptized", 366)
         return self._born[pid]
 
     def died(self, pid: str) -> Window | None:
@@ -158,14 +176,26 @@ class Facts:
         value = family.date("MARR")
         return "no wedding date" if not value else "date hidden" if any(p in self.living for p in family.spouses) else value.raw
 
-    def show(self, *ids: str) -> str:
-        """IDs with names. A person who may be living is shown by ID only, because reports get shared."""
+    def show(self, *ids: str, alike: Iterable[str] = ()) -> str:
+        """IDs with names. A person who may be living is shown by ID only, because reports get shared.
+
+        `alike`: people who have one name, as the message says. When one of them may be living, the name of the others would give it away.
+        """
         parts = []
+        hidden = any(pid in self.living for pid in alike)
         for pid in ids:
             person = self.tree.people.get(pid)
-            name = "" if person is None else " (possibly living)" if pid in self.living else f" {person.name}"
+            name = " (possibly living)" if pid in self.living else "" if person is None or hidden else f" {person.name}"
             parts.append(pid + name)
-        return ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] if parts else ""
+        return listed(parts)
+
+    def day(self, people: Iterable[str], text: str) -> str:
+        """A date that several people share, hidden when one of them may be living."""
+        return "date hidden" if any(pid in self.living for pid in people) else text
+
+    def distance(self, people: Iterable[str], text: str, vague: str) -> str:
+        """The time between two dates. Beside the date of a dead person it would give away the hidden date of a living one."""
+        return vague if any(pid in self.living for pid in people) else text
 
     def parent_pairs(self) -> Iterator[tuple[gm.Family, str, str, list[str]]]:
         """(family, parent, 'mother' or 'father', children) for every parent with children by birth."""
@@ -208,11 +238,11 @@ def birth_baptism(facts: Facts) -> Iterator[Finding]:
             continue
         gap = abs(baptism.ymd[0] - birth.ymd[0])
         dates = [birth.raw, baptism.raw]
-        born, baptised = (facts.when(person.id, d) for d in dates)
+        born, baptized = (facts.when(person.id, d) for d in dates)
         if gap:
             yield Finding(
                 "birth-baptism-year", "error", 88, [person.id], [],
-                f"{facts.show(person.id)}: birth ({born}) and baptism ({baptised}) have the same day and month, "
+                f"{facts.show(person.id)}: birth ({born}) and baptism ({baptized}) have the same day and month, "
                 f"{gap} year{'s' if gap != 1 else ''} apart. One year is probably a slip.", dates,
             )
         else:
@@ -223,7 +253,7 @@ def birth_baptism(facts: Facts) -> Iterator[Finding]:
 
 
 def late_baptism(facts: Facts) -> Iterator[Finding]:
-    """Before 1850 a child was baptised within days or a few weeks."""
+    """Before 1850 a child was baptized within days or a few weeks."""
     for person in facts.tree.people.values():
         birth, baptism = person.date("BIRT"), person.date("BAPM", "CHR")
         if not (birth and baptism and birth.ymd and baptism.ymd) or birth.ymd[0] >= 1850 or _same_anniversary(birth, baptism):
@@ -232,7 +262,7 @@ def late_baptism(facts: Facts) -> Iterator[Finding]:
         if days > LATE_BAPTISM_DAYS:
             yield Finding(
                 "late-baptism", "review", 52, [person.id], [],
-                f"{facts.show(person.id)} was baptised {days} days after the birth: {birth.raw} and {baptism.raw}.", [birth.raw, baptism.raw],
+                f"{facts.show(person.id)} was baptized {days} days after the birth: {birth.raw} and {baptism.raw}.", [birth.raw, baptism.raw],
             )
 
 
@@ -379,10 +409,11 @@ def parent_age(facts: Facts) -> Iterator[Finding]:
             most, least = _years(child.high - parent.low), _years(child.low - parent.high)
             if most < YOUNGEST[role] and most > -1000:
                 sure = child.high_sure and parent.low_sure and most < YOUNGEST_CERTAIN[role]
-                found.append((cid, child, f"at most {max(0, int(most))}" if most >= 0 else "not yet born", sure, YOUNGEST[role] - most))
+                age = facts.distance((pid, cid), f"at most {max(0, int(most))}", "too young") if most >= 0 else "not yet born"
+                found.append((cid, child, age, sure, YOUNGEST[role] - most))
             elif OLDEST[role] < least < 1000:
                 sure = child.low_sure and parent.high_sure and least > OLDEST_CERTAIN[role]
-                found.append((cid, child, f"at least {int(least)}", sure, least - OLDEST[role]))
+                found.append((cid, child, facts.distance((pid, cid), f"at least {int(least)}", "too old"), sure, least - OLDEST[role]))
         if found:
             dated = [c for c in children if facts.born(c)]
             details = "; ".join(f"{facts.show(cid)} ({facts.when(cid, child.text)}): {role} {age}" for cid, child, age, _, _ in found)
@@ -437,7 +468,7 @@ def births_too_far_apart(facts: Facts) -> Iterator[Finding]:
             yield Finding(
                 "births-too-far-apart", _level(sure), 87 if sure else 55, [mother, first[1], last[1]],
                 list(dict.fromkeys(f.id for c in (first[1], last[1]) for f in facts.homes[c])),
-                f"The children of {facts.show(mother)} were born over at least {int(span)} years: {facts.show(first[1])} "
+                f"The children of {facts.show(mother)} were born over {facts.distance((first[1], last[1]), f'at least {int(span)}', 'too many')} years: {facts.show(first[1])} "
                 f"({facts.when(first[1], first[0].text)}) to {facts.show(last[1])} ({facts.when(last[1], last[0].text)}).",
                 [first[0].text, last[0].text],
             )
@@ -452,7 +483,7 @@ def births_too_close(facts: Facts) -> Iterator[Finding]:
             birth, baptism = person.date("BIRT"), person.date("BAPM", "CHR")
             exact = birth if birth and birth.ymd else baptism if not birth and baptism and baptism.ymd else None
             if exact:
-                dated.append((exact.low, birth is exact, cid, ("born " if birth is exact else "baptised ") + exact.raw))
+                dated.append((exact.low, birth is exact, cid, ("born " if birth is exact else "baptized ") + exact.raw))
         dated.sort()
         for (day_a, sure_a, a, text_a), (day_b, sure_b, b, text_b) in zip(dated, dated[1:]):
             gap = day_b - day_a
@@ -463,7 +494,7 @@ def births_too_close(facts: Facts) -> Iterator[Finding]:
             homes = [f.id for f in facts.homes[a] if f in facts.homes[b]] or [f.id for f in (*facts.homes[a], *facts.homes[b])]
             yield Finding(
                 "births-too-close", level, 85 - gap // 6, [a, b, mother], list(dict.fromkeys(homes)),
-                f"{facts.show(a)} ({facts.when(a, text_a)}) and {facts.show(b)} ({facts.when(b, text_b)}) are {gap} days apart, "
+                f"{facts.show(a)} ({facts.when(a, text_a)}) and {facts.show(b)} ({facts.when(b, text_b)}) are {facts.distance((a, b), str(gap), 'too few')} days apart, "
                 f"but have one mother, {facts.show(mother)}.",
                 [text_a, text_b],
             )
@@ -480,10 +511,11 @@ def born_before_wedding(facts: Facts) -> Iterator[Finding]:
             years = int(_years(wedding.low - min(w.high for _, w in early)))
             details = "; ".join(f"{facts.show(c)} ({facts.when(c, w.text)})" for c, w in early)
             parents = [s for s in family.spouses if s in facts.tree.people]
+            how_long = facts.distance([c for c, _ in early] + parents, f"up to {years} year{'s' if years != 1 else ''} ", "")
             yield Finding(
                 "born-before-wedding", "review" if years >= 3 else "advice", 62 + min(10, years) if years >= 3 else 30, [c for c, _ in early] + parents, [family.id],
                 f"Wedding of {facts.show(*parents) or family.id} ({facts.wedding(family)}): {_share([c for c, _ in early], len(children))} came "
-                f"up to {years} year{'s' if years != 1 else ''} earlier: {details}.", [wedding.raw, *(w.text for _, w in early)],
+                f"{how_long}earlier: {details}.", [wedding.raw, *(w.text for _, w in early)],
             )
 
 
@@ -496,10 +528,11 @@ def born_long_after_wedding(facts: Facts) -> Iterator[Finding]:
             years = int(_years(max(w.low for _, w in late) - wedding.high))
             parents = [s for s in family.spouses if s in facts.tree.people]
             details = "; ".join(f"{facts.show(c)} ({facts.when(c, w.text)})" for c, w in late)
+            how_long = facts.distance([c for c, _ in late] + parents, f"up to {years}", "many")
             yield Finding(
                 "born-long-after-wedding", "review", 76, [c for c, _ in late] + parents, [family.id],
                 f"Wedding of {facts.show(*parents) or family.id} ({facts.wedding(family)}): {_share([c for c, _ in late], len(children))} came "
-                f"up to {years} years later: {details}.", [wedding.raw, *(w.text for _, w in late)],
+                f"{how_long} years later: {details}.", [wedding.raw, *(w.text for _, w in late)],
             )
 
 
@@ -739,10 +772,15 @@ def _clash(a: Window | None, b: Window | None, years: int) -> bool:
 
 def may_be_one(facts: Facts, a: str, b: str, *, years: int = 2) -> bool:
     """False when sex, by-names or dates show two different people. `years` is how far the dates may lie apart."""
-    pa, pb = facts.tree.people[a], facts.tree.people[b]
-    if {pa.sex, pb.sex} == {"M", "F"} or pa.key.marks != pb.key.marks and pa.key.marks and pb.key.marks:
+    if _told_apart(facts, a, b):
         return False
     return not _clash(facts.born(a), facts.born(b), years) and not _clash(facts.died(a), facts.died(b), years)
+
+
+def _told_apart(facts: Facts, a: str, b: str) -> bool:
+    """A man and a woman, or "the elder" and "the younger"."""
+    pa, pb = facts.tree.people[a], facts.tree.people[b]
+    return {pa.sex, pb.sex} == {"M", "F"} or bool(pa.key.marks and pb.key.marks and pa.key.marks != pb.key.marks)
 
 
 def outlived(facts: Facts, a: str, b: str) -> bool:
@@ -773,16 +811,18 @@ def _same_couple(facts: Facts, a: gm.Family, b: gm.Family) -> bool:
     return True
 
 
+def _couples(facts: Facts) -> list[gm.Family]:
+    """Families with exactly one husband and one wife who both have a record."""
+    people = facts.tree.people
+    return [f for f in facts.tree.families.values() if len(f.husbands) == len(f.wives) == 1 and f.husbands[0] in people and f.wives[0] in people]
+
+
 def _couple_groups(facts: Facts) -> Iterator[tuple[bool, list[gm.Family]]]:
     """(same people?, families) for every couple that stands more than once."""
     tree = facts.tree
-    couples = [
-        f for f in tree.families.values()
-        if len(f.husbands) == 1 and len(f.wives) == 1 and f.husbands[0] in tree.people and f.wives[0] in tree.people
-    ]
     by_id: dict[tuple, list[gm.Family]] = defaultdict(list)
     by_name: dict[tuple, list[gm.Family]] = defaultdict(list)
-    for family in couples:
+    for family in _couples(facts):
         husband, wife = (tree.people[p].key for p in (family.husbands[0], family.wives[0]))
         by_id[(family.husbands[0], family.wives[0])].append(family)
         if husband.usable and wife.usable:
@@ -819,7 +859,7 @@ def duplicate_couple(facts: Facts) -> Iterator[Finding]:
         lead = "The same two people" if same_ids else "Couples with the same names"
         yield Finding(
             "duplicate-couple", "review", score, people, [f.id for f in families],
-            f"{lead} stand as {len(families)} families: {details}: {facts.show(*people)}. Never merge automatically.", weddings,
+            f"{lead} stand as {len(families)} families: {details}: {facts.show(*people, alike=people)}. Never merge automatically.", weddings,
         )
 
 
@@ -835,7 +875,7 @@ _SAME_EVENT = ((41, "birth", ("BIRT",)), (41, "baptism", ("BAPM", "CHR")), (39, 
 
 
 def _look_alikes(facts: Facts, namesakes: list[str], same_name: bool) -> Iterator[tuple[int, str, str, list[str]]]:
-    """(score, what, value, people) for people of one name who share an exact date or the names of both parents."""
+    """(score, what, value, people) for people of one name who share an exact date, the names of both parents, or parents and the name of a partner."""
     def one(a: str, b: str) -> bool:
         if not may_be_one(facts, a, b) or close_kin(facts, a, b):
             return False
@@ -860,6 +900,19 @@ def _look_alikes(facts: Facts, namesakes: list[str], same_name: bool) -> Iterato
             by_parents[names].append(pid)
     for names, people in by_parents.items():
         yield from ((31, "names of both parents", names, group) for group in _clusters(people, apart))
+    by_partner: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for pid in namesakes:
+        for home in facts.homes[pid]:
+            for name in _partner_names(facts, pid):
+                by_partner[(home.id, name)].append(pid)
+    for (_, name), people in by_partner.items():
+        groups = _clusters(people, lambda a, b: _one_name(facts, a, b) and not outlived(facts, a, b))
+        yield from ((40, "parents, with a husband or wife of one name", name, group) for group in groups)
+
+
+def _partner_names(facts: Facts, pid: str) -> set[str]:
+    keys = [facts.tree.people[s].key for f in facts.marriages[pid] for s in f.spouses if s != pid and s in facts.tree.people]
+    return {key.full for key in keys if key.usable}
 
 
 def _first_names(facts: Facts, ids: Iterable[str]) -> set[str]:
@@ -904,7 +957,10 @@ def _namesakes(facts: Facts) -> Iterator[tuple[list[str], bool]]:
 
 
 def duplicate_person(facts: Facts) -> Iterator[Finding]:
-    """The same name and exact date, or the same name and parents. With another surname the relatives must have the same names too."""
+    """The same name and exact date, or the same name and parents. With another surname the relatives must have the same names too.
+
+    Brothers and sisters of one name are common, so they also need a husband or wife of one name.
+    """
     found = list(_repeated_people(facts))
     groups: dict[str, list[set[str]]] = defaultdict(list)
     for finding in found:
@@ -914,19 +970,21 @@ def duplicate_person(facts: Facts) -> Iterator[Finding]:
 
 
 def _repeated_people(facts: Facts) -> Iterator[Finding]:
-    done = _covered_by_couples(facts)
+    """Leaves out groups of which `one-person-other-parents` or `copies-differ` says more."""
+    groups = [group for pairs in (_other_parents(facts), _unlike_copies(facts)) for group, _ in _joined(pairs)]
+    done = _covered_by_couples(facts) | {tuple(sorted(pair)) for group in groups for pair in combinations(group, 2)}
     for namesakes, same_name in _namesakes(facts):
         for score, what, value, people in _look_alikes(facts, namesakes, same_name):
             pairs = {tuple(sorted(pair)) for pair in combinations(people, 2)}
             if pairs <= done:
                 continue
             done |= pairs
-            shown = f" ({facts.when(people[0], value)})" if what.endswith("date") else ""
+            shown = f" ({facts.day(people, value)})" if what.endswith("date") else ""
             share = ["the name"] if same_name else ["the first name", _relatives_of_one_name(facts, people[0], people[1])]
             *most, last = dict.fromkeys([*share, f"the {what}{shown}"])
             yield Finding(
                 "duplicate-person", "review", score if same_name else score - 5, people, [],
-                f"{facts.show(*people)} may be one person entered {'twice' if len(people) == 2 else f'{len(people)} times'}: "
+                f"{facts.show(*people, alike=people)} may be one person entered {'twice' if len(people) == 2 else f'{len(people)} times'}: "
                 f"they share {', '.join(most)} and {last}. Never merge automatically.", [what, value],
             )
 
@@ -959,7 +1017,7 @@ def same_name_children(facts: Facts) -> Iterator[Finding]:
                     grown, other = (elder, younger) if facts.marriages[elder] else (younger, elder)
                     yield Finding(
                         "same-name-children", "review", 42, [grown, other], [family.id],
-                        f"{facts.show(elder)} ({facts.when(elder, facts.born(elder).text)}) and {facts.show(younger)} "
+                        f"{facts.show(elder, alike=(elder, younger))} ({facts.when(elder, facts.born(elder).text)}) and {facts.show(younger, alike=(elder, younger))} "
                         f"({facts.when(younger, facts.born(younger).text)}) are children of one couple, and nothing shows that the elder died first. "
                         f"The husband, wife or children stand with {grown}: which of the two grew up?",
                         [facts.born(elder).text, facts.born(younger).text],
@@ -980,6 +1038,293 @@ def _may_be_confused(facts: Facts, elder: str, younger: str) -> bool:
 def close_kin(facts: Facts, a: str, b: str) -> bool:
     """Parent and child or husband and wife are never one person."""
     return any(b in f.spouses or b in f.children for f in facts.marriages[a]) or any(a in f.children for f in facts.marriages[b])
+
+
+# --------------------------------------------------------------------------------------
+# Cards of one name that contradict each other
+# --------------------------------------------------------------------------------------
+
+_Pairs = dict[tuple[str, str], list]
+
+
+def _one_name(facts: Facts, a: str, b: str) -> bool:
+    """One full name, or one first name and every surname of one card also on the other."""
+    ka, kb = facts.tree.people[a].key, facts.tree.people[b].key
+    return not _told_apart(facts, a, b) and (ka.full == kb.full or ka.first == kb.first and _one_name_fits_the_other(ka, kb))
+
+
+def _exact_days(person: gm.Person) -> dict[str, gm.DateValue]:
+    days = {what: person.date(*tags) for _, what, tags in _SAME_EVENT}
+    return {what: value for what, value in days.items() if value and value.ymd}
+
+
+def _one_name_one_day(facts: Facts) -> Iterator[tuple[str, str, str]]:
+    days: dict[tuple, list[str]] = defaultdict(list)
+    for person in facts.tree.people.values():
+        for what, value in _exact_days(person).items() if person.key.usable else ():
+            days[(person.key.first, what, value.ymd)].append(person.id)
+    for (_, what, _), people in days.items():
+        yield from ((what, a, b) for a, b in combinations(people, 2) if _one_name(facts, a, b) and not close_kin(facts, a, b))
+
+
+def _joined(pairs: _Pairs) -> Iterator[tuple[list[str], list]]:
+    """Pairs that share a member become one group with everything that is said of them, so that one mistake is reported once."""
+    group: dict[str, dict[str, None]] = {}
+    for pair in pairs:
+        members = dict.fromkeys(m for p in pair for m in group.get(p, (p,)))
+        group.update(dict.fromkeys(members, members))
+    for members in {id(members): members for members in group.values()}.values():
+        yield list(members), list(dict.fromkeys(item for pair, items in pairs.items() if pair[0] in members for item in items))
+
+
+def _shared_day(facts: Facts, group: list[str]) -> tuple[str, str]:
+    """("birth", "3 MAY 1750") for the first exact day that two people of the group have in common."""
+    what, pid = next((what, a) for what, a, b in facts.one_day if a in group and b in group)
+    return what, _exact_days(facts.tree.people[pid])[what].raw
+
+
+def _parent_ids(facts: Facts, pid: str, role: str) -> list[str]:
+    return [parent for family in facts.homes[pid] for parent, r in facts.tree.parents_in(family) if r == role]
+
+
+def _other_first_name(facts: Facts, people: list[str], others: list[str]) -> bool:
+    """Both sides are known and no first name of one fits the other. Two spellings of one name are one name."""
+    keys = facts.tree.people
+    answers = [gm.same_first_name(keys[a].key, keys[b].key) for a in people for b in others]
+    return bool(answers) and all(answer is False for answer in answers)
+
+
+def _other_parents(facts: Facts) -> _Pairs:
+    """Pairs that may be one person, with "father" or "mother" where the two cards disagree."""
+    out: _Pairs = {}
+    for _, a, b in facts.one_day:
+        if may_be_one(facts, a, b):
+            roles = [r for r in ("father", "mother") if _other_first_name(facts, _parent_ids(facts, a, r), _parent_ids(facts, b, r))]
+            if roles:
+                out[(a, b)] = roles
+    return out
+
+
+def one_person_other_parents(facts: Facts) -> Iterator[Finding]:
+    """One name and one exact day, but another father or mother."""
+    for group, roles in _joined(_other_parents(facts)):
+        what, day = _shared_day(facts, group)
+        parents = " and not the same ".join(f"{role} ({facts.show(*dict.fromkeys(i for p in group for i in _parent_ids(facts, p, role)))})" for role in sorted(roles))
+        yield Finding(
+            "one-person-other-parents", "review", 86, group, list(dict.fromkeys(f.id for p in group for f in facts.homes[p])),
+            f"{facts.show(*group, alike=group)} have one name and one {what} date ({facts.day(group, day)}), but not the same {parents}. "
+            f"Probably this is one person, and one link is wrong. Read the act of that day and take the parents from it.", [what, day, *sorted(roles)],
+        )
+
+
+def _one_household(facts: Facts, a: str, b: str) -> bool:
+    return any(family in facts.homes[b] for family in facts.homes[a])
+
+
+def one_day_two_lives(facts: Facts) -> Iterator[Finding]:
+    """One name and one exact day of death, but births years apart, or the other way round.
+
+    Inside one family `same-date-relatives` speaks, and `copies-differ` where only one part of the other date differs.
+    """
+    slips = _unlike_copies(facts)
+    pairs: _Pairs = {}
+    for what, a, b in facts.one_day:
+        if not (may_be_one(facts, a, b) or _one_household(facts, a, b) or (a, b) in slips):
+            ends = "births" if _clash(facts.born(a), facts.born(b), 2) else "deaths"
+            pairs.setdefault((a, b), []).append((what, _exact_days(facts.tree.people[a])[what].raw, ends))
+    for group, said in _joined(pairs):
+        what, day, ends = said[0]
+        known = [w for p in group if (w := facts.born(p) if ends == "births" else facts.died(p)) and not w.held]
+        gap = max(int(_years(max(x.low - y.high, y.low - x.high))) for x, y in combinations(known, 2))
+        yield Finding(
+            "one-day-two-lives", "review", 80, group, [],
+            f"{facts.show(*group, alike=group)} have one name and one {what} date ({facts.day(group, day)}), but the {ends} lie at least {gap} years apart "
+            f"({facts.day(group, listed(dict.fromkeys(w.text for w in known)))}). Either this is one person and one date is wrong, or the date was copied "
+            f"from one card to the other. Read the act of that day and see whom it names.", [what, day, *(w.text for w in known)],
+        )
+
+
+def _nearly_one_day(items: Iterable[tuple[tuple[int, int, int], str]]) -> Iterator[tuple[str, str, str]]:
+    """(part, a, b) for two exact dates that differ in the year, the month or the day only."""
+    alike: dict[tuple, list[tuple[int, str]]] = defaultdict(list)
+    for ymd, item in items:
+        for i, part in enumerate(("year", "month", "day")):
+            alike[(part, *ymd[:i], *ymd[i + 1:])].append((ymd[i], item))
+    for (part, *_), found in alike.items():
+        yield from ((part, a, b) for (x, a), (y, b) in combinations(found, 2) if x != y)
+
+
+def _names_of_relatives(facts: Facts, pid: str) -> set[tuple[str, ...]]:
+    """The first names of both parents, and the full name of each husband or wife."""
+    people = facts.tree.people
+    names = set()
+    for family in facts.homes[pid]:
+        keys = {role: people[p].key for p, role in facts.tree.parents_in(family)}
+        if len(keys) == 2 and all(k.usable for k in keys.values()):
+            names.add((keys["father"].first, keys["mother"].first))
+    return names | {(name,) for name in _partner_names(facts, pid)}
+
+
+def _unlike_copies(facts: Facts) -> _Pairs:
+    """Pairs of one full name with relatives of one name, and ("year", "birth") for a date that differs in one part only."""
+    alike: dict[tuple, list[tuple[tuple, str]]] = defaultdict(list)
+    for person in facts.tree.people.values():
+        for relatives in _names_of_relatives(facts, person.id) if person.key.usable else ():
+            for what, value in _exact_days(person).items():
+                alike[(person.key.full, relatives, what)].append((value.ymd, person.id))
+    out: _Pairs = {}
+    for (_, _, what), items in alike.items():
+        for part, a, b in _nearly_one_day(items):
+            if not (_told_apart(facts, a, b) or _one_household(facts, a, b) or close_kin(facts, a, b)):
+                out.setdefault((a, b), []).append((part, what))
+    return out
+
+
+def _slips(said: list[tuple[str, str]], days: Callable[[str], Iterable[str]]) -> str:
+    """"another year of birth (3 APR 1860 and 3 APR 1861)" for each event that differs."""
+    kinds = dict.fromkeys(what for _, what in said)
+    return " and ".join(f"another {' or '.join(part for part, w in said if w == what)} of {what} ({listed(dict.fromkeys(days(what)))})" for what in kinds)
+
+
+def copies_differ(facts: Facts) -> Iterator[Finding]:
+    """Two cards of one person, or two families of one couple, with an exact date that differs in one part only."""
+    for group, said in _joined(_unlike_copies(facts)):
+        def days(what: str) -> list[str]:
+            return [d[what].raw for p in group if what in (d := _exact_days(facts.tree.people[p]))]
+        yield Finding(
+            "copies-differ", "review", 78, group, [],
+            f"{facts.show(*group, alike=group)} have one name and relatives of one name, but {_slips(said, lambda what: [facts.day(group, d) for d in days(what)])}. "
+            f"Probably this is one person. Look at the act, then correct every card.", [f"{what} {day}" for _, what in said for day in days(what)],
+        )
+    yield from _unlike_weddings(facts)
+
+
+def _parent_and_child(facts: Facts, a: gm.Family, b: gm.Family) -> bool:
+    return any(c in b.spouses for c in a.children) or any(c in a.spouses for c in b.children)
+
+
+def _unlike_weddings(facts: Facts) -> Iterator[Finding]:
+    tree = facts.tree
+    couples: dict[tuple, list[tuple[tuple, str]]] = defaultdict(list)
+    for family in _couples(facts):
+        day, keys = family.date("MARR"), [tree.people[p].key for p in family.spouses]
+        if day and day.ymd and all(k.usable for k in keys):
+            couples[tuple(k.full for k in keys)].append((day.ymd, family.id))
+    pairs: _Pairs = {}
+    for items in couples.values():
+        for part, a, b in _nearly_one_day(items):
+            one, other = tree.families[a], tree.families[b]
+            if not (_parent_and_child(facts, one, other) or any(_told_apart(facts, x, y) for x, y in zip(one.spouses, other.spouses))):
+                pairs[(a, b)] = [(part, "the wedding")]
+    for group, said in _joined(pairs):
+        families = [tree.families[f] for f in group]
+        people = list(dict.fromkeys(p for f in families for p in f.spouses))
+        yield Finding(
+            "copies-differ", "review", 78, people, group,
+            f"{listed(group)} are couples of the same names, but have {_slips(said, lambda _: [facts.day(people, f.date('MARR').raw) for f in families])}: "
+            f"{facts.show(*people, alike=people)}. Probably this is one wedding. Look at the act, then correct every family.", [f.date("MARR").raw for f in families],
+        )
+
+
+def one_wedding_two_partners(facts: Facts) -> Iterator[Finding]:
+    """One exact wedding day and one name of the husband, but wives with other first names, or the other way round."""
+    tree = facts.tree
+    for role, other in (("husband", "wife"), ("wife", "husband")):
+        days: dict[tuple, list[gm.Family]] = defaultdict(list)
+        for family in _couples(facts):
+            day, key = family.date("MARR"), tree.people[_half(family, role)].key
+            if day and day.ymd and key.usable:
+                days[(key.full, day.ymd)].append(family)
+        pairs: _Pairs = {(a.id, b.id): [] for group in days.values() for a, b in combinations(group, 2) if _two_partners(facts, a, b, role, other)}
+        for group, _ in _joined(pairs):
+            families = [tree.families[f] for f in group]
+            same, partners = ([_half(f, r) for f in families] for r in (role, other))
+            people = list(dict.fromkeys([*same, *partners]))
+            yield Finding(
+                "one-wedding-two-partners", "review", 84, people, group,
+                f"{listed(group)} have one wedding day ({facts.day(people, families[0].date('MARR').raw)}). The {role} has the same name in each family "
+                f"({facts.show(*dict.fromkeys(same), alike=same)}), the {other} has not ({facts.show(*dict.fromkeys(partners))}). Probably the day of one wedding was copied, or a first name is wrong. "
+                f"Read the act of that day and keep the date only on the couple that it names.", [families[0].date("MARR").raw],
+            )
+
+
+def card(facts: Facts, pid: str, alike: Iterable[str] = ()) -> str:
+    """A person with dates, parents and husband or wife, so that two cards can be compared."""
+    if any(p in facts.living for p in (pid, *alike)):
+        return facts.show(pid, alike=alike)
+    people = facts.tree.people
+    parents = [p for f in facts.homes[pid] for p in f.spouses if p in people]
+    partners = [p for f in facts.marriages[pid] for p in f.spouses if p != pid and p in people]
+    parts = [w.text for w in (facts.born(pid), facts.died(pid)) if w]
+    parts += [f"child of {facts.show(*parents)}"] * bool(parents) + [f"married to {facts.show(*partners)}"] * bool(partners)
+    return f"{facts.show(pid)} ({', '.join(parts) or 'no dates, no relatives'})"
+
+
+def old_date_on_a_namesake(old: Facts, new: Facts) -> Iterator[Finding]:
+    """For `before write`: an exact date was changed on one card, and another card of the same name has kept it.
+
+    The tree does not show who is right. The other card may be a second card of this person, or the true owner of the date.
+    """
+    marks: list[tuple[tuple, bool, str]] = []
+    for person in new.tree.people.values():
+        before, now = old.tree.people.get(person.id), _exact_days(person)
+        for what, day in _exact_days(before).items() if before and person.key.usable else ():
+            marks.append(((person.key.first, what, day.ymd), what in now and now[what].ymd == day.ymd, person.id))
+    for (_, what, _), changed, kept in _changed_and_kept(marks, lambda a, b: _one_name(new, a, b) and not close_kin(new, a, b)):
+        people, day = [*changed, *kept], _exact_days(old.tree.people[changed[0]])[what].raw
+        first, second = (listed(card(new, p, people) for p in ids) for ids in (changed, kept))
+        yield Finding(
+            "old-date-on-a-namesake", "review", 88, people, [],
+            f"You changed the {what} date of {first}, but {second} still {'has' if len(kept) == 1 else 'have'} the old one ({new.day(people, day)}). "
+            f"Is it the same person? Then correct every card. If the date belongs to {listed(kept)}, say so in the note.", [what, day],
+        )
+    yield from _old_wedding_on_a_namesake(old, new)
+
+
+def _old_wedding_on_a_namesake(old: Facts, new: Facts) -> Iterator[Finding]:
+    families = new.tree.families
+    marks: list[tuple[tuple, bool, str]] = []
+    for family in _couples(new):
+        before, now, keys = old.tree.families.get(family.id), family.date("MARR"), [new.tree.people[p].key for p in family.spouses]
+        day = before.date("MARR") if before and all(k.usable for k in keys) else None
+        if day and day.ymd:
+            marks.append(((*(k.full for k in keys), day.ymd), bool(now and now.ymd == day.ymd), family.id))
+    for _, changed, kept in _changed_and_kept(marks, lambda a, b: not _parent_and_child(new, families[a], families[b])):
+        people, day = [p for f in (*changed, *kept) for p in families[f].spouses], old.tree.families[changed[0]].date("MARR").raw
+        shown = {f: f"{f} ({new.show(*families[f].spouses, alike=people)})" for f in (*changed, *kept)}
+        yield Finding(
+            "old-date-on-a-namesake", "review", 88, list(dict.fromkeys(people)), [*changed, *kept],
+            f"You changed the wedding day of {listed(shown[f] for f in changed)}, but {listed(shown[f] for f in kept)}, a couple of the same names, "
+            f"still {'has' if len(kept) == 1 else 'have'} the old one ({new.day(people, day)}). Is it the same couple? Then correct every family. "
+            f"If the date belongs to {listed(kept)}, say so in the note.", [day],
+        )
+
+
+def _changed_and_kept(marks: Iterable[tuple[tuple, bool, str]], one: Callable[[str, str], bool]) -> Iterator[tuple[tuple, list[str], list[str]]]:
+    """(key, records that lost this date, records of the same name that still have it), from (key, kept?, record)."""
+    changed: dict[tuple, list[str]] = defaultdict(list)
+    kept: dict[tuple, list[str]] = defaultdict(list)
+    for key, same, record in marks:
+        (kept if same else changed)[key].append(record)
+    for key, records in changed.items():
+        groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
+        for record in records:
+            groups[tuple(other for other in kept[key] if one(record, other))].append(record)
+        yield from ((key, lost, list(others)) for others, lost in groups.items() if others)
+
+
+def _half(family: gm.Family, role: str) -> str:
+    return (family.husbands if role == "husband" else family.wives)[0]
+
+
+def _two_partners(facts: Facts, a: gm.Family, b: gm.Family, role: str, other: str) -> bool:
+    """False for two grooms of one name with other parents, who can have married on one day, and for parent and child, where `wedding-date-copied` speaks."""
+    one, two = _half(a, role), _half(b, role)
+    strangers = any(_other_first_name(facts, _parent_ids(facts, one, r), _parent_ids(facts, two, r)) for r in ("father", "mother"))
+    return (
+        _other_first_name(facts, [_half(a, other)], [_half(b, other)]) and not strangers
+        and not _told_apart(facts, one, two) and not _parent_and_child(facts, a, b)
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -1010,6 +1355,21 @@ def named_relatives(facts: Facts) -> Iterator[Finding]:
                 found[relation].extend(items)
         for relation, items in found.items():
             yield _named_finding(facts, person, linked, relation, items)
+
+
+def given_up_date(facts: Facts) -> Iterator[Finding]:
+    """A date that still stands although a note or a source of the same card gives it up."""
+    import given_up as gu  # it reads dates with same_facts, which needs this module
+
+    for step in gu.still_standing(facts.tree):
+        if any(pid in facts.living for pid in step.people):
+            continue
+        homes = [step.owner] if step.owner in facts.tree.families else []
+        who = f"The family {step.owner} ({facts.show(*step.people)})" if homes else facts.show(step.owner)
+        yield Finding(
+            "given-up-date", "review", 72, list(step.people), homes,
+            f"{who} still has the {step.event} {step.date}, but the note or source of this card gives that date up: \"{step.note}\"", [step.event, step.date],
+        )
 
 
 def _linked(facts: Facts, person: gm.Person) -> dict[str, list[str]]:
@@ -1066,6 +1426,298 @@ def _named_finding(facts: Facts, person: gm.Person, linked: dict, relation: str,
 
 
 # --------------------------------------------------------------------------------------
+# Names, sex, numbers and short fields
+# --------------------------------------------------------------------------------------
+
+def name_and_sex(facts: Facts) -> Iterator[Finding]:
+    """A first name that nearly always belongs to the other sex. Two such people in one couple have probably changed places."""
+    people, usual, seen = facts.tree.people, _sexes(facts.tree), set()
+
+    def odd(pid: str) -> bool:
+        person = people[pid]
+        return person.key.usable and person.sex in ("M", "F") and usual.get(person.key.first, "") not in ("", person.sex)
+
+    for pid, person in people.items():
+        if pid in seen or not odd(pid):
+            continue
+        families = facts.marriages[pid]
+        other = next((s for f in families for s in f.spouses if s != pid and s in people and people[s].sex != person.sex and odd(s)), "")
+        seen |= {pid, other}
+        sex = "a man" if person.sex == "M" else "a woman"
+        if other:
+            text = (f"{facts.show(pid)} is recorded as {sex} and {facts.show(other)} as {'a woman' if person.sex == 'M' else 'a man'}, but in this tree both first names "
+                    "nearly always belong to the other sex. Husband and wife have probably changed places. Correct both.")
+        else:
+            text = (f"{facts.show(pid)} is recorded as {sex}, but in this tree the first name nearly always belongs to {'a woman' if person.sex == 'M' else 'a man'}. "
+                    "Read the act, then correct the sex or the name.")
+        yield Finding("name-and-sex", "review", 79, [pid, other] if other else [pid], [f.id for f in families], text, [person.sex, person.key.first])
+
+
+def _all_texts(tree: gm.Tree) -> Iterator[tuple[str, str]]:
+    """(record, text) for every note, quotation and title of a person, a family or a source."""
+    for record in (*tree.people.values(), *tree.families.values()):
+        yield from ((record.id, text) for text in record.texts)
+    yield from tree.sources.items()
+
+
+def number_and_name(facts: Facts) -> Iterator[Finding]:
+    """A record number in a text, beside the name of somebody else. A number without a record is only advice."""
+    tree, firsts = facts.tree, _sexes(facts.tree)
+    kinds = {re.sub(r"\d", "", pid) for pid in tree.people}
+    others = {*tree.families, *tree.sources, *tree.notes}
+    said: dict[tuple[str, str], tuple[str, dict[str, None]]] = {}
+    for place, text in _all_texts(tree):
+        for pid, name in tf.numbered_names(text):
+            first = gm.name_key(name).first
+            if first in firsts and pid not in others and re.sub(r"\d", "", pid) in kinds:
+                said.setdefault((pid, first), (name, {}))[1][place] = None
+    for (pid, first), (name, places) in said.items():
+        shown = "another name" if _maybe_a_living_name(facts, pid, name) else f"\"{name}\""
+        where = listed([*places][:3] + [f"{len(places) - 3} more"] * (len(places) > 3))
+        people, families = [p for p in places if p in tree.people and p != pid][:3], [f for f in places if f in tree.families][:3]
+        if pid not in tree.people:
+            yield Finding("number-and-name", "advice", 18, people, families, f"{pid} ({shown}) in {where} is no record of this tree. Write the number that this person has now.", [pid, first])
+            continue
+        person = tree.people[pid]
+        own = [*person.names, *(value for tag, value in person.fields if tag in ("NICK", "_AKA"))]
+        fits = [gm.same_first_name(gm.name_key(name), gm.name_key(n)) for n in own]
+        if False in fits and True not in fits:
+            yield Finding(
+                "number-and-name", "review", 72, [pid, *people], families,
+                f"The text in {where} calls {pid} {shown}, but this record is {facts.show(pid)}. The number or the name is wrong, or an old name was left behind. Correct the text.",
+                [pid, first],
+            )
+
+
+def _maybe_a_living_name(facts: Facts, pid: str, name: str) -> bool:
+    """The number or the name belongs to somebody who may be living."""
+    key = gm.name_key(name)
+    living = [facts.tree.people[p].key for p in facts.living]
+    return pid in facts.living or any(k.full == key.full or len(key.words) > 2 and k.first == key.first and set(key.words) <= set(k.words) for k in living)
+
+
+_NAME_FIELDS = frozenset({"NAME", "GIVN", "SURN", "NICK", "NPFX", "NSFX", "_MARNM", "_AKA"})
+_GREAT = r"(?:bis|tris|tetr|tatar|pent|hex)"
+_KIN_WORD = re.compile(
+    rf"\b(?:{_GREAT}?av[ôó]s?|{_GREAT}avos?|mãe|cunhad[oa]|sogr[oa]|aunt|uncle|grand(?:father|mother|pa|ma|son|daughter|parents?)|great[ -]?(?:grand\w+|aunt|uncle)|"
+    r"\d+\s*(?:st|nd|rd|th|x|[ºªoa])?[\s.-]*(?:great\b|av[oôó]s?|cousin)|(?:pai|father|mother|wife|husband|widow|marido|esposa|mulher)(?=\s+(?:de|do|da|of)\b))(?!\w)", re.IGNORECASE)
+# These can also be a name ("Tia", "Mae") or a title, so they count only behind the name or in brackets.
+_KIN_WORD_BESIDE = re.compile(r"\b(?:pai|mae|ti[oa]|marido|esposa|mulher|cousin|husband|wife|nephew|niece)\b", re.IGNORECASE)
+_BRACKETS = re.compile(r"\([^)]*\)?|\[[^\]]*\]?")
+
+
+def relative_word_in_name(facts: Facts) -> Iterator[Finding]:
+    """"8th great-grandfather" in a name is true for one reader only. Most such words stand below NAME, in the suffix."""
+    for person in facts.tree.people.values():
+        words = {}
+        for tag, value in person.fields if not person.key.nobody else ():
+            if tag in _NAME_FIELDS:
+                value = unicodedata.normalize("NFC", value)
+                beside = value if tag in ("NSFX", "_MARNM") else " ".join(_BRACKETS.findall(value))
+                words |= dict.fromkeys(m[0].lower() for m in (*_KIN_WORD.finditer(value), *_KIN_WORD_BESIDE.finditer(beside)))
+        if words:
+            quoted = listed(f"\"{word}\"" for word in words)
+            yield Finding(
+                "relative-word-in-name", "advice", 22, [person.id], [],
+                f"{facts.show(person.id)}: the name holds {quoted}. That says only what this person is to somebody else. Move it to a note.", [*words],
+            )
+
+
+_NOT_A_FEW_WORDS = re.compile(
+    r"\.(?:jpe?g|jp2|tiff?|png|pdf|gif|bmp)\b|\bhttps?:|\bwww\.|(?:\b|_)m\d{3,5}\b|\bf\.\s?\d|\b(?:fls?|fol(?:io|ha)?s?)\b\.?\s*\d|\bpp?\.\s*\d", re.IGNORECASE)
+
+
+def junk_in_field(facts: Facts) -> Iterator[Finding]:
+    """A file name, a web address, a shelf code or a page number in a field for a name, a place or a cause."""
+    tree = facts.tree
+    owners = [(p.fields, [p.id], []) for p in tree.people.values()]
+    owners += [(f.fields, [s for s in f.spouses if s in tree.people], [f.id]) for f in tree.families.values()]
+    for fields, people, families in owners:
+        found = {tag: value for tag, value in fields if _NOT_A_FEW_WORDS.search(value) or any(len(code) > 2 for code in vl.register_codes(value))}
+        if found:
+            hidden = any(p in facts.living for p in people)
+            shown = listed(tag if hidden else f"{tag} (\"{value[:60]}\")" for tag, value in found.items())
+            yield Finding(
+                "junk-in-field", "advice", 24, people, families,
+                f"{listed(families) or facts.show(*people)}: {shown} {'holds' if len(found) == 1 else 'hold'} a file name, a web address, a shelf code or a page number. Move it to the source.",
+                [f"{tag} {value}" for tag, value in found.items()],
+            )
+
+
+# --------------------------------------------------------------------------------------
+# Acts that a record cites
+# --------------------------------------------------------------------------------------
+
+_BORN_THAT_DAY = re.compile(
+    r"\bborn and bapti[sz]ed\b|\bbapti[sz]ed (?:on )?the same day\b|\bnasc\w+ e (?:foi )?bap?ti[sz]ad|\bnasc\w+ n?o (?:mesmo|dito|proprio) dia\b|\bbap?ti[sz]ad[oa] no mesmo dia\b",
+    re.IGNORECASE)
+
+
+def birth_from_baptism(facts: Facts) -> Iterator[Finding]:
+    """No exact baptism, and the birth has the day of a cited baptism. Where both stand in the tree, `birth-is-baptism` speaks."""
+    tree = facts.tree
+    for person in tree.people.values():
+        birth, baptism = person.date("BIRT"), person.date("BAPM", "CHR")
+        if not birth or not birth.ymd or baptism and baptism.ymd:
+            continue
+        cited = [s for s in person.sources if tf.kinds_of_act(tree.titles.get(s, "")) == {"baptism"} and birth.ymd in tf.exact_days(tree.titles[s])]
+        noted = any(birth.ymd in tf.baptism_days(text) for text in person.texts)
+        if (cited or noted) and not any(_BORN_THAT_DAY.search(gm.strip_accents(t)) for t in (*person.texts, *(tree.sources.get(s, "") for s in cited))):
+            where = f"the baptism in its source {listed(cited)}" if cited else "the baptism in its note"
+            yield Finding(
+                "birth-from-baptism", "review", 68, [person.id], [],
+                f"{facts.show(person.id)}: the birth has the day of {where} ({facts.when(person.id, birth.raw)}). "
+                f"Read the act for the day of birth, and enter the baptism with its own day.", [birth.raw, *cited],
+            )
+
+
+def title_date(facts: Facts) -> Iterator[Finding]:
+    """The title of a source names these people, one kind of act and one day, and exactly one part of the day differs from the event."""
+    tree = facts.tree
+    owners = [([p.id], [], p.sources, _exact_days(p)) for p in tree.people.values()]
+    owners += [([s for s in f.spouses if s in tree.people], [f.id], f.sources, {"wedding": d}) for f in tree.families.values() if (d := f.date("MARR")) and d.ymd]
+    for people, families, sources, days in owners:
+        firsts = {tree.people[p].key.first for p in people} - {""}
+        titles = {s: tree.titles[s] for s in sources if tree.titles.get(s)} if firsts else {}
+        for what, day in days.items():
+            if any({day.ymd, (0, *day.ymd[1:])} & tf.exact_days(title) for title in titles.values()):
+                continue  # a title has the day of the event
+            for source, title in titles.items():
+                written = tf.exact_days(title)
+                part = _other_part(what, day.ymd, written)
+                if part and tf.kinds_of_act(title) == {what} and firsts <= tf.capital_words(title):
+                    dates = facts.day(people, f"{day.raw} and {tf.shown(*written)}")
+                    yield Finding(
+                        "title-date", "review", 60, people, families,
+                        f"The {what} of {facts.show(*people)} and the title of its source {source} have another {part} ({dates}). "
+                        f"Open the page and correct what is wrong: the date, the title or the source.", [what, day.raw, source, part],
+                    )
+
+
+def source_twice(facts: Facts) -> Iterator[Finding]:
+    """Two sources whose titles name one book, one page, the same days, one kind of act and the same people."""
+    tree, known = facts.tree, _sexes(facts.tree)
+    citing: dict[str, set[str]] = defaultdict(set)
+    for record in (*tree.people.values(), *tree.families.values()):
+        for source in record.sources:
+            citing[source].add(record.id)
+    acts: dict[tuple, list[tuple]] = defaultdict(list)
+    for source, title in tree.titles.items():
+        place, days, kinds = tf.book_and_pages(title), tf.exact_days(title), tf.kinds_of_act(title)
+        if place and days and kinds:
+            acts[(place[0], days)].append((source, place[1], kinds, [name for name in tf.names_in_order(title) if name in known]))
+    pairs: _Pairs = {}
+    for items in acts.values():
+        for (a, page, kind, names), (b, other_page, other_kind, other_names) in combinations(items, 2):
+            if kind & other_kind and vl.same_page(page, other_page) and _one_act(names, other_names, bool(citing[a] & citing[b])):
+                pairs[(a, b)] = []
+    for sources, _ in _joined(pairs):
+        yield Finding(
+            "source-twice", "advice", 12, [], [],
+            f"The titles of {listed(sources)} name the same book, page, day and kind of act. Compare the pages. If it is one act, keep one source and move the citations to it.", sources,
+        )
+
+
+def _one_act(names: list[str], others: list[str], cited_together: bool) -> bool:
+    """Several acts of one day can stand on one page, so the names must agree too, or one record must cite both sources."""
+    if not names or not others:
+        return cited_together
+    return names[0] == others[0] and (cited_together or set(names) <= set(others) or set(others) <= set(names))
+
+
+def _other_part(what: str, day: tuple[int, int, int], written: Iterable[tuple[int, int, int]]) -> str:
+    """The one part in which the only day of a title differs from the event.
+
+    A few days after a birth or a death is no slip: a newspaper or a civil register was written later than the event.
+    """
+    others = [*written]
+    if len(others) != 1 or what in ("birth", "death") and others[0][:2] == day[:2] and others[0][2] > day[2]:
+        return ""
+    return next((part for part, _, _ in _nearly_one_day([(day, "event"), (others[0], "title")])), "")
+
+
+def _closed(value: gm.DateValue | None) -> bool:
+    return bool(value and not value.approx and gm.OPEN_LOW < value.low <= value.high < gm.OPEN_HIGH)
+
+
+def generation_gap(facts: Facts) -> Iterator[Finding]:
+    """A child who married too soon after the wedding of the parents, or very long after it. The tests that know the birth speak first."""
+    tree = facts.tree
+    for family in tree.families.values():
+        wedding = family.date("MARR")
+        for cid in tree.natural_children(family) if _closed(wedding) else ():
+            days = [day for f in facts.marriages[cid] if _closed(day := f.date("MARR"))]
+            if not days:
+                continue
+            own = min(days, key=lambda d: d.low)
+            most, least = _years(own.high - wedding.low), _years(own.low - wedding.high)
+            parents = [p for p in family.spouses if p in tree.people]
+            both = facts.day([cid, *parents], f"{own.raw} and {wedding.raw}")
+            if most < YOUNGEST_GENERATION and not _birth_says_it(facts, cid, wedding, own):
+                how = f"only {int(most)} year{'s' if most >= 2 else ''} after" if most >= 1 else "in the same year as" if most >= 0 else "before"
+                yield Finding(
+                    "generation-gap", "review", 56, [cid, *parents], [family.id],
+                    f"{facts.show(cid)} married {how} the wedding of the parents {facts.show(*parents)} ({both}). "
+                    f"One date is wrong, or this is a child of an earlier marriage, or of other parents. Read both wedding acts.", [wedding.raw, own.raw],
+                )
+            elif least > LONGEST_GENERATION and not _birth_explains_it(facts, cid, wedding):
+                yield Finding(
+                    "generation-gap", "advice", 35, [cid, *parents], [family.id],
+                    f"{facts.show(cid)} has no exact birth date and married {int(least)} years after the wedding of the parents {facts.show(*parents)} ({both}). "
+                    f"Is a generation missing, or was this a second wedding? Look for another person of this name in between.", [wedding.raw, own.raw],
+                )
+
+
+def _birth_says_it(facts: Facts, cid: str, wedding: gm.DateValue, own: gm.DateValue) -> bool:
+    """The birth of the child already shows the conflict, so another test speaks about it."""
+    born = facts.born(cid)
+    return bool(born and (born.high_sure and 366 < wedding.low - born.high < 10 ** 6 or 0 <= _years(own.high - born.low) < YOUNGEST_MARRIAGE + 4))
+
+
+def _birth_explains_it(facts: Facts, cid: str, wedding: gm.DateValue) -> bool:
+    """An exact birth shows how old the child was at the wedding. For a late birth `born-long-after-wedding` speaks."""
+    born = facts.born(cid)
+    return bool({"birth", "baptism"} & _exact_days(facts.tree.people[cid]).keys() or born and _years(born.low - wedding.high) > LATEST_BIRTH_AFTER_WEDDING)
+
+
+_KINSHIP = re.compile(
+    r"dispens|consang|\bgra[ud]o?s?\b|\bdegr[eé]|\bcousin|\bprim[oa]s?\b|\bcugin|kinship|parentes|\bafinid|\baffinit|common ancest|\bverwandt", re.IGNORECASE)
+
+
+def _steps_up(facts: Facts, pid: str) -> dict[str, int]:
+    """The person and the ancestors up to KIN_STEPS, with the number of steps up to each."""
+    found, row = {pid: 0}, [pid]
+    for step in range(1, KIN_STEPS + 1):
+        parents = [q for p in row for home in facts.homes[p] for q, _ in facts.tree.parents_in(home)]
+        row = [q for q in dict.fromkeys(parents) if q not in found]
+        found |= dict.fromkeys(row, step)
+    return found
+
+
+def kin_couple(facts: Facts) -> Iterator[Finding]:
+    """Husband and wife with a common ancestor, and no word about it. Only advice: such couples were real, and some acts are silent."""
+    tree = facts.tree
+    end = gm.day_number(LAST_DISPENSATIONS, 1, 1)
+    for family in tree.families.values():
+        pair, wedding = [p for p in family.spouses if p in tree.people], family.date("MARR")
+        if len(pair) != 2 or (wedding.low >= end if wedding and wedding.known else any(p in facts.living for p in pair)):
+            continue
+        steps = [_steps_up(facts, p) for p in pair]
+        common = steps[0].keys() & steps[1].keys()
+        if not common or any(_KINSHIP.search(text) for text in (*family.texts, *(tree.sources.get(s, "") for s in family.sources))):
+            continue
+        near = {p: (max(steps[0][p], steps[1][p]), steps[0][p] + steps[1][p]) for p in common}
+        who = [p for p in steps[0] if near.get(p) == min(near.values())][:2]
+        up = [str(s[who[0]]) for s in steps]
+        yield Finding(
+            "kin-couple", "advice", 38, [*pair, *who], [family.id],
+            f"In this tree {facts.show(*pair)} have {'common ancestors' if len(who) > 1 else 'a common ancestor'} {' and '.join(up)} steps up: {facts.show(*who)}. "
+            f"A church wedding then needed a dispensation, and no note or source of this family names one. Read the wedding act and check every parent link between them. "
+            f"A silent act alone proves nothing.", [*up, *who],
+        )
+
+
+# --------------------------------------------------------------------------------------
 # Connection and privacy
 # --------------------------------------------------------------------------------------
 
@@ -1076,8 +1728,11 @@ def unconnected(facts: Facts) -> Iterator[Finding]:
             yield Finding("unconnected", "advice", 30, [person.id], [], f"{facts.show(person.id)} is not linked to anyone.", [])
 
 
-def latest_births(facts: Facts) -> dict[str, int]:
-    """The latest day on which each person can have been born, from own dates and from relatives."""
+def latest_births(facts: Facts, without: Collection[str] = ()) -> dict[str, int]:
+    """The latest day on which each person can have been born, from own dates and from relatives.
+
+    `without`: families whose links are not to be trusted.
+    """
     tree = facts.tree
     year = int(gm.YEAR)
     latest = {}
@@ -1087,6 +1742,8 @@ def latest_births(facts: Facts) -> dict[str, int]:
         latest[person.id] = min(ends, default=gm.OPEN_HIGH)
     links: dict[str, list[tuple[str, int]]] = defaultdict(list)
     for family in tree.families.values():
+        if family.id in without:
+            continue
         parents = [p for p in family.spouses if p in tree.people]
         for cid in family.children:
             for pid in parents if cid in tree.people else ():
@@ -1112,20 +1769,36 @@ def shown_dead(person: gm.Person) -> bool:
 
 
 def possibly_living(facts: Facts) -> dict[str, str]:
-    """Person ID -> why the person may be alive. Without any date at all, assume alive."""
+    """Person ID -> why the person may be alive. Without any date at all, assume alive.
+
+    Old relatives show that somebody is dead. But one wrong link to a man who died in 1740 must not do that for a person with
+    a birth date of 1990, nor for a brother of that person without any date. So a family that holds such a contradiction shows nothing.
+    """
     cutoff = facts.today - int(LIVING_YEARS * gm.YEAR)
+    people = facts.tree.people
+    own = {pid: person.date("BIRT", "BAPM", "CHR") for pid, person in people.items()}
+    latest = latest_births(facts)
+    torn = {pid for pid, day in latest.items() if day < cutoff and (birth := own[pid]) and birth.known and birth.low >= cutoff}
+    unsure: set[str] = set()
+    if torn:
+        homes = {home for pid in torn for home in (*people[pid].fams, *(link.family for link in people[pid].famc))}
+        careful = latest_births(facts, homes)
+        unsure = {pid for pid, day in latest.items() if day < cutoff <= careful[pid]} - torn
     out = {}
-    for pid, day in latest_births(facts).items():
-        person = facts.tree.people[pid]
+    for pid, day in latest.items():
+        person = people[pid]
         ticked = person.has("DEAT")
-        if shown_dead(person) or day < cutoff or ticked and day >= gm.OPEN_HIGH:
+        if shown_dead(person) or day < cutoff and pid not in torn | unsure or ticked and day >= gm.OPEN_HIGH:
             continue
-        own = person.date("BIRT", "BAPM", "CHR")
-        if ticked:
+        if pid in torn:
+            out[pid] = f"by the own date born less than {LIVING_YEARS} years ago, and no death with a date, place or source. A relative or another date is far too old for that, so one of them is wrong"
+        elif pid in unsure:
+            out[pid] = f"no death with a date, place or source, and the dates in this family contradict each other: somebody there was born less than {LIVING_YEARS} years ago, others are far too old for that"
+        elif ticked:
             out[pid] = f"only \"dead: yes\" or \"after\", without a date, place or source of the death, and born less than {LIVING_YEARS} years ago"
         elif day >= gm.OPEN_HIGH:
             out[pid] = "no death and no date at all, for this person or any relative"
-        elif own:
+        elif own[pid]:
             out[pid] = f"no death recorded and born less than {LIVING_YEARS} years ago"
         else:
             out[pid] = f"no death and no birth date, and relatives lived less than {LIVING_YEARS} years ago"
@@ -1150,10 +1823,10 @@ TESTS: dict[str, Test] = {
         spouse_deaths, "Two namesake or successive spouses easily swap burials, and every later link then rests on the wrong death.",
         f"{_ACT} for both burials. The second marriage usually says \"viúvo de\" or \"widow of\" and names the dead spouse."),
     "event-order": Test(
-        event_order, "A person cannot be baptised before birth or marry after death. One date belongs to somebody else or has a wrong digit.",
+        event_order, "A person cannot be baptized before birth or marry after death. One date belongs to somebody else or has a wrong digit.",
         f"{_ACT} for both events and compare year, month and names."),
     "birth-baptism-year": Test(
-        birth_baptism, "Babies were baptised within days. The same day and month in another year is a copying slip.",
+        birth_baptism, "Babies were baptized within days. The same day and month in another year is a copying slip.",
         f"{_ACT}. Take the year from the acts just before and after it."),
     "impossible-date": Test(
         impossible_date, "The day does not exist, so the date was misread or mistyped.", f"{_ACT} and read the day again."),
@@ -1169,6 +1842,33 @@ TESTS: dict[str, Test] = {
     "other-marriage": Test(
         other_marriage, "A parent married more than once and the children hang on the wrong marriage. This is the commonest wrong parent link.",
         "Read each child's own baptism and take both parents from it. The later wedding says \"viúvo de\" or \"widower of\"."),
+    "one-person-other-parents": Test(
+        one_person_other_parents, "One person stands on two cards, and each card has other parents. One of the links is wrong.",
+        f"{_ACT} for that day and take both parents from it. Correct the wrong link before you join the cards."),
+    "one-day-two-lives": Test(
+        one_day_two_lives, "Two people of one name rarely die or are born on one day. One date was probably copied to a namesake, or one card has a wrong date.",
+        f"{_ACT} for that day. The age, the husband or wife and the village show which card it belongs to."),
+    "copies-differ": Test(
+        copies_differ, "One person stands on two cards. A date was corrected on one of them only, or typed with a slip.",
+        f"{_ACT}, then correct every card of this person."),
+    "one-wedding-two-partners": Test(
+        one_wedding_two_partners, "The day of one wedding was probably copied to another couple with a husband or wife of the same name.",
+        f"{_ACT} for the wedding. Keep the day only on the couple that it names."),
+    "name-and-sex": Test(
+        name_and_sex, "In many trees husband and wife changed places when they were typed. Then every child has a father who is the mother.",
+        f"{_ACT}. Correct the sex and the place in the family, or the name."),
+    "generation-gap": Test(
+        generation_gap, "Too few years between two weddings show a wrong date or other parents. Too many can hide a person of the same name in between.",
+        "Read the wedding of the child: which parents does it name? Then read the wedding of those parents."),
+    "birth-from-baptism": Test(
+        birth_from_baptism, "The day of the baptism was entered as the day of birth.",
+        f"{_ACT}: it usually gives the day of birth. Keep the birth only if the act names one day for both."),
+    "title-date": Test(
+        title_date, "One of the two dates has a slip, or the source belongs to a namesake.",
+        f"{_ACT} that the title names and compare day, month and year."),
+    "number-and-name": Test(
+        number_and_name, "A wrong number leads the next reader to the wrong person. After a join, old numbers and old names stay behind in the notes.",
+        "Look up the number and the name in the tree. Correct the text, not the record."),
     "wedding-date-copied": Test(
         wedding_date_copied, "One date was probably typed or copied on both events.",
         f"{_ACT} for each event. Keep the date only where an act shows that event."),
@@ -1198,6 +1898,9 @@ TESTS: dict[str, Test] = {
     "note-parents": Test(
         named_relatives, "The text and the link disagree: the link is wrong, or the source belongs to a namesake.",
         f"{_ACT} that the note quotes and read which parents it names for this person."),
+    "given-up-date": Test(
+        given_up_date, "Somebody found that the date is wrong and wrote it in the note, but the date stayed. Charts and public trees show the date and not the note.",
+        "Read the whole note and look at the family: it can speak of a namesake. If it means this date, replace it or put it on hold. If the act confirms the date, say so in the note."),
     "note-spouse": Test(
         named_relatives, "The text and the link disagree: a wrong spouse, a second marriage that is missing, or a source of a namesake.",
         f"{_ACT} that the note quotes and check for a second marriage."),
@@ -1211,17 +1914,29 @@ TESTS: dict[str, Test] = {
         born_before_wedding, "This can be right. It can also be a wrong year, a second wedding, or children of an earlier wife.",
         "Read the wedding act (\"viúvo\"?) and see which mother the early baptisms name."),
     "late-baptism": Test(
-        late_baptism, "Babies were baptised within days or weeks. A long wait often means that one date is wrong or belongs to another child.",
+        late_baptism, "Babies were baptized within days or weeks. A long wait often means that one date is wrong or belongs to another child.",
         f"{_ACT}: it usually gives the day of birth."),
     "same-name-children": Test(
         same_name_children, "Parents used a name again when a child died, and sometimes while it lived. The grown person can be either child.",
         "Look for the burial of the elder child, and for an age in the wedding or burial of the grown person. Until then write: parents proved, birth date not."),
+    "relative-word-in-name": Test(
+        relative_word_in_name, "Words such as \"aunt\" or \"8th great-grandfather\" come from somebody else's tree. They are no part of the name and hide a person from searches.",
+        "Move the word to a note, and say whose relative is meant."),
+    "junk-in-field": Test(
+        junk_in_field, "A file name or a page number in the place of a birth or in the cause of a death is a source in the wrong line.",
+        "Move it to a source of the same event."),
+    "kin-couple": Test(
+        kin_couple, "A wrong parent link, or two couples of one name that were joined, often makes husband and wife cousins.",
+        "Read the wedding act: does it name a dispensation and a degree? If not, read every baptism and wedding between the couple and the common ancestor."),
+    "source-twice": Test(
+        source_twice, "The same act was entered as a source again. A later correction then reaches only one of them.",
+        "Open both pages. If it is one act, keep the better title, move the citations and delete the other source."),
     "unconnected": Test(
         unconnected, "A person without any link is left over from a merge, or waits for research.", "Link the person with a source, or note why the record stays."),
     "maybe-living": Test(
         maybe_living, "Names and dates of living people must never be published.", "Find a death record, or keep the person private."),
     "birth-is-baptism": Test(
-        birth_baptism, "Often the baptism date was typed in both fields. It can be right when a weak baby was baptised at once.",
+        birth_baptism, "Often the baptism date was typed in both fields. It can be right when a weak baby was baptized at once.",
         f"{_ACT}: it usually says \"nasceu a\" (born on) with an earlier day."),
 }
 LEVELS = ("error", "review", "advice")
@@ -1251,6 +1966,23 @@ MEASURED: dict[str, tuple[tuple[str, int, int], ...]] = {
     "same-name-children": (("review", 38, 16),),
     "birth-is-baptism": (("advice", 241, 65),),
 }
+# Younger tests were judged by reading the cards of the same tree, without a look at the pages. (level, looked at, really wrong).
+JUDGED: dict[str, tuple[tuple[str, int, int], ...]] = {
+    "one-person-other-parents": (("review", 19, 19),),
+    "one-day-two-lives": (("review", 14, 14),),
+    "copies-differ": (("review", 20, 20),),
+    "one-wedding-two-partners": (("review", 25, 23),),
+    "name-and-sex": (("review", 21, 20),),
+    "number-and-name": (("review", 11, 11),),
+    "birth-from-baptism": (("review", 10, 8),),
+    "title-date": (("review", 11, 7),),
+    "generation-gap": (("review", 17, 10), ("advice", 10, 2)),
+    "kin-couple": (("advice", 7, 2),),
+    "relative-word-in-name": (("advice", 6, 6),),
+    "junk-in-field": (("advice", 2, 2),),
+    "source-twice": (("advice", 34, 34),),
+    "given-up-date": (("review", 6, 4),),
+}
 MEANING = (
     "Each finding shows a conflict, not which side is wrong: the date, the link or the relative can be the wrong one. "
     "Change only what an act contradicts."
@@ -1262,6 +1994,7 @@ LIMITS = (
 
 
 def weight(test: str, level: str = "") -> str:
-    """How often findings of this kind led to a correction in the measured tree."""
-    parts = [f"{fixed} of {found}{'' if level else f' ({name})'}" for name, found, fixed in MEASURED.get(test, ()) if level in ("", name)]
-    return f"In one real tree {', '.join(parts)} of these were later corrected." if parts else ""
+    """How often findings of this kind led to a correction, or were judged to be wrong, in the measured tree."""
+    parts = [f"{wrong} of {found}{'' if level else f' ({name})'}" for name, found, wrong in (*MEASURED.get(test, ()), *JUDGED.get(test, ())) if level in ("", name)]
+    how = "wrong, judged by the cards alone" if test in JUDGED else "later corrected"
+    return f"In one real tree {', '.join(parts)} of these were {how}." if parts else ""

@@ -10,6 +10,7 @@ Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
 
+import argparse
 import functools
 import hashlib
 import json
@@ -24,7 +25,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -89,7 +90,15 @@ _KIND_EXACT_ALIASES: dict[str, str] = {
 
 def default_vault() -> str:
     """The vault folder when none is named: `ARCHIVIST_VAULT`, else `vault`. Same rule as the MCP server."""
-    return os.environ.get("ARCHIVIST_VAULT") or "vault"
+    return from_home(os.environ.get("ARCHIVIST_VAULT") or "vault")
+
+
+def from_home(path: str) -> str:
+    """Read `~` as the home folder. No shell does it between quotation marks, after `=` or in a JSON file.
+
+    Version 0.2.0 made a folder named `~` in such a case. A vault that lies there is still found.
+    """
+    return path if os.path.isdir(path) else os.path.expanduser(path)
 
 
 def require_vault(vault: Path) -> Path:
@@ -97,6 +106,16 @@ def require_vault(vault: Path) -> Path:
     if not Path(vault).is_dir():
         raise FileNotFoundError(f"There is no vault folder at {vault}. Name it with --vault, or make one with: archivist init")
     return Path(vault)
+
+
+class Parser(argparse.ArgumentParser):
+    """When somebody guesses an option, show the options of that very command. argparse shows only those of the outer one."""
+
+    def parse_known_args(self, args: Any = None, namespace: Any = None) -> tuple[Any, list[str]]:
+        given, unknown = super().parse_known_args(args, namespace)
+        if unknown:
+            self.error(f"this command does not know {' '.join(unknown)}. Its options stand above, and --help explains them.")
+        return given, unknown
 
 
 def refusals_as_text(main: Callable[..., int]) -> Callable[..., int]:
@@ -108,7 +127,10 @@ def refusals_as_text(main: Callable[..., int]) -> Callable[..., int]:
         try:
             return main(argv)
         except (OSError, ValueError, KeyError, RuntimeError) as exc:
-            print(f"NOT DONE: {reason_of(exc)}", file=sys.stderr)
+            reason = reason_of(exc)
+            print(f"NOT DONE: {reason}", file=sys.stderr)
+            if "\n  archivist " in reason and (hint := how_to_call()):
+                print(hint, file=sys.stderr)
             return 2
 
     return wrapped
@@ -125,7 +147,8 @@ def how_to_call() -> str:
     """All printed commands begin with `archivist`. Say how to run them from a checkout, where that command does not exist."""
     if shutil.which("archivist"):
         return ""
-    return f"The command archivist is not installed here. Write instead: python3 {shlex.quote(str(REPO_ROOT / 'archivist_harness' / 'cli.py'))}"
+    python = "python" if os.name == "nt" else "python3"  # Windows has no python3
+    return f"The command archivist is not installed here. Write instead: {python} {shlex.quote(str(REPO_ROOT / 'archivist_harness' / 'cli.py'))}"
 
 
 def count(number: int, one: str, many: str = "") -> str:
@@ -157,7 +180,7 @@ def extract_vault_arg(argv: list[str] | None, default: str | None = None) -> tup
         else:
             rest.append(tok)
             i += 1
-    return vault_val, rest
+    return from_home(vault_val), rest
 
 
 def utc_stamp(dt: datetime | None = None) -> str:
@@ -228,8 +251,24 @@ def read_verified(path: Path, *, attempts: int = READ_ATTEMPTS, wait: float = RE
     return _until_complete(Path(path), read, attempts, wait)
 
 
+class NotUtf8Error(UnicodeDecodeError):
+    """A text file in another encoding. The message names the file and the line, so that somebody can save it again."""
+
+    def __init__(self, path: Path, error: UnicodeDecodeError) -> None:
+        super().__init__(*error.args)
+        self.path = path
+
+    def __str__(self) -> str:
+        line = bytes(self.object[:self.start]).count(b"\n") + 1
+        return f"Line {line} of {self.path} holds letters that are not UTF-8, so the file cannot be read. Open it in an editor, save it as UTF-8, and try again."
+
+
 def read_text_verified(path: Path, **options: Any) -> str:
-    return read_verified(path, **options).decode("utf-8-sig")
+    data = read_verified(path, **options)
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise NotUtf8Error(path, exc) from exc
 
 
 def sha256_file(path: Path) -> str:
@@ -425,6 +464,35 @@ def _pid_alive(pid: int) -> bool | None:
     return True
 
 
+def _left_behind(lock_path: Path, stale_after_seconds: float) -> bool:
+    """The program that made this lock is gone. When nobody can know that, the age of the lock decides."""
+    host, pid, _ = _lock_owner(lock_path)
+    alive = _pid_alive(pid) if host == socket.gethostname() else None
+    try:
+        return alive is False or alive is None and time.time() - lock_path.stat().st_mtime > stale_after_seconds
+    except FileNotFoundError:
+        return False
+
+
+def _take_away(lock_path: Path, stale_after_seconds: float) -> None:
+    """Delete a lock that was left behind. One program at a time, and after a second look: the lock may be a new one by now."""
+    guard = Path(f"{lock_path}.guard")
+    try:
+        os.close(os.open(guard, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except OSError:
+        with suppress(OSError):
+            if time.time() - guard.stat().st_mtime > stale_after_seconds:
+                guard.unlink()
+        return
+    try:
+        if _left_behind(lock_path, stale_after_seconds):
+            lock_path.unlink()
+    except OSError:
+        pass
+    finally:
+        guard.unlink(missing_ok=True)
+
+
 @contextmanager
 def file_lock(
     target_path: Path,
@@ -459,19 +527,8 @@ def file_lock(
                 os.close(fd)
             break
         except FileExistsError:
-            owner_host, owner_pid, _ = _lock_owner(lock_path)
-            alive = _pid_alive(owner_pid) if owner_host == host else None
-            try:
-                old = time.time() - lock_path.stat().st_mtime > stale_after_seconds
-            except FileNotFoundError:
-                continue
-            if alive is False or alive is None and old:
-                try:
-                    lock_path.unlink()
-                    continue
-                except OSError:
-                    pass
-
+            if _left_behind(lock_path, stale_after_seconds):
+                _take_away(lock_path, stale_after_seconds)
             if time.monotonic() >= deadline:
                 raise TimeoutError(f"Another program is writing {target_path}. Try again. If none is running, delete {lock_path}")
             time.sleep(min(0.15, 0.02 + random.uniform(0.0, 0.04)))

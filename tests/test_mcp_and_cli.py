@@ -55,10 +55,13 @@ class McpAndCliTestSuite(unittest.TestCase):
             json.dumps({"jsonrpc": "2.0", "id": 7, "method": "resources/read", "params": {"uri": "archivist://config/archive-traps"}}),
             json.dumps({"jsonrpc": "2.0", "id": 8, "method": "nonexistent/method", "params": {}}),
             json.dumps({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "unknown_tool", "arguments": {}}}),
+            json.dumps({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": ["archivist_lessons"], "arguments": {}}}),
+            json.dumps({"jsonrpc": "2.0", "id": 11, "method": "ping"}),
         ])
-        self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+        self.assertEqual(replies[9]["error"]["code"], -32602)
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "archivist-harness")
-        self.assertEqual(len(replies[2]["result"]["tools"]), 16)
+        self.assertEqual(len(replies[2]["result"]["tools"]), 20)
         self.assertEqual(len(replies[3]["result"]["prompts"]), 4)
         self.assertIn("MMV05", replies[4]["result"]["messages"][0]["content"]["text"])
         self.assertEqual(len(replies[5]["result"]["resources"]), 4)
@@ -82,6 +85,8 @@ class McpAndCliTestSuite(unittest.TestCase):
         self.assertEqual(cls["tier"], "tier_1_sota_paleography")
         pb = replies[3]["result"]["structuredContent"]
         self.assertIn("Lusophone", pb["content"])
+        self.assertIn("tombo.pt/f/CODE", pb["content"])  # the whole chapter, not only its heading
+        self.assertNotIn("Familio.org", pb["content"])
         aud = replies[4]["result"]["structuredContent"]
         self.assertFalse(aud["clean"])
         self.assertGreaterEqual(len(aud["privacy_hits"]), 2)
@@ -111,6 +116,7 @@ class McpAndCliTestSuite(unittest.TestCase):
                         "vault_path": vpath, "span_id": "SP-MCP", "source_id": "S1", "image_sha256": sha1,
                         "model_id": "Claude Opus 5.5", "reading": "Sousa", "technique": "3x CLAHE crop",
                         "confidence_level": "medium", "confidence_score": 0.62, "confidence_rationale": "No tilde",
+                        "knew_the_answer": "no", "answered_by": "Claude Opus 5.5",
                     },
                 }}),
                 json.dumps({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "archivist_paleo_settle_or_unfreeze", "arguments": {"vault_path": vpath, "action": "settle", "span_id": "SP-MCP", "anchor_class": "Class_G_I", "anchor_ref": "S2-INDEX", "settled_reading": "Silva"}}}),
@@ -128,10 +134,76 @@ class McpAndCliTestSuite(unittest.TestCase):
             self.assertEqual(claim_res["task"]["owner"], "agent-a")
             self.assertFalse(replies[9]["result"]["isError"])
 
+    def test_books_acts_and_saved_pictures_without_a_shell(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def call(tool: str, **arguments) -> tuple[bool, dict | str]:
+                answer = mcp._execute_tool(tool, arguments if tool == "archivist_same_facts" else {"vault_path": folder, **arguments})
+                return answer["isError"], answer.get("structuredContent") or answer["content"][0]["text"]
+
+            mcp._execute_tool("archivist_init_vault", {"vault_path": folder, "demo": True})
+            tree = str(Path(folder) / "sample_tree.ged")
+            _, found = call("archivist_acts", action="match", gedcom_path=tree, limit=1)
+            self.assertGreater(found["acts"], 0)
+            self.assertLessEqual(len(found["probable"]), 1)
+            self.assertIn("match also needs: gedcom_path", call("archivist_acts", action="match")[1])
+            self.assertIn("new also needs: code", call("archivist_acts", action="new")[1])
+            refused, made = call("archivist_acts", action="new", code="XYZ01/2/3")
+            self.assertFalse(refused)
+            self.assertTrue((Path(folder) / "page_index" / "XYZ01_2_3.tsv").is_file())
+            self.assertIn("page_index/XYZ01_2_3.tsv", made["answer"][0].replace("\\", "/"))
+            self.assertEqual(call("archivist_acts", action="check", code="XYZ01/2/3")[1]["lists"][0]["acts"], 0)
+            self.assertTrue(call("archivist_book", code="XYZ01/2/3", values=["years=1690"])[0] is False)
+            self.assertIn("1690", " ".join(call("archivist_book", code="XYZ01/2/3")[1]["answer"]))
+            self.assertIn("is no field of a card", call("archivist_book", code="XYZ01/2/3", values=["colour=blue"])[1])
+            (Path(folder) / "XYZ01_2_3_m0012.jpg").write_bytes(b"\xff\xd8\xff" + b"0" * 3000)
+            self.assertTrue(call("archivist_held", code="XYZ01/2/3", page="m0012")[1]["here"])
+            self.assertFalse(call("archivist_held", code="XYZ01/2/3", page="m0013")[1]["here"])
+            _, facts = call("archivist_same_facts", old_text="Rosa Papoila casou a 4 de Mayo de 1722.", new_text="Rosa Papoila married Tomé Lagarto on 5 May 1722.")
+            self.assertEqual({one["kind"] for one in facts["new"]}, {"name", "date"})
+
+    def test_a_task_is_closed_with_one_word_and_a_result(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def call(**arguments) -> tuple[bool, dict | str]:
+                answer = mcp._execute_tool("archivist_task_lease", {"vault_path": folder, **arguments})
+                return answer["isError"], answer.get("structuredContent") or answer["content"][0]["text"]
+
+            _, lease = call(action="claim", owner="ana", scope="Baptisms of Vila Nova", resources=["register:CNT14/3/7:m0001-m0060"])
+            self.assertNotIn("token", lease)
+            task = {"action": "release", "task_id": lease["task"]["task_id"]}
+            refused, text = call(**task, outcome="Images 1-60 read, nobody called Papoila")
+            self.assertTrue(refused)
+            self.assertIn('outcome="nothing" and note="Images 1-60 read, nobody called Papoila"', text)
+            self.assertIn("release also needs: note", call(**task, outcome="nothing")[1])
+            self.assertIn("belongs to ana", call(**task, outcome="nothing", note="Images 1-60 read, nobody called Papoila")[1])
+            task["owner"] = "ana"
+            self.assertIn("pages or years that you searched", call(**task, outcome="nothing", note="Nobody called Papoila is there")[1])
+            refused, closed = call(**task, outcome="nothing", note="Images 1-60 read, nobody called Papoila")
+            self.assertEqual((refused, closed["outcome"], closed["result"]), (False, "nothing", "Images 1-60 read, nobody called Papoila"))
+
+    def test_tasks_without_a_resource_do_not_keep_each_other_out(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def claim(owner: str, scope: str, *resources: str) -> dict | str:
+                answer = mcp._execute_tool("archivist_task_lease", {"vault_path": folder, "action": "claim", "owner": owner, "scope": scope} | ({"resources": list(resources)} if resources else {}))
+                return answer.get("structuredContent") or answer["content"][0]["text"]
+
+            self.assertIn("No resource was named, so this keeps nobody out", claim("ana", "Baptisms of Vila Nova")["warnings"][0])
+            self.assertEqual(claim("rui", "A map of Moinho Velho")["task"]["owner"], "rui")
+            self.assertIn("same question", claim("eva", "A map of Moinho Velho"))
+            self.assertEqual(claim("ana", "Weddings of the mill", "tree.ged")["task"]["owner"], "ana")
+            self.assertIn("tree.ged is held by ana", claim("rui", "Burials of the mill", "tree.ged"))
+
+    def test_the_facts_of_a_printed_task_command_can_be_sent_without_a_shell(self):
+        fields = next(tool for tool in mcp.TOOLS if tool["name"] == "archivist_task_lease")["inputSchema"]["properties"]
+        commands = next(action.choices for action in mcp.rt._build_parser()._actions if isinstance(action.choices, dict))
+        others = {"question": "scope", "what": "scope", "resource": "resources", "hours": "ttl_minutes", "result": "note", "next": "next_check"}
+        for name in ("claim", "checkpoint", "release", "expect"):
+            for option in {action.dest for action in commands[name]._actions} - {"help", "vault"}:
+                self.assertIn(others.get(option, option), fields, f"task {name}: {option}")
+
     def test_cli_describe_manifest(self):
         manifest = cli.describe_manifest()
         self.assertEqual(manifest["name"], "archivist-harness")
-        self.assertEqual(len(manifest["mcp_tools"]), 16)
+        self.assertEqual(len(manifest["mcp_tools"]), 20)
         self.assertEqual(len(manifest["mcp_prompts"]), 4)
         self.assertEqual(len(manifest["mcp_resources"]), 4)
 

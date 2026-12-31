@@ -173,7 +173,7 @@ def format_report(report: dict[str, Any], limit: int) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="archivist tree-check", description="Report the probable errors in a GEDCOM file. Changes nothing.")
+    p = hio.Parser(prog="archivist tree-check", description="Report the probable errors in a GEDCOM file. Changes nothing.")
     p.add_argument("gedcom", type=Path, nargs="?", help="GEDCOM file to check.")
     p.add_argument("--json", action="store_true", help="Print the full report as JSON.")
     p.add_argument("--only", action="append", default=[], metavar="TEST", help="Run only this test. Repeat, or separate with commas.")

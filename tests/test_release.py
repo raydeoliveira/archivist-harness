@@ -61,6 +61,10 @@ class ReleaseTests(unittest.TestCase):
         line = next(line for line in br.FORMULA.read_text(encoding="utf-8").splitlines() if "libexec.install" in line)
         self.assertEqual(set(re.findall(r'"([^"]+)"', line)), {*br.RUNTIME_DIRS, *br.RUNTIME_FILES})
 
+    def test_docker_copies_everything_that_the_programs_read(self) -> None:
+        copied = {line.split()[1] for line in (ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines() if line.startswith("COPY ")}
+        self.assertEqual({*br.RUNTIME_DIRS, *br.RUNTIME_FILES} - copied, set())
+
     def test_the_bundle_answers_and_its_manifest_names_the_same_tools(self) -> None:
         bundle = self.unpack("mcpb")
         manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
@@ -119,8 +123,11 @@ class ReleaseTests(unittest.TestCase):
     def test_outdated_statements_are_found(self) -> None:
         right = f"Version `{__version__}`. MCP Surface ({len(mcp.TOOLS)} Tools, {len(mcp.PROMPTS)} Prompts, {len(mcp.RESOURCES)} Resources)"
         self.assertEqual(br.outdated_statements({"a.md": right}, __version__), [])
-        wrong = br.outdated_statements({"a.md": "Version `0.0.9` with 3 MCP tools and 2 workflow prompts"}, __version__)
-        self.assertEqual(len(wrong), 3)
+        for text in ("(`3` tools, `4` prompts)", "badge/MCP-3_tools-8B372C.svg"):  # both once kept an old number
+            self.assertEqual(len(br.outdated_statements({"a.md": text}, __version__)), 1, text)
+        for mark in ("", "`"):
+            wrong = br.outdated_statements({"a.md": f"Version `0.0.9` with {mark}3{mark} MCP tools and {mark}2{mark} workflow prompts"}, __version__)
+            self.assertEqual(len(wrong), 3)
         self.assertIn(f"a.md: \"Version `0.0.9\", but it is {__version__}", wrong)
 
     def test_the_output_never_lands_in_the_checkout(self) -> None:

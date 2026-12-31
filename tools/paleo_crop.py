@@ -3,7 +3,7 @@
 
 The scans stay untouched. A crop is kept as a small recipe (`crop_spec.json`, under 1 KB) that names the scan by its hash;
 the picture itself goes to the temporary folder. Begin with a plain crop at about 3x that shows the whole act with the
-edges of its neighbours. Try one contrast version only if the ink is pale.
+edges of its neighbors. Try one contrast version only if the ink is pale.
 Pillow draws the crops. `audit-storage` and the recipes need the standard library only.
 """
 from __future__ import annotations
@@ -45,7 +45,7 @@ def _pixel_box(bbox: tuple[float, float, float, float], width: int, height: int)
 
 
 def _tile_curve(histogram: list[int]) -> list[int]:
-    """Equalising curve for one tile. No grey level may rise more than _CLIP times faster than average."""
+    """Equalizing curve for one tile. No gray level may rise more than _CLIP times faster than average."""
     total = sum(histogram)
     limit = max(1, int(_CLIP * total / 256))
     spare = sum(max(0, n - limit) for n in histogram) // 256
@@ -195,7 +195,7 @@ def audit_storage(vault: Path) -> dict[str, Any]:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="archivist crop", description="Enlarged crops of page pictures, and a check for files that do not belong in the vault (--vault PATH accepted anywhere)")
+    p = hio.Parser(prog="archivist crop", description="Enlarged crops of page pictures, and a check for files that do not belong in the vault (--vault PATH accepted anywhere)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("crop")

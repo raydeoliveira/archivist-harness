@@ -16,21 +16,33 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 import json
+import os
 from pathlib import Path
 import re
 import shlex
 import sys
 from typing import Any, Callable, Iterable
+import unicodedata
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
+import book_hints as bh  # noqa: E402
+import book_parts as bp  # noqa: E402
+import book_years as by  # noqa: E402
+import doubts  # noqa: E402
+import empty_searches as es  # noqa: E402
 import gedcom_history as gh  # noqa: E402
 import gedcom_model as gm  # noqa: E402
+import given_up as gu  # noqa: E402
 import harness_io as hio  # noqa: E402
 import lessons as ls  # noqa: E402
 import paleographic_freeze as pf  # noqa: E402
+import parent_acts as pa  # noqa: E402
+import public_copy as pc  # noqa: E402
 import public_text as pt  # noqa: E402
 import research_tasks as rt  # noqa: E402
+import same_facts as sf  # noqa: E402
+import sample_text as sx  # noqa: E402
 import tree_check as tc  # noqa: E402
 import tree_rules as tr  # noqa: E402
 import vault_lookup as vl  # noqa: E402
@@ -39,8 +51,11 @@ GO, ASK, STOP = "GO", "ASK", "STOP"
 EXIT_CODES = {GO: 0, STOP: 2, ASK: 3}
 SHORTEST_REASON = 12
 SHOWN_AT_MOST = 6
+NEW_WARNINGS_SHOWN = 10
+LOST_SOURCES_LISTED = 100
 SMALL_PICTURE = 1000  # pixels on the longer side; below this a page cannot be searched
 EMPTY_SHA256 = hio.sha256_bytes(b"")
+SAME_PICTURE = "the same picture"
 RELATIONS = {"child-of": "a child of", "spouse-of": "the husband or wife of", "same-as": "the same person as"}
 
 
@@ -58,21 +73,23 @@ class Fact:
 
 FACTS: dict[str, Fact] = {
     "register": Fact("Code or name of the register.", ("search", "read"), ("search",), "CODE"),
-    "years": Fact("First and last year you will search, for example 1700-1710.", ("search",), ("search",), "1700-1710"),
+    "years": Fact("First and last year you will search, for example 1700-1710. For read: the year of the act that you look for.", ("search", "read"), ("search",), "FIRST-LAST"),
+    "pages": Fact("The pictures or leaves you will search, if you know them: m0010-m0040 or f. 12v-15r. Only they are reserved, and others can read the rest of the book.",
+                  ("search",), example="FIRST-LAST"),
     "person": Fact("Somebody you look for (search), or one of the two people to link. Give it once for each person.", ("search", "link"), ("search", "link"), "NAME", many=True),
     "again": Fact("What is different this time. Needed when the register was searched before.", ("search",)),
     "image": Fact("The picture file that you will read.", ("read",), example="FILE"),
     "sha256": Fact("Hash of the picture, when the file itself is not here.", ("read",), example="HASH"),
-    "page": Fact("Name of the page or picture: m0012, f. 24r, p. 387.", ("read",), ("read",), "m0012"),
+    "page": Fact("Name of the page or picture: m0012, f. 24r, p. 387.", ("read",), ("read",), "PAGE-OR-PICTURE"),
     "model": Fact("The AI model that will read. Needed when a passage on this page is in dispute.", ("read",), example="MODEL"),
     "other_than": Fact("A passage on this page that you will not read. Give it once for each.", ("read",), example="PASSAGE", many=True),
-    "relation": Fact(f"The first person is ... the second: {', '.join(RELATIONS)}.", ("link",), ("link",), "child-of"),
+    "relation": Fact(f"The first person is ... the second: {', '.join(RELATIONS)}.", ("link",), ("link",), "RELATION"),
     "evidence": Fact("KIND=CITATION, once for each fact that agrees. act: the act that states the relation. Then what ties it to these two people: "
                      "parents, spouse, grandparents, siblings, hamlet, by-name, age, trade, signature. Hints only: godparents, index, tree, dna, name, date, place.",
                      ("link",), ("link",), "act=CITATION", many=True),
     "namesakes": Fact("Who else has these names, and why they are not meant.", ("link",), ("link",)),
     "against": Fact("What does not fit.", ("link",)),
-    "gedcom": Fact("Tree file. With record IDs as --person it checks dates, present links and namesakes.", ("link",), example="FILE"),
+    "gedcom": Fact("Tree file. With record IDs as --person, link checks dates, present links and namesakes, and search names other acts that may name the parents.", ("search", "link"), example="FILE"),
     "file": Fact("The file that you will write or publish.", ("write", "publish"), ("write", "publish"), "FILE"),
     "expected_sha256": Fact("Hash of the version that you read.", ("write",), example="HASH"),
     "new": Fact("The file does not exist yet.", ("write",), flag=True),
@@ -81,9 +98,13 @@ FACTS: dict[str, Fact] = {
     "token": Fact("Token of the lease, instead of --owner.", ("write",), example="TOKEN"),
     "candidate": Fact("The new version, saved beside the old one. It is compared before you replace the file. Needed for a tree.", ("write",), example="FILE"),
     "to": Fact("Where the file will be published.", ("publish",), ("publish",), "SITE"),
+    "made_from": Fact("The private tree from which this public copy was made, to see what the copy lost.", ("publish",), example="FILE"),
     "titles_out": Fact("Write the source titles to this new file, for the person who approves.", ("publish",), example="FILE"),
 }
-_EXAMPLES = {("link", "person"): ["A", "B"], ("link", "evidence"): ["act=CITATION", "hamlet=CITATION"]}
+_EXAMPLES = {
+    ("link", "person"): ["A", "B"], ("link", "evidence"): ["act=CITATION", "hamlet=CITATION"], ("link", "namesakes"): "WHO ELSE, AND WHY NOT",
+    ("search", "again"): "WHAT IS DIFFERENT THIS TIME", ("publish", "titles_out"): "source-titles.txt",
+}
 # One of these is needed as well.
 EITHER = {"read": (("image", "sha256"),), "write": (("expected_sha256", "new"), ("owner", "token"))}
 
@@ -130,7 +151,7 @@ class Gate:
 
     def command(self, *missing: str, **changed: str) -> str:
         """The same call again, with the missing options filled in as an example."""
-        parts = ["archivist before", self.step] + (["--vault", shlex.quote(str(self.vault))] if str(self.vault) != "vault" else [])
+        parts = [f"archivist before {self.step}{vl.vault_option(self.vault)}"]
         examples = {name: _EXAMPLES.get((self.step, name), FACTS[name].example) for name in missing}
         for name, value in {**self.given, **examples, **changed}.items():
             for one in value if isinstance(value, list) else [value]:
@@ -146,83 +167,152 @@ class Gate:
         }
 
 
+def _years_asked(gate: Gate) -> tuple[int, int] | None:
+    """The years after --years. None when a part of them cannot be read: 1798-02 is no search of 1798 alone."""
+    wanted = gate.given.get("years", "")
+    years = vl.year_range(wanted)
+    return None if years and years[0] == years[1] and re.search(r"\d{4}\s?[-–/]\s?\d{1,3}(?!\d)", wanted) else years
+
+
+def _first_and_last(years: tuple[int, int]) -> str:
+    return str(years[0]) if years[0] == years[1] else f"{years[0]}-{years[1]}"
+
+
+def _no_list(gate: Gate, what: str, name: str) -> None:
+    """Without its lists a vault cannot say what was done before. A folder of another archive never gets new, empty ones."""
+    if vl.files_of_another_archive(gate.vault):
+        gate.stop(f"This folder is no vault: it has no list of {what} ({name}). Name the vault with --vault. If this archive has its own list of {what}, look there.")
+    else:
+        gate.stop(f"This vault has no list of {what} ({name}). Is it the right folder?", f"archivist init{_in_vault(gate)}")
+
+
 def _in_vault(gate: Gate) -> str:
-    return "" if str(gate.vault) == "vault" else f" --vault {shlex.quote(str(gate.vault))}"
+    return vl.vault_option(gate.vault)
+
+
+def _look_up(gate: Gate, facts: tr.Facts, people: Iterable[str]) -> list[str]:
+    """Commands that show what the vault says about these people, but never the name of somebody who may be living."""
+    known = [facts.tree.people[pid] for pid in people if pid in facts.tree.people and pid not in facts.living]
+    names = dict.fromkeys(person.name for person in known if person.key.words)
+    return [f"archivist search{_in_vault(gate)} {shlex.quote(name)}" for name in list(names)[:3]]
 
 
 # --------------------------------------------------------------------------------------
 # before search
 # --------------------------------------------------------------------------------------
 
-def _names(text: str, person: str) -> bool:
-    words = {gm.fold_word(w) for w in re.findall(r"[^\W\d_]+\.?", text)}
-    return bool(gm.name_key(person).words) and set(gm.name_key(person).words) <= words
-
-
 def _search(gate: Gate) -> None:
-    code, years = gate.given["register"], vl.year_range(gate.given["years"])
+    code, years = gate.given["register"], _years_asked(gate)
     if not years:
-        gate.stop("--years must hold the first and the last year, for example 1700-1710.")
+        gate.stop("--years must hold the first and the last year, each with four figures, for example 1700-1710.")
         return
+    if not (wanted := _part_to_reserve(gate, years)):
+        return
+    typed = gate.given["person"]
+    found = pa.look_up(gate.given.get("gedcom", ""), typed, years, gate.command("gedcom"))
+    if found.problem:
+        gate.stop(found.problem, gate.command(person=found.instead))
+        return
+    gate.given = gate.given | {"person": found.names}
     files, register = vl.VaultFiles(gate.vault), vl.Register(code)
     if not files.negative_logs:
-        gate.stop("This vault has no list of empty searches (Negative_Searches.md). Is it the right folder?", f"archivist init{_in_vault(gate)}")
+        _no_list(gate, "empty searches", "Negative_Searches.md")
         return
     for trap in hio.detect_archive_traps(code):
         (gate.stop if trap["certain"] else gate.note)(f"Known trap with this shelf code: {trap.get('detail', '')}")
-    earlier = _empty_searches(gate, files, register, years) + _earlier_tasks(gate, register, years)
+    earlier = _empty_searches(gate, files, register, years) + _earlier_tasks(gate, register, years, wanted, typed)
     reason = gate.given.get("again", "")
     if earlier and len(reason) >= SHORTEST_REASON:
         gate.many(gate.note, earlier)
         gate.facts["again"] = reason
     elif earlier:
         gate.many(gate.stop, earlier)
-        gate.next.append(gate.command(again="WHAT IS DIFFERENT THIS TIME"))
+        if reason:
+            gate.stop(f"--again \"{reason}\" is too short. Say what the earlier search did not do: other pictures, a larger size, another spelling.")
+        gate.next.append(gate.command(again="WHAT IS DIFFERENT THIS TIME", person=typed))
     notes = files.mentions(register.named_in)
     gate.many(gate.note, [f"Read first: {entry.shown()}" for entry in notes.entries])
     if notes.files_left:
         gate.note(f"{notes.files_left} notes were not read (too large, not delivered or out of time). Look there with: archivist search \"{code}\".")
-    if pictures := files.pictures(register):
-        gate.note(f"Pictures of this register are already saved: {len(pictures)}, for example {pictures[0]}.")
+    for text in found.notes + bh.before_search(files, code, years, gate.given["person"]):
+        gate.note(text)
+    if not (earlier or notes.entries or notes.files_left or files.empty_searches(register.named_in) or bh.knows(files, code)):
+        gate.note(f"Nothing in this vault knows the register {code}, so nothing was compared. If you expected earlier work, the code is wrong: look it up in the catalog of the archive.")
     gate.note("An earlier \"nothing found\" is not proof. Look at its range, the size of the pictures and the names it was made for.")
     if gate.answer == GO:
-        people = ", ".join(gate.given["person"])
-        question = f"Search {code}, {years[0]}-{years[1]}, for {people}"
-        owner = shlex.quote(gate.given.get("owner", "NAME"))
-        gate.next += [
-            f"archivist task claim{_in_vault(gate)} --owner {owner} --question {shlex.quote(question)} --resource {shlex.quote('register:' + code)}",
+        people, pages = ", ".join(gate.given["person"]), gate.given.get("pages", "")
+        if "your_task" not in gate.facts:
+            question = f"Search {code}, {years[0]}-{years[1]}{', ' * bool(pages)}{pages}, for {people}"
+            owner = shlex.quote(gate.given.get("owner", "NAME"))
+            repeated = [task["task_id"] for same, task in rt.earlier_work(rt.load_tasks(gate.vault)["tasks"], question, [wanted]) if same in rt.STOPS]
+            new = gate.given.get("again") or f"This time for {people}, {years[0]}-{years[1]}"
+            gate.next.append(
+                f"archivist task claim{_in_vault(gate)} --owner {owner} --question {shlex.quote(question)} --resource {shlex.quote(wanted)}"
+                + (f" --after {repeated[0]} --new {shlex.quote(new)}" if repeated else "")
+            )
+        gate.next.append(
             f"At the end add this row to {files.negative_logs[0][1]}, also when you covered only a part: | {date.today()} | {code} | "
-            f"{years[0]}-{years[1]}, pictures FIRST-LAST | HOW AND AT WHAT SIZE | RESULT, for {people} | WHAT IT DOES NOT RULE OUT |",
-        ]
+            f"{years[0]}-{years[1]}, {pages or 'pictures FIRST-LAST'} | HOW AND AT WHAT SIZE | RESULT, for {people} | WHAT IT DOES NOT RULE OUT |"
+        )
+
+
+def _part_to_reserve(gate: Gate, years: tuple[int, int]) -> str:
+    """The pictures when they are known, and the years. Never the whole book, because that keeps everybody else out."""
+    pages = gate.given.get("pages")
+    if not pages:
+        gate.note("If you know the pictures of these years, add --pages FIRST-LAST. Then only they are reserved, and others can read the rest of the book.")
+    elif (bp.read_part(pages) or ("years",))[0] == "years":
+        gate.stop("--pages must name pictures, leaves or pages in one of these ways: m0010-m0040, f. 12v-15r or p. 12-20.", gate.command("pages"))
+        return ""
+    return ":".join(filter(None, ["register", gate.given["register"], pages, f"{years[0]}-{years[1]}"]))
 
 
 def _empty_searches(gate: Gate, files: vl.VaultFiles, register: vl.Register, years: tuple[int, int]) -> list[str]:
-    out = []
+    """Those that answer the present question. The others are shown with what they do not prove."""
+    out, prove_nothing = [], []
     for entry in files.empty_searches(register.named_in):
+        if sample := sx.left_in(entry.text):
+            gate.note(f"This line still holds the sample text \"{sample}\", so nobody can tell what was searched. Fill it in, or take it out: {entry.shown()}")
+            continue
         old = vl.year_range(entry.text)
         if old and (old[1] < years[0] or old[0] > years[1]):
-            gate.note(f"Searched before, for other years: {entry.shown()}")
-            continue
-        yours = any(_names(entry.text, person) for person in gate.given["person"])
-        out.append(f"Searched before{', for a person you look for' if yours else ''}: {entry.shown()}")
+            prove_nothing.append(f"Searched before, for other years, so it proves nothing for {_first_and_last(years)}: {entry.shown()}")
+        elif others := es.made_for_others(entry.text, gate.given["person"]):
+            prove_nothing.append(f"Searched before, for {', '.join(others)}, so it proves nothing about {' or '.join(gate.given['person'])}: {entry.shown()}")
+        else:
+            yours = any(es.says_name(entry.text, person) for person in gate.given["person"])
+            left = es.years_left(entry.text, years)
+            out.append(f"Searched before{', for a person you look for' if yours else ''}{f', but not for {left}' if left else ''}: {entry.shown()}")
+    gate.many(gate.note, prove_nothing)
     return out
 
 
-def _earlier_tasks(gate: Gate, register: vl.Register, years: tuple[int, int]) -> list[str]:
-    """Stops when somebody searches this register now. Returns the finished and abandoned tasks."""
-    out = []
+def _earlier_tasks(gate: Gate, register: vl.Register, years: tuple[int, int], wanted: str, typed: list[str]) -> list[str]:
+    """Stops when somebody searches this part of the register now. Returns the finished and abandoned tasks."""
+    out, elsewhere_now, elsewhere = [], [], []
     for task in rt.load_tasks(gate.vault)["tasks"]:
         steps = [str(value) for point in task.get("checkpoints", ()) for value in point.values()]
-        text = " | ".join([task.get("question", ""), *task.get("resources", ()), *steps, task.get("result", ""), task.get("handoff", "")])
+        text = " | ".join(filter(None, [task.get("question", ""), *task.get("resources", ()), *steps, task.get("result", ""), task.get("handoff", "")]))
         if not register.named_in(text):
             continue
-        about = f"{task['task_id']} of {task.get('owner', '?')}: {hio.clean_excerpt(text, 160)}"
-        old = vl.year_range(text)
-        if rt.is_live(task):
-            if task.get("owner") != gate.given.get("owner"):
-                gate.stop(f"Somebody works on this register now, until {task['expires_utc']}: {about}", f"archivist task status{_in_vault(gate)}")
-        elif not (old and (old[1] < years[0] or old[0] > years[1])):
+        about = rt.about(task)
+        if task.get("status") == "waiting":
+            gate.note(f"Planned or put off, for this register: {about}")
+            continue
+        old, live = vl.year_range(text), rt.is_live(task)
+        parts = [r for r in task.get("resources", ()) if register.named_in(r) and bp.read_name(r).is_book]
+        if parts and not any(bp.overlap(r, wanted) for r in parts):
+            (elsewhere_now if live else elsewhere).append(f"Another part of this register {'is' if live else 'was'} reserved{' now' * live}: {about}")
+        elif live and task.get("owner") == gate.given.get("owner"):
+            gate.facts["your_task"] = task["task_id"]
+            gate.note(f"You hold this already. Reserve only what is missing: {about}")
+        elif live:
+            other_pages = any("pictures" in bp.read_name(r).parts for r in parts) and "pages" not in gate.given
+            gate.stop(f"Somebody works on this register now: {about}", f"archivist task status{_in_vault(gate)}",
+                      *([gate.command("pages", person=typed)] if other_pages else []))
+        elif not (old and (old[1] < years[0] or old[0] > years[1])) and not es.made_for_others(text, gate.given["person"]):
             out.append(("An earlier session stopped without a result: " if task.get("status") == "active" else "A finished task covers this register: ") + about)
+    gate.many(gate.note, elsewhere_now + elsewhere[::-1])
     return out
 
 
@@ -238,7 +328,7 @@ def _read(gate: Gate) -> None:
     if not (sha := _picture(gate)):
         return
     if not pf.ledger_path(gate.vault).exists():
-        gate.stop("This vault has no list of readings (Paleographic_Freeze_Ledger.json). Is it the right folder?", f"archivist init{_in_vault(gate)}")
+        _no_list(gate, "readings", vl.READINGS_FILE)
         return
     gate.facts["image_sha256"] = sha
     register = vl.Register(gate.given["register"]) if gate.given.get("register") else None
@@ -249,13 +339,36 @@ def _read(gate: Gate) -> None:
     for span, how in spans:
         if span["span_id"] not in others:
             _passage(gate, span, how, sha)
+    _years_of_the_book(gate, [span for span, how in spans if how == SAME_PICTURE])
     if gate.answer == STOP and spans:
         gate.note("If you will read another passage of this page, run the command again and add --other-than for each passage named here.")
         if not register:
             gate.note("If this page is in another book, add --register CODE.")
     _earlier_readings(gate, register, page)
+    for text in bh.before_read(vl.VaultFiles(gate.vault), register.written, page, gate.given.get("image", ""), sha) if register else ():
+        gate.note(text)
     if gate.answer == GO:
         _reading_commands(gate, sha)
+
+
+def _years_of_the_book(gate: Gate, same_picture: list[dict[str, Any]]) -> None:
+    """An act of another time does not stand in this book: the year is wrong, or it is not the book."""
+    places = [gate.given.get("register", ""), gate.given["page"], gate.given.get("image", "")]
+    places += [str(span.get(key) or "") for span in same_picture for key in ("source_id", "image_id", "master_path")]
+    book, wanted = by.of_book(gate.vault, *places), gate.given.get("years", "")
+    years = _years_asked(gate)
+    if wanted and not years:
+        gate.stop("--years must hold a year with four figures, for example 1700 or 1700-1710.")
+    elif years and not book:
+        gate.note(f"The vault does not know which years this book covers, so {wanted} was not compared.")
+    elif years and not book.holds(*years):
+        gate.ask(
+            f"{book} You look for {wanted}, so the year is wrong or this is not the book. An act read here would be somebody else's. "
+            "Look at the years on the page and at the cover first. If it is another book, ask for that one.",
+            f"archivist before search{_in_vault(gate)} --register CODE --years {_first_and_last(years)} --person NAME",
+        )
+    elif book:
+        gate.note(f"{book} If you read another year there, it is misread, or the page belongs to another book.")
 
 
 def _picture(gate: Gate) -> str:
@@ -290,14 +403,15 @@ def _passages_on_page(ledger: dict[str, Any], sha: str, page: set, register: vl.
     found = []
     for span in ledger["spans"]:
         if sha in pf.picture_hashes(span):
-            found.append((span, "the same picture"))
+            found.append((span, SAME_PICTURE))
             continue
         names = [str(span.get("image_id", "")), Path(str(span.get("master_path", ""))).stem]
         loose = " ".join(str(span.get(k, "")) for k in ("span_id", "field_scope"))
         if not (any(vl.same_page(page, vl.page_names(name)) for name in names) or vl.same_page(page, vl.page_names(loose, bare=False))):
             continue
         about = " ".join([*names, loose, str(span.get("master_path", "")), str(span.get("source_id", ""))])
-        if register and vl.register_codes(about) and not register.named_in(about):
+        codes = vl.register_codes(str(span.get("source_id", ""))) or [code for code in vl.register_codes(about) if len(code) > 2]  # act3 and img12 name no book
+        if register and codes and not register.named_in(about):
             continue  # a page of the same number in another book
         found.append((span, "another picture of a page with this name"))
     return found
@@ -327,6 +441,8 @@ def _passage(gate: Gate, span: dict[str, Any], how: str, sha: str) -> None:
     verdict = pf.check_preflight(gate.vault, span_id=name, image_sha256=sha, model_id=model)
     if verdict["eligible"]:
         gate.note(f"This passage is in dispute: {about}. You may read it once. Do not look at the earlier reading first.")
+        if pf.telling_name(span):
+            gate.note("The name of this passage holds a word of the earlier reading. Whoever has seen the name must log the reading with --knew-the-answer yes.")
     else:
         gate.stop(f"{about}: {verdict['reason']}")
 
@@ -352,7 +468,7 @@ def _reading_commands(gate: Gate, sha: str) -> None:
     gate.next.append(
         f"archivist paleo record-attempt{_in_vault(gate)} --span-id NAME-OF-THE-PASSAGE --source-id {shlex.quote(gate.given.get('register', 'CODE'))} "
         f"--image-id {shlex.quote(gate.given['page'])} --image-sha256 {sha} --model-id {shlex.quote(model or 'MODEL')} --reading TEXT --technique \"3x crop\" "
-        "--confidence-level medium --confidence-rationale TEXT --could-also-be TEXT"
+        "--confidence-level medium --confidence-rationale TEXT --could-also-be TEXT --knew-the-answer YES-OR-NO"
     )
 
 
@@ -367,7 +483,10 @@ _HINTS = {"index", "tree", "dna", "godparents"}  # the same godparents serve man
 _ALSO_CALLED = {"village": "hamlet", "byname": "by-name", "nickname": "by-name", "godparent": "godparents", "witness": "godparents", "witnesses": "godparents"}
 _COPY = re.compile(r"\b(?:family ?tree|online tree|public tree|trees?|smart ?match(?:es)?|geni|wikitree|gedcom|arvores?|arbol|profile|perfil)\b")
 _MODEL = re.compile(r"\b(?:claude|chatgpt|gpt|gemini|llm|copilot|ai|ia)\b")
-_NOTHING = re.compile(r"(?:none|nothing|no|nada|nenhum[a]?|n/?a|-)\W*", re.IGNORECASE)
+# Claude is a first name too: "baptism of Claude Morel" names an act, "Claude Opus read it" does not.
+_A_PERSON = re.compile(r"\bClaude\s+(?:(?:de|du|des|la|le)\s+|d['’])*(?!(?:Opus|Sonnet|Haiku|Fable|Mythos|Code|AI|Anthropic|Vision|Reading|Image|Page)\b)[A-ZÀ-Þ][^\W\d_]+\b|(?<=\w-)Claude\b")
+_NOTHING = re.compile(
+    r"(?:(?:none|nothing|no|nobody|nada|nenhum[a]?)(?: (?:known|found|seen|yet|so far|contradi\w*|conflict\w*|objections?|(?:speaks )?against (?:it|this)))*|n/?a|-)\W*", re.IGNORECASE)
 
 
 def _evidence(gate: Gate) -> dict[str, list[str]]:
@@ -381,8 +500,9 @@ def _evidence(gate: Gate) -> dict[str, list[str]]:
             continue
         plain = gm.strip_accents(citation).lower()
         if kind in _ACT | _TELLING:
-            if _MODEL.search(plain):
-                gate.stop(f"\"{item}\" cites an AI model. A model is not a source. Cite the page that it read.")
+            if found := _MODEL.search(gm.strip_accents(_A_PERSON.sub(" ", citation)).lower()):
+                person = " If Claude is a person in the act, write the whole name." if found[0] == "claude" else ""
+                gate.stop(f"\"{item}\" cites an AI model. A model is not a source. Cite the page that it read.{person}")
                 continue
             if _COPY.search(plain):
                 gate.note(f"\"{item}\" cites a tree, so it counts as a tree and not as an act.")
@@ -406,7 +526,7 @@ def _link(gate: Gate) -> None:
     if gate.answer != STOP:
         _weigh(gate, kinds, relation)
     if len(gate.given["namesakes"]) < SHORTEST_REASON:
-        gate.stop("--namesakes is too short. List everybody with these names, and say for each why another person is not meant.")
+        gate.stop("--namesakes is too short. List everybody with these names, and say for each why another person is not meant. If there is nobody, say where you looked.")
     against = gate.given.get("against", "")
     if against and not _NOTHING.fullmatch(against):
         gate.ask(f"Something does not fit: {against}. A person must weigh it.")
@@ -456,24 +576,44 @@ def _link_in_tree(gate: Gate, people: list[str], relation: str, kinds: set[str])
         return
     facts = tr.Facts(tree, today)
     first, second = ids
+    if first == second:
+        gate.stop(f"Both --person are one record, {first}. Give the IDs of two different people.")
+        return
     gate.facts["people"] = facts.show(first, second)
+    if kin := _kin_already(facts, first, second, relation):
+        gate.stop(f"In this tree {kin}, so this link cannot be true as well. Is it the wrong person? If the other link is wrong, correct that one first.")
     if relation == "child-of":
         _present_parents(gate, facts, first, second)
         _present_children(gate, facts, first, second, kinds)
     elif relation == "spouse-of":
         _present_spouses(gate, facts, first, second)
     _namesakes(gate, facts, ids)
+    _doubts(gate, facts, first, second, relation)
     if relation == "same-as":
         if tr.close_kin(facts, first, second) or tr.outlived(facts, first, second) or not tr.may_be_one(facts, first, second):
             gate.stop(f"{facts.show(first, second)} cannot be one person: sex, dates, by-names or family links contradict it. If a date is wrong, correct it first.")
         return
     before = {tc.finding_key(f) for f in tc.run_tests(facts, _LINK_TESTS)}
     linked = gm.parse_tree(raw)
-    couple = {"wives" if linked.people[p].sex == "F" else "husbands": [p] for p in ([second] if relation == "child-of" else ids)}
-    linked.families["@NEW@"] = gm.Family("@NEW@", children=[first] if relation == "child-of" else [], **couple)
+    couple = [second] if relation == "child-of" else ids
+    wives = [p for p in couple if linked.people[p].sex == "F"]
+    linked.families["@NEW@"] = gm.Family("@NEW@", children=[first] if relation == "child-of" else [], wives=wives, husbands=[p for p in couple if p not in wives])
     for finding in tc.run_tests(tr.Facts(linked, today), _LINK_TESTS):
         if "@NEW@" in finding.families and tc.finding_key(finding) not in before:
             (gate.stop if finding.level == "error" else gate.ask)(f"With this link: {finding.message}")
+
+
+def _kin_already(facts: tr.Facts, first: str, second: str, relation: str) -> str:
+    """How these two are linked in the tree already, when that rules out the new link."""
+    older = [(a, b) for a, b in ((first, second), (second, first)) if a in tc.ancestors(facts.tree, b)]
+    if older and (relation != "child-of" or older[0][0] == first):
+        return f"{facts.show(older[0][0])} is an ancestor of {facts.show(older[0][1])}"
+    parents = [{home.id for home in facts.homes[pid]} | {parent for home in facts.homes[pid] for parent in home.spouses} for pid in (first, second)]
+    if relation == "spouse-of" and parents[0] & parents[1]:
+        return f"{facts.show(first, second)} are brother or sister"
+    if relation == "child-of" and any(second in family.spouses for family in facts.marriages[first]):
+        return f"{facts.show(first, second)} are a couple"
+    return ""
 
 
 def _marriages(facts: tr.Facts, pid: str) -> list[tuple[str, str]]:
@@ -485,6 +625,8 @@ def _marriages(facts: tr.Facts, pid: str) -> list[tuple[str, str]]:
 
 
 def _present_spouses(gate: Gate, facts: tr.Facts, first: str, second: str) -> None:
+    if (sex := facts.tree.people[first].sex) in ("M", "F") and sex == facts.tree.people[second].sex:
+        gate.ask(f"In this tree {facts.show(first, second)} are both {'men' if sex == 'M' else 'women'}. Is one of them the wrong person, or is a sex recorded wrongly?")
     for pid, new in ((first, second), (second, first)):
         for other, shown in _marriages(facts, pid):
             if other == new and pid == first:
@@ -523,16 +665,37 @@ def _present_parents(gate: Gate, facts: tr.Facts, first: str, second: str) -> No
 
 def _namesakes(gate: Gate, facts: tr.Facts, ids: list[str]) -> None:
     """Everybody in the tree with the same name, up to a generation older or younger, must stand in --namesakes."""
-    told = set(re.findall(r"\w+", gate.given["namesakes"].upper()))
+    def told(pid: str) -> bool:
+        return bool(re.search(rf"(?<!\w){re.escape(pid.strip('@'))}(?!\w)", gate.given["namesakes"], re.IGNORECASE))
+
     for pid in ids:
         key = facts.tree.people[pid].key
         others = [
             o.id for o in facts.tree.people.values()
             if key.usable and o.id not in ids and o.key.full == key.full and tr.may_be_one(facts, pid, o.id, years=30)
         ]
-        if open_ids := [o for o in others if o.strip("@").upper() not in told]:
+        if open_ids := [o for o in others if not told(o)]:
             gate.many(gate.stop, [f"Same name as {facts.show(pid)}, not mentioned in --namesakes: {_card(facts, o)}." for o in open_ids])
         gate.facts.setdefault("namesakes_in_tree", {})[pid] = others
+
+
+def _doubts(gate: Gate, facts: tr.Facts, first: str, second: str, relation: str) -> None:
+    """What the notes of the two people, and of the families that the link touches, doubt already."""
+    homes = {"child-of": facts.homes[first], "same-as": facts.homes[first] + facts.homes[second]}.get(relation, [])
+    marriages = facts.marriages[second] + (facts.marriages[first] if relation != "child-of" else [])
+    found = [(facts.show(pid), doubt) for pid in (first, second) for doubt in doubts.against_a_link(facts, pid, relation, parents=pid == first or relation != "child-of")]
+    found += [(f"the family {family.id}", doubt) for family in homes + marriages for doubt in doubts.against_a_link(facts, family, relation)]
+    for where, doubt in dict.fromkeys(found):
+        gate.ask(f"The notes on {where} hold a doubt: \"{doubt}\"")
+    others = [(facts.show(pid), doubt) for pid in (first, second) for doubt in doubts.of_person(facts, pid)]
+    others += [(f"the family {family.id}", doubt) for family in homes + marriages for doubt in doubts.of_family(facts, family)]
+    gate.many(gate.note, [f"The notes on {where} hold a doubt about something else: \"{doubt}\"" for where, doubt in dict.fromkeys(others) if (where, doubt) not in found])
+    if found:
+        gate.ask("A link would make this look proved. Answer each doubt with a source, or let a person decide.")
+        gate.next += _look_up(gate, facts, (first, second))
+    for pid in (first, second):
+        if pid in facts.living:
+            gate.note(f"The notes on {facts.show(pid)} were not searched for doubts, because nothing about living people is printed. Read them in the tree.")
 
 
 def _card(facts: tr.Facts, pid: str) -> str:
@@ -550,6 +713,8 @@ def _write(gate: Gate) -> None:
     old = _current_version(gate, path)
     if gate.given.get("candidate") and gate.answer != STOP:
         _candidate(gate, path, old, Path(gate.given["candidate"]))
+        if old and gate.answer != STOP and path.suffix.lower() in {".md", ".txt", ".html", ".htm"}:
+            _shortened_text(gate, path, Path(gate.given["candidate"]))
     elif not gate.given.get("candidate") and path.suffix.lower() in {".ged", ".gedcom"} and old is not None:
         gate.stop("This is a tree, so do not edit it in place. Save the new version beside it and name it with --candidate. Then people, links and new errors are compared.",
                   gate.command("candidate"))
@@ -577,16 +742,29 @@ def _lease(gate: Gate, path: Path) -> None:
         gate.stop(f"The lease covers {', '.join(task.get('resources', ()))}, not {path.name}.", claim)
     for other in tasks:
         if other is not task and rt.is_live(other) and any(_covers(r, path) for r in other.get("resources", ())):
-            gate.stop(f"{other.get('owner')} also holds a lease on this file: {other['task_id']}, until {other['expires_utc']}.")
+            held = f"{other.get('owner')} also holds a lease on this file: {other['task_id']}, until {other['expires_utc']}."
+            if other.get("owner") == task.get("owner"):
+                gate.stop(f"{held} If both are yours, close the one that you no longer need.",
+                          f"archivist task release {other['task_id']}{_in_vault(gate)} --owner {shlex.quote(other['owner'])} --outcome OUTCOME --result TEXT")
+            else:
+                gate.stop(held)
 
 
 def _covers(resource: str, path: Path) -> bool:
-    """A lease names the file, its path, or a folder above it. `canonical` stands for the main tree."""
-    name = resource.split(":", 1)[-1].strip().strip("/").lower()
-    whole = path.resolve().as_posix().lower()
-    if name == "canonical":
+    """A lease names the file, its path, or a folder above it. `canonical` stands for the main tree.
+
+    A file has more than one path: `~/Google Drive` is a link, `./` may stand before it, and a Mac may write é as two characters.
+    """
+    text = resource.split(":", 1)[-1].strip()
+    names = {_plain_path(Path(text))} | ({_plain_path(Path(text).resolve())} if text and os.path.exists(text) else set())
+    if "canonical" in names:
         return path.suffix.lower() in {".ged", ".gedcom"}
-    return bool(name) and (name == path.stem.lower() or f"/{name}/" in f"{whole}/")
+    places = [f"/{_plain_path(place)}/" for place in (path.absolute(), path.resolve())]
+    return any(name == _plain_path(Path(path.stem)) or any(f"/{name}/" in place for place in places) for name in names)
+
+
+def _plain_path(path: Path) -> str:
+    return unicodedata.normalize("NFC", path.as_posix()).strip("/").lower()
 
 
 def _current_version(gate: Gate, path: Path) -> bytes | None:
@@ -598,7 +776,10 @@ def _current_version(gate: Gate, path: Path) -> bytes | None:
             gate.stop(f"The folder {path.parent} does not exist.")
         return None
     expected = gate.given["expected_sha256"].lower()
-    if expected == EMPTY_SHA256:
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        gate.stop("--expected-sha256 must be the full hash with 64 characters.")
+        return None
+    if expected == EMPTY_SHA256 and not (path.is_file() and path.stat().st_size == 0):
         gate.stop("--expected-sha256 is the hash of an empty file. Your read failed. Read the file again and do not write it back.")
         return None
     if not path.is_file():
@@ -627,6 +808,59 @@ def _candidate(gate: Gate, path: Path, old: bytes | None, new_path: Path) -> Non
         _compare_trees(gate, old, new)
 
 
+def _shortened_text(gate: Gate, path: Path, new_path: Path) -> None:
+    """A text that became shorter should not say anything new."""
+    try:
+        old, new = sf.plain_text(path), sf.plain_text(new_path)
+        added = [item["text"] for item in sf.compare(old, new)["new"]] if len(new) < 0.9 * len(old) else []
+    except ValueError:  # no plain text, or no names and numbers in it
+        return
+    if added:
+        gate.note(f"The new version is shorter, but it adds {hio.count(len(added), 'name, number or date', 'names, numbers and dates')}: {', '.join(added[:3])}{', …' if len(added) > 3 else ''}. "
+                  f"If you only shortened the text, take them out. This shows all: archivist same-facts {shlex.quote(str(path))} {shlex.quote(str(new_path))}")
+
+
+def _back_to_an_old_date(gate: Gate, old: gm.Tree, new: gm.Tree, steps: list[gu.StepBack]) -> None:
+    """A date that the notes gave up should not come back without a person who looks at the page."""
+    if not steps:
+        return
+    today = gm.day_of(date.today())
+    facts = tr.Facts(new, today)
+    facts.living.update(tr.Facts(old, today).living)
+    asks, dead = [], []
+    for step in steps:
+        who = f"The {step.event} of {facts.show(*step.people) or step.owner}"
+        children = old.families[step.owner].children if step.owner in old.families else ()
+        if facts.living.keys() & {*step.people, *children}:
+            asks.append(f"{who} goes back to a date that the notes gave up. Nothing about living people is printed, so read the notes in the tree.")
+        else:
+            asks.append(f"{who} goes back to {step.date}, but the notes gave this date up: \"{step.note}\"")
+            dead += step.people[:1]
+    gate.facts["back_to_old_dates"] = asks
+    gate.many(gate.ask, asks)
+    gate.ask("Which page decides? If the old date is right after all, change the note too and name the page. Otherwise the next person changes the date again.")
+    gate.next += _look_up(gate, facts, dead)
+
+
+def _searches_with_the_old_name(gate: Gate, old: gm.Tree, new: gm.Tree) -> None:
+    """When a name is corrected, the empty searches with the old name prove nothing any more."""
+    corrected = es.corrected_names(old, new)
+    if not corrected:
+        return
+    living = tr.Facts(new, gm.day_of(date.today())).living
+    dead = {pid: names for pid, names in corrected.items() if pid not in living}
+    found = es.looked_for_the_old_name(vl.VaultFiles(gate.vault).empty_searches(bool), dead, new)
+    gate.many(gate.note, [
+        f"An empty search looked for {corrected[pid][0]}. The new version calls {pid} {corrected[pid][1]}, so it proves nothing any more. Mark the line as open: {entry.shown()}"
+        for entry, pid in found
+    ])
+    for entry, pid in found[:3]:
+        code, years = vl.first_code(entry.text), vl.year_range(entry.text)
+        if code and years:
+            gate.next.append(f"archivist before search{_in_vault(gate)} --register {shlex.quote(code)} --years {_first_and_last(years)} --person {shlex.quote(corrected[pid][1])} "
+                             f"--again {shlex.quote(f'The name is corrected. The earlier search looked for {corrected[pid][0]}.')}")
+
+
 def _compare_trees(gate: Gate, old: bytes | None, new: bytes) -> None:
     if old is None:
         gate.many(gate.stop, [f"Fault in the new file: {text}" for text in gh.faults_in(gh.audit_structure(new))])
@@ -639,8 +873,53 @@ def _compare_trees(gate: Gate, old: bytes | None, new: bytes) -> None:
             told(f"In the new version {len(lost)} of {changes[kind][0]} {kind} missing: {', '.join(lost[:SHOWN_AT_MOST])}. A person must confirm that this is on purpose.")
     if lost := changes["sources_lost"]:
         gate.note(f"In the new version {len(lost)} of {changes['sources'][0]} sources missing: {', '.join(lost[:SHOWN_AT_MOST])}.")
+    _lost_sources(gate, changes["facts_without_their_source"], "the new version")
     gate.many(gate.stop, [f"New fault: {text}" for text in changes["new_faults"]])
     gate.many(gate.stop, [f"New probable error: {text}" for text in changes["new_probable_errors"]])
+    if gate.answer == STOP:
+        _second_look(gate, changes["old_dates_on_namesakes"], changes["new_warnings"])
+        return
+    trees = gm.parse_tree(old), gm.parse_tree(new)
+    steps = list(gu.steps_back(*trees))
+    _second_look(gate, changes["old_dates_on_namesakes"], [text for text in changes["new_warnings"] if not _is_a_step_back(text, steps)])
+    _back_to_an_old_date(gate, *trees, steps)
+    _searches_with_the_old_name(gate, *trees)
+
+
+def _is_a_step_back(warning: str, steps: list[gu.StepBack]) -> bool:
+    """The date came back with this change, so `_back_to_an_old_date` asks about it."""
+    return warning.startswith("given-up-date:") and any(step.owner in warning and step.date in warning for step in steps)
+
+
+def _second_look(gate: Gate, old_dates: list[str], warnings: list[str]) -> None:
+    """What the change leaves open: dates that a namesake still has, and warnings that were not there before."""
+    gate.many(gate.ask, old_dates)
+    if warnings:
+        first = f", here are the first {NEW_WARNINGS_SHOWN}" if len(warnings) > NEW_WARNINGS_SHOWN else ""
+        gate.ask(f"This change brings {hio.count(len(warnings), 'new warning')}{first}. Look at each one: did the change break something, "
+                 "or did it show an older mistake? Correct it, or let a person accept it.")
+        for text in warnings[:NEW_WARNINGS_SHOWN]:
+            gate.ask(f"New warning, {text}")
+    if len(old_dates) > SHOWN_AT_MOST or len(warnings) > NEW_WARNINGS_SHOWN:
+        gate.next.append(f"archivist gedcom stage-b-preflight --before {shlex.quote(gate.given['file'])} --after {shlex.quote(gate.given['candidate'])}")
+    if (old_dates or warnings) and gate.command() not in gate.next:
+        gate.next.append(gate.command())
+
+
+def _lost_sources(gate: Gate, facts: list[str], where: str) -> None:
+    if not facts:
+        return
+    gate.facts["facts_without_their_source"] = facts[:LOST_SOURCES_LISTED]
+    if len(facts) == 1:
+        what = f"1 entry no longer names its source, so nobody can check it: {facts[0]}."
+    else:
+        what = f"{len(facts):,} entries no longer name their source ({gh.by_kind(facts)}), so nobody can check them. For example {'; '.join(facts[:3])}."
+    if gate.step == "write":
+        advice = "Copy the source from the old version. If you joined two cards, it stood on the one that is gone."
+    else:
+        advice = "A program that cleans titles often drops the whole source. Keep a clean one, such as archive, register and picture."
+    listed = "" if len(facts) <= 3 else " The same command with --json lists them all." if len(facts) <= LOST_SOURCES_LISTED else f" The same command with --json lists the first {LOST_SOURCES_LISTED}."
+    gate.ask(f"In {where} {what} {advice}{listed}", gate.command() + (" --json" if listed else ""))
 
 
 # --------------------------------------------------------------------------------------
@@ -662,11 +941,10 @@ def _publish(gate: Gate) -> None:
         gate.note(f"The vault has no {pt.PRIVATE_PATTERNS_FILE}, so names of living relatives inside notes were not searched.")
     if path.suffix.lower() in {".ged", ".gedcom"} or raw.lstrip(b"\xef\xbb\xbf \r\n").startswith(b"0 HEAD"):
         _publish_tree(gate, raw, private)
+    elif (text := _as_text(raw)) is None:
+        gate.ask("This is not a text file, so no program has looked for private data in it.")
     else:
-        try:
-            _internal_text(gate, [("", raw.decode("utf-8-sig"))], private)
-        except UnicodeDecodeError:
-            gate.ask("This is not a text file, so no program has looked for private data in it.")
+        _internal_text(gate, [("", text)], private)
     _internal_text(gate, [("file name", path.name)], private)
     gate.ask(
         f"Publishing needs a person. Show them the file {path.name} ({len(raw):,} bytes, SHA-256 {gate.facts['sha256'][:12]}...), the destination "
@@ -674,6 +952,15 @@ def _publish(gate: Gate) -> None:
     )
     if gate.answer == ASK:
         gate.next.append("After the yes: upload, then export the published version again and compare it with this file.")
+
+
+def _as_text(raw: bytes) -> str | None:
+    """The text of a page, also when an old program saved it as Windows-1252 or UTF-16. None for a picture and the like."""
+    try:
+        text, warnings = gm.decode_gedcom(raw)
+    except UnicodeDecodeError:
+        return None
+    return None if warnings and b"\0" in raw else text
 
 
 def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) -> None:
@@ -694,6 +981,41 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
         gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {shlex.quote(gate.given['file'])}")
     _titles(gate, tree)
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
+    if private_tree := gate.given.get("made_from"):
+        private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today)
+        _lost_relatives(gate, pc.relatives_left_out(private_one, facts), facts)
+        _lost_sources(gate, gh.facts_without_their_source(private_one.tree, tree), "this copy")
+        _lost_doubts(gate, doubts.left_out(private_one, facts), facts)
+        _given_up_dates(gate, gu.shown_in(private_one, facts), facts)
+    else:
+        gate.note("Is this a public copy of a private tree? Name that tree with --made-from. Then parents, sources and doubts that got lost on the way are counted, and dates that the private notes give up.")
+
+
+def _lost_relatives(gate: Gate, lost: dict[str, dict[str, list[str]]], facts: tr.Facts) -> None:
+    gate.facts["relatives_left_out"] = lost
+    counts = [f"{hio.count(len(people), 'person has', 'people have')} lost {what}" for kind, what in (("parents", "their parents"), ("partners", "their husband or wife")) if (people := lost[kind])]
+    if counts:
+        some = "; ".join(f"{facts.show(pid)} ({kind}: {', '.join(names)})" for kind, people in lost.items() for pid, names in list(people.items())[:2])
+        gate.ask(f"In this copy {' and '.join(counts)}, although the private tree names them. For example {some}. A program that leaves out everybody without a date also leaves out "
+                 "parents whom a wedding act names. Add those who surely died long ago, or write down why they are missing. The same command with --json lists them all.", gate.command() + " --json")
+
+
+def _lost_doubts(gate: Gate, lost: dict[str, str], facts: tr.Facts) -> None:
+    gate.facts["doubts_left_out"] = lost
+    if lost:
+        some = "; ".join(f"{facts.show(pid)}: \"{doubt}\"" for pid, doubt in list(lost.items())[:3])
+        gate.ask(f"The private tree holds a doubt about {hio.count(len(lost), 'person', 'people')}, and this copy does not say so. For example {some} "
+                 "Readers copy it as proved. Write the doubt into the public note, or take out the link or the date that it is about."
+                 + (" The same command with --json lists them all." if len(lost) > 3 else ""))
+
+
+def _given_up_dates(gate: Gate, shown: dict[str, gu.StepBack], facts: tr.Facts) -> None:
+    gate.facts["given_up_dates"] = {pid: f"{step.event} {step.date}: {step.note}" for pid, step in shown.items()}
+    if shown:
+        some = "; ".join(f"{facts.show(pid)}, {step.event} {step.date}: \"{step.note}\"" for pid, step in list(shown.items())[:3])
+        gate.ask(f"This copy shows {hio.count(len(shown), 'date')} that the notes of the private tree give up. For example {some} "
+                 "Correct the date in the private tree first, or put it on hold, and make the copy again."
+                 + (" The same command with --json lists them all." if len(shown) > 3 else ""))
 
 
 def _record_texts(records: Iterable[gm.Node]) -> Iterable[tuple[str, str]]:
@@ -722,7 +1044,7 @@ def _internal_text(gate: Gate, texts: Iterable[tuple[str, str]], private: pt.Pri
 
 
 def _titles(gate: Gate, tree: gm.Tree) -> None:
-    """Titles can hold names and private facts that no program recognises. A person reads the list."""
+    """Titles can hold names and private facts that no program recognizes. A person reads the list."""
     titles = sorted({title for title in tree.titles.values() if title})
     gate.facts["source_titles"] = titles
     if not titles:
@@ -757,6 +1079,32 @@ def missing_facts(step: str, given: dict[str, Any]) -> list[str]:
     return missing + [pair[0] for pair in EITHER.get(step, ()) if not any(given.get(name) for name in pair)]
 
 
+def _refuse_sample_text(gate: Gate) -> None:
+    """Stop when an option holds only the sample text of a printed command. The next command shows it again, to be filled in."""
+    again: dict[str, Any] = {}
+    for name, value in gate.given.items():
+        if FACTS[name].flag:
+            continue
+        texts = value if isinstance(value, list) else [value]
+        problems = [sx.problem_with(name, text, gate.step in FACTS[name].needed) for text in texts]
+        if any(problems):
+            gate.many(gate.stop, [problem for problem in dict.fromkeys(problems) if problem])
+            shown = [_sample_for(gate.step, name, text) if problem else text for text, problem in zip(texts, problems)]
+            again[name] = shown if isinstance(value, list) else shown[0]
+    if again:
+        gate.next.append(gate.command(**again))
+
+
+def _sample_for(step: str, name: str, text: str) -> str:
+    """What the next command shows in place of a bad answer."""
+    if sx.sample_in(name, text):
+        return text
+    if name == "evidence" and "=" in text:
+        return f"{text.partition('=')[0]}=CITATION"
+    sample = _EXAMPLES.get((step, name), FACTS[name].example)
+    return sample[0] if isinstance(sample, list) else sample
+
+
 def run(step: str, vault: Path, facts: dict[str, Any]) -> dict[str, Any]:
     """Answer GO, STOP or ASK for one step. A check that fails to run is a STOP, never a GO."""
     if step not in STEPS:
@@ -765,11 +1113,18 @@ def run(step: str, vault: Path, facts: dict[str, Any]) -> dict[str, Any]:
     if foreign := [name for name in given if name not in FACTS or step not in FACTS[name].steps]:
         raise ValueError(f"The step {step} does not use: {', '.join(foreign)}.")
     gate = Gate(step, vault, given)
+    if paused := rt.pause_of(vault):
+        gate.stop(paused, f"archivist task status{_in_vault(gate)}")
+        return gate.result()
     if missing := missing_facts(step, given):
         gate.stop("Facts are missing. Do not guess them. Look them up or ask.", gate.command(*missing))
         for name in missing:
             gate.note(f"{_option(name)}: {FACTS[name].help}")
-    elif step in NEEDS_VAULT and not vault.is_dir():
+    else:
+        _refuse_sample_text(gate)
+    if gate.answer == STOP:
+        return gate.result()
+    if not vault.is_dir() and (step in NEEDS_VAULT or str(vault) != "vault"):  # a vault with a name was given, so its private list was meant
         gate.stop(f"There is no vault folder {vault}. Name it with --vault.")
     else:
         try:
@@ -790,7 +1145,7 @@ def format_result(result: dict[str, Any]) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="archivist before", description="Check a risky step first. Answers GO (exit 0), STOP (2) or ASK (3).")
+    p = hio.Parser(prog="archivist before", description="Check a risky step first. Answers GO (exit 0), STOP (2) or ASK (3).")
     sub = p.add_subparsers(dest="step", required=True)
     for step, (_, purpose) in STEPS.items():
         one = sub.add_parser(step, help=purpose, description=purpose + " Add --vault FOLDER when the vault is not ./vault.")

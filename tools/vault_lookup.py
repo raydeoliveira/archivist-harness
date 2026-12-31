@@ -12,6 +12,7 @@ from functools import cached_property
 import json
 from pathlib import Path
 import re
+import shlex
 import sys
 import time
 from typing import Any, Callable, Iterator
@@ -23,16 +24,44 @@ import harness_io as hio  # noqa: E402
 
 NOTE_SUFFIXES = {".md", ".txt", ".csv", ".tsv", ".json"}
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".jp2", ".webp", ".gif", ".pdf"}
-OWN_FILES = {"tasks.json", "Paleographic_Freeze_Ledger.json", "living_shield_patterns.json", "Living_Shield_Config.example.json"}
+ACTS_FOLDER = "page_index"  # lists of acts, one for each register: acts_index.py reads them
+FOLDERS_FILE = "picture_folders.txt"  # other folders with pictures: held_pictures.py reads it
+BOOKS_FILE = "books.json"  # one card for each register: book_cards.py reads it
+READINGS_FILE = "Paleographic_Freeze_Ledger.json"  # what was read, and which passages are closed: paleographic_freeze.py reads it
+OWN_FILES = {"tasks.json", READINGS_FILE, "living_shield_patterns.json", "Living_Shield_Config.example.json", FOLDERS_FILE, BOOKS_FILE}
 MAX_NOTE_BYTES = 5 * 1024 * 1024
 MAX_SECONDS = 20.0
+
+
+def is_vault(folder: Path) -> bool:
+    """A vault holds at least one of its own lists. Another folder can hold pictures, but it cannot say what was read before."""
+    return any((folder / name).is_file() for name in (READINGS_FILE, "claims.json", "tasks.json"))
+
+
+def files_of_another_archive(folder: Path) -> list[str]:
+    """What lies in a folder that is no vault. Hidden files do not count, and an empty or a new folder has none."""
+    if is_vault(folder) or not folder.is_dir():
+        return []
+    return sorted(entry.name for entry in folder.iterdir() if not entry.name.startswith("."))
+
+
+def vault_option(vault: Path | str) -> str:
+    """What a printed command needs so that it works on the same vault, also when ARCHIVIST_VAULT names another one."""
+    return "" if str(vault) == hio.default_vault() == "vault" else f" --vault {shlex.quote(str(vault))}"
+
 
 # --------------------------------------------------------------------------------------
 # Registers, years and pages
 # --------------------------------------------------------------------------------------
 
-_CODE = re.compile(r"(?<![A-Z0-9])[A-Z]{2,6}\d{1,3}(?:[/\-_.][A-Z]?\d{1,7})*(?![0-9])")
+_GAP = r"[\s,/\-_.]{0,3}"
+_FRENCH = rf"AD\d{{2,3}}{_GAP}\d{{1,2}}{_GAP}[A-Z]{{1,2}}{_GAP}\d{{1,7}}(?:{_GAP}R{_GAP}\d{{1,4}})?"  # AD69 4E 1234: AD69 alone is the whole archive
+_CODE = re.compile(rf"(?<![A-Z0-9])(?:{_FRENCH}|[A-Z]{{2,6}}\d{{1,3}})(?:[/\-_.][A-Z]?\d{{1,7}})*(?![0-9])")
 _WORDS = re.compile(r"[^\W_]+")
+_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:T[\d:]+Z?)?\b")  # dates of today's log, such as 2026-12-01
+_YEAR = re.compile(r"(?<!\d)(1[3-9]\d\d|20[0-4]\d)(?!\d)")
+_SHORT_END = re.compile(r"(?<!\d)(1[3-9]|20)(\d\d)\s?[-–/]\s?(\d\d)(?![\d./-])")  # 1820-24
+_DECADE = re.compile(r"(?<!\d)((?:1[3-9]\d|20[0-4])0)s\b")  # 1820s
 _SMALL_WORDS = gm.PARTICLES | {"the", "of", "and", "in", "at", "for", "from", "to", "book", "books", "livro", "liv", "register", "vol", "volume"}
 
 
@@ -43,6 +72,18 @@ def _tokens(text: str) -> tuple[str, ...]:
 
 def register_codes(text: str) -> list[tuple[str, ...]]:
     return [_tokens(m[0]) for m in _CODE.finditer(gm.strip_accents(text).upper())]
+
+
+def first_code(text: str) -> str:
+    """The first shelf code in a text, as it is written there."""
+    found = _CODE.search(text)
+    return found[0] if found else ""
+
+
+def written_code(text: str) -> str:
+    """The first shelf code in `text` as it is written, or "" when there is none."""
+    found = _CODE.search(gm.strip_accents(text).upper())
+    return found[0] if found else ""
 
 
 def _same_code(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
@@ -56,15 +97,42 @@ def _word_set(text: str) -> set[str]:
     return {w.lstrip("0") or "0" if w.isdigit() else w for w in words} - _SMALL_WORDS
 
 
+def _numbers(text: str) -> str:
+    """The numbers of a name in their order, without days and years: " 6 2 12 ". File 12 of list 2 is not file 2 of list 12."""
+    numbers = re.findall(r"\d+", _DAY.sub(" ", text))
+    return "".join(f" {n.lstrip('0') or '0'}" for n in numbers if not _YEAR.fullmatch(n)) + " "
+
+
 def share_a_code(a: str, b: str) -> bool:
     """True when two texts name the same register by its shelf code."""
     return any(_same_code(x, y) for x in register_codes(a) for y in register_codes(b))
 
 
-def same_words(a: str, b: str) -> bool:
+def is_short(code: tuple[str, ...]) -> bool:
+    """CNT14 names a parish and no book. Then the words behind it tell which book is meant."""
+    return len(code) == 2
+
+
+def same_book(a: str, b: str) -> bool:
+    """True when two texts name the same book: the same code down to its last number, or the same words and numbers."""
+    x, y = register_codes(a), register_codes(b)
+    if bool(x) != bool(y) or x and x[0] != y[0]:
+        return False
+    if x and not is_short(x[0]):
+        return True
+    a, b = (_CODE.split(gm.strip_accents(text).upper(), maxsplit=1)[-1] for text in (a, b))
+    return _word_set(a) == _word_set(b) and _numbers(a) == _numbers(b)
+
+
+def same_words(a: str, b: str, share: float = 0.8) -> bool:
     """True when two short texts say nearly the same in the same words."""
     x, y = _word_set(a), _word_set(b)
-    return len(x) > 1 and len(x & y) >= 0.8 * len(x | y)
+    return len(x) > 1 and len(x & y) >= share * len(x | y)
+
+
+def alike(a: str, b: str) -> bool:
+    """True when two names without a code mean one book: nearly the same words, and the same numbers."""
+    return same_words(a, b) and _numbers(a) == _numbers(b)
 
 
 @dataclass(frozen=True)
@@ -81,13 +149,15 @@ class Register:
         if self.codes:
             return any(_same_code(a, b) for a in self.codes for b in register_codes(text))
         words = _word_set(self.written)
-        return bool(words) and words <= _word_set(text)
+        return bool(words) and words <= _word_set(text) and _numbers(self.written) in _numbers(text)
 
 
 def year_range(text: str) -> tuple[int, int] | None:
-    """First and last year in `text`. Dates of today's log (2026-12-01) do not count."""
-    plain = re.sub(r"\b\d{4}-\d{2}-\d{2}(?:T[\d:]+Z?)?\b", " ", text)
-    years = [int(y) for y in re.findall(r"(?<!\d)(1[3-9]\d\d|20[0-4]\d)(?!\d)", plain)]
+    """First and last year in `text`, also when it says 1820-24 or 1820s. Dates of today's log (2026-12-01) do not count."""
+    plain = _DAY.sub(" ", text)
+    years = [int(y) for y in _YEAR.findall(plain)]
+    years += [int(century + end) for century, start, end in _SHORT_END.findall(plain) if end > start]
+    years += [int(y) + (99 if y.endswith("00") else 9) for y in _DECADE.findall(plain)]
     return (min(years), max(years)) if years else None
 
 
@@ -194,7 +264,7 @@ class VaultFiles:
         out = Mentions([], 0, 0)
         end = time.monotonic() + seconds
         for path, name in self.files:
-            if path.suffix.lower() not in NOTE_SUFFIXES or path.name in OWN_FILES or "negative" in path.name.lower():
+            if path.suffix.lower() not in NOTE_SUFFIXES or path.name in OWN_FILES or "negative" in path.name.lower() or name.startswith(ACTS_FOLDER + "/"):
                 continue
             try:
                 if time.monotonic() > end or path.stat().st_size > MAX_NOTE_BYTES:
@@ -205,10 +275,6 @@ class VaultFiles:
                 out.files_left += 1
         return out
 
-    def pictures(self, register: Register) -> list[str]:
-        """Pictures of the register that already stand in the vault, by folder or file name."""
-        return [name for path, name in self.files if path.suffix.lower() in IMAGE_SUFFIXES and register.named_in(name)]
-
 
 # --------------------------------------------------------------------------------------
 # Pictures
@@ -216,7 +282,7 @@ class VaultFiles:
 
 _MAGIC = (
     (b"\x89PNG\r\n\x1a\n", "PNG"), (b"\xff\xd8\xff", "JPEG"), (b"GIF8", "GIF"), (b"II*\x00", "TIFF"), (b"MM\x00*", "TIFF"),
-    (b"%PDF", "PDF"), (b"\x00\x00\x00\x0cjP", "JPEG 2000"), (b"BM", "BMP"),
+    (b"II+\x00", "TIFF"), (b"MM\x00+", "TIFF"), (b"%PDF", "PDF"), (b"\x00\x00\x00\x0cjP", "JPEG 2000"), (b"\xff\x4f\xff\x51", "JPEG 2000"), (b"BM", "BMP"),
 )
 
 

@@ -12,9 +12,9 @@ The reason is simple. If you show a model the same blurred word again and again,
 2. **See the whole page,** then make one crop of the whole entry, from the last line of the entry above to the first line of the one below.
 3. **Start with a plain gray crop at about three times the size.** If the ink is pale, try one version with more contrast. Never read from a black-and-white version. It hides which strokes are ink and which come through from the back.
    ```bash
-   archivist crop crop --master primaries/book_012r.jpg --bbox 0.10,0.22,0.85,0.48 --scale 3.0 --enhance none
+   archivist crop crop --master primaries/CNT14_3_m0012.jpg --bbox 0.10,0.22,0.85,0.48 --scale 3.0 --enhance none --spec-out crops/CNT14_3_m0012_entry3.json
    ```
-   The crop lands in a temporary folder. Keep the little recipe file, not the picture.
+   Both paths begin inside the vault. The four numbers are the left, upper, right and lower edge, as parts of the picture. The crop lands in a temporary folder. Keep the little recipe file, not the crop. Without the Python package Pillow you get only the recipe.
 4. **Find a sure example of each candidate** by the same hand. If the word could be Fontinha or Montinho, you need one certain F and one certain M.
 5. **Write two lines:** what stands there, and what it means in modern spelling. Never fill a gap from the family tree.
 6. **On pages with columns or lines** (some registers, Chinese clan books) follow the divider or the connecting line with your finger. A note may stand beside one man and belong to the next.
@@ -25,17 +25,22 @@ Passages that decide something go into a log, so that nobody starts again from z
 
 1. **Ask whether the passage is closed.**
    ```bash
-   archivist before read --image primaries/book_012r.jpg --page m0012 --register CNT14/3 --model claude-opus-5-6
+   archivist before read --image vault/primaries/CNT14_3_m0012.jpg --page m0012 --register CNT14/3 --model claude-opus-5-6
    ```
    0 means go on, 2 means it is closed, 3 means ask a person. It looks for the picture and also for the name of the page, because a crop has another hash than the full page.
 2. **Log the first reading,** with the second candidate. The program asks for the letters that are clear and the ones that are not.
    ```bash
    archivist paleo record-attempt --help
    ```
+   - `--knew-the-answer yes` when you had seen an earlier reading, the tree or the expected year. The reading is kept, but it never counts as a second reader.
+   - The name of the passage tells the book, the page and the place. The program refuses a name that holds a word or a year of the reading.
+   - If a table in the vault, such as `books.json`, tells the years of the book, a year outside them is refused: "This book covers 1683 to 1715. You read 1671."
 3. **Make a blind packet for a second reader from another model family.** It holds the place on the page and the question, and leaves out the earlier reading.
    ```bash
    archivist paleo blind-packet --span-id PASSAGE --for-family openai-gpt-frontier
    ```
+   The packet also holds the command that logs the answer. With `--answered-by` you give the model that the record of the run names. It is not always the one you asked, and only the one that answered counts.
+
    Read the packet yourself before you send it. The program can't know that a file name, or the way you ask, gives the answer away. Of 46 second opinions in our logs, 15 did not count because the reader had seen a hint.
 4. **Stop after two families.** The program then closes the passage.
 

@@ -11,11 +11,14 @@ Model names change every few months, so the table goes by strength and not by na
 | What happens | What helps |
 | --- | --- |
 | They forget what was searched 40 messages ago. | `archivist before search` looks into the notes and the list of empty searches. |
+| They fetch a page that is saved already, or write that it is missing. | `archivist held CODE PAGE` looks in all picture folders. |
 | They fill in a missing parent to be helpful. | They write proposals, never the tree. `archivist before link` asks for a second fact besides the name. |
 | They change a reading when you ask twice. | A log of readings that closes a passage after two readers. |
 | They say "not found" after a look at previews. | The form for an empty search in [START_HERE](../START_HERE.md). |
 | They quote what such entries usually say. | `archivist quote-check` against the typed page. |
-| They stop reading long instructions. | `archivist lessons --step read` prints five rules, not forty. |
+| They add facts when they shorten or translate a text. | `archivist same-facts OLD NEW` lists every new name, number and date. |
+| They send the sample words of a printed command back. | The checks refuse them and show a filled-in example. |
+| They stop reading long instructions. | `archivist lessons --step read` prints only the rules that matter most for the step. |
 
 ---
 
@@ -31,7 +34,7 @@ Model names change every few months, so the table goes by strength and not by na
 | Read difficult handwriting | The strongest that can see pictures | Smaller models replace rare names with common ones. |
 | Second opinion on a disputed word | A strong model of **another** family, blind | Two versions of one model share the same habits. |
 | Decide that two records are one person | The strongest, then a person | The facts are few and the look-alikes are many. |
-| Check a change to the tree | Any, with the programs | `archivist gedcom stage-b-preflight` and `archivist tree-check`, before and after. |
+| Check a change to the tree | Any, with the programs | `archivist before write` with `--candidate FILE`. It compares both versions and names what is new. |
 
 Two warnings from our own logs:
 
@@ -47,7 +50,7 @@ Hand over the **whole entry**, with the last line of the entry above and the fir
 Say what you want to know, and not what you think it says:
 
 ```text
-This is one entry from a book of baptisms, Portugal, 1700 to 1716.
+This is one entry from a book of baptisms in [country], [first and last year of the book].
 Write down what you see, line by line. Keep the short forms.
 Put doubtful letters in [brackets] and give the second possibility.
 Write "not in the entry" for the parents, the place or the date if it does not give them.
@@ -57,7 +60,7 @@ Leave out the family name, your own reading and anything a file name would give 
 
 ## A good setup for a small model
 
-1. Test it once with the [two practice cases](../practice/README.md). They have an answer key.
+1. Test it once with the [three practice cases](../practice/README.md). They have an answer key.
 2. Let it read [START_HERE](../START_HERE.md), and one guide for the job. No more.
 3. Give it one question, one book and one span of years.
 4. Let it create its findings file first and add each result when it sees it.

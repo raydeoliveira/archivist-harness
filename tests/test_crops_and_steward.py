@@ -13,8 +13,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+import harness_io as hio  # noqa: E402
 import init_vault as iv  # noqa: E402
 import paleo_crop as pc  # noqa: E402
+import research_tasks as rt  # noqa: E402
 import steward as st  # noqa: E402
 
 HAS_PILLOW = importlib.util.find_spec("PIL") is not None
@@ -110,6 +112,19 @@ class StewardTests(VaultCase):
         self.assertEqual(self.run_tool(pc, "audit-storage")[0], 1)
         self.assertEqual(self.run_tool(st, "audit")[0], 1)
         self.assertEqual(self.run_tool(st, "audit", "--fail-on-issues")[0], 2)
+
+    def test_a_planned_run_without_a_result_is_a_problem_and_comes_first(self) -> None:
+        rt.expect_run(self.vault, what="Second reading of images 1-22", by="2099-01-03")
+        before = st.run_audit(self.vault)
+        data = rt.load_tasks(self.vault)
+        data["tasks"][0]["until_utc"] = "2026-01-03T23:59:59Z"
+        hio.write_json_atomic(self.vault / "tasks.json", data)
+        code, text = self.run_tool(st, "audit")
+        self.assertEqual((code, list(json.loads(text))[:3]), (1, ["vault", "issues_total", "overdue"]))
+        self.assertEqual((before["overdue"], json.loads(text)["issues_total"]), ([], before["issues_total"] + 1))
+        self.run_tool(st, "dream")
+        report = (self.vault / "Daily_Steward_Dream_Report.md").read_text(encoding="utf-8")
+        self.assertIn("planned run without a result, due 2026-01-03T23:59:59Z: Second reading of images 1-22", report)
 
     def test_a_wrong_vault_is_an_error(self) -> None:
         self.vault = self.vault / "nowhere"

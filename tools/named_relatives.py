@@ -135,7 +135,7 @@ def _from_labels(text: str) -> list[Statement]:
     """Lines such as "Pai: X", "Pais: X, Y (nascida Z)" or "Spouse: X" in copied profile text."""
     out = []
     for m in _LABEL_LINE.finditer(text):
-        role = _LABELS[m[1].lower()]
+        role = _LABELS[m[1].casefold()]
         names = [found[1] for part in _BORN.sub("", m[2]).split(",") if (found := _LEADING_NAME.match(part))]
         if role == "parents":
             pairs = (("father", names[0]), ("mother", names[1])) if len(names) == 2 else ()

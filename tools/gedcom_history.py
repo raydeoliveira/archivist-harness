@@ -11,7 +11,7 @@ Pure Python 3 standard library only. Zero network calls.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 import difflib
 import gzip
@@ -19,7 +19,8 @@ import json
 from pathlib import Path
 import re
 import sys
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
+import zlib
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
@@ -84,9 +85,12 @@ def _apply_ops(after_bytes: bytes, ops: list[list[Any]]) -> bytes:
 
 def _read_patch(path: Path) -> dict[str, Any]:
     try:
-        return json.loads(gzip.decompress(hio.read_verified(path)).decode(**_BYTES))
-    except (gzip.BadGzipFile, EOFError, json.JSONDecodeError) as exc:
+        patch = json.loads(gzip.decompress(hio.read_verified(path)).decode(**_BYTES))
+    except (gzip.BadGzipFile, EOFError, zlib.error, json.JSONDecodeError) as exc:
         raise ValueError(f"{path} is not an undo file, or it is damaged: {exc}") from exc
+    if not (isinstance(patch, dict) and {"before_sha256", "after_sha256"} <= patch.keys() and isinstance(patch.get("ops"), list)):
+        raise ValueError(f"{path} is not an undo file. Give the file that create-patch wrote.")
+    return patch
 
 
 def _refuse_other_patch(path: Path, before_sha: str, after_sha: str) -> None:
@@ -141,6 +145,8 @@ def reconstruct_before(after_path: Path, patch_path: Path) -> bytes:
 def _cut_letters(raw: bytes) -> list[str]:
     """Records in which a CONC line starts or ends in the middle of a letter."""
     record, found = "", []
+    if re.search(rb"[\r\n]1 CHAR (?!UTF|UNICODE)", raw) and any("Windows-1252" in note for note in gm.decode_gedcom(raw)[1]):
+        return found  # the file says that it is no UTF-8, and in Windows-1252 each letter is one byte
     for line in raw.splitlines():
         if line.startswith(b"0 "):
             record = line.split(b" ")[1].decode("utf-8", "replace")
@@ -205,7 +211,7 @@ def _privacy_hits(raw: bytes, text: str, living_cutoff_year: int | None, pattern
 
 
 def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
-    """Faults of the file itself: cut off, cut letters, broken or one-sided links, loops."""
+    """Faults of the file itself: cut off, cut letters, broken or one-sided links, loops, and faults in single lines."""
     cut_letters = _cut_letters(raw_bytes)
     text = raw_bytes.decode("utf-8", errors="replace") if raw_bytes[:2] not in (b"\xff\xfe", b"\xfe\xff") else gm.decode_gedcom(raw_bytes)[0]
     indis: dict[str, dict[str, Any]] = {}
@@ -319,12 +325,23 @@ def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
         "broken_pointers": broken_pointers,
         "reciprocity_errors": reciprocity_errors,
         "cycles": cycles,
+        "line_faults": _line_faults(text),
         "conc_utf8_warnings": len(cut_letters),
     }
 
 
-def faults_in(audit: dict[str, Any]) -> list[str]:
-    return [text for name in ("file_faults", "broken_pointers", "reciprocity_errors", "cycles") for text in audit[name]]
+def _line_faults(text: str) -> list[str]:
+    faults = gm.LineFaults()
+    for _ in gm.iter_records(text, faults):
+        pass
+    return faults.texts()
+
+
+_BROKEN = ("file_faults", "broken_pointers", "reciprocity_errors", "cycles")
+
+
+def faults_in(audit: dict[str, Any], kinds: Iterable[str] = (*_BROKEN, "line_faults")) -> list[str]:
+    return [text for name in kinds for text in audit[name]]
 
 
 def _probable_errors(raw: bytes) -> dict[str, str]:
@@ -340,21 +357,21 @@ def audit_gedcom_bytes(
     extra_patterns_path: Path | None = None,
     label: str = "<inline>",
 ) -> dict[str, Any]:
-    """`structure_ok`: the file and its links are in order, and nothing private was found. `clean`: also no probable error."""
+    """`structure_ok`: people and families hang together, and nothing private was found. `clean`: also no fault in a single line and no probable error."""
     audit = audit_structure(raw_bytes)
     text, _ = gm.decode_gedcom(raw_bytes)
     private = _privacy_hits(raw_bytes, text, living_cutoff_year, extra_patterns_path) if public_check else []
     errors = list(_probable_errors(raw_bytes).values()) if audit["indi"] else []
-    structure_ok = not (faults_in(audit) or private)
+    structure_ok = not (faults_in(audit, _BROKEN) or private)
     return {
         "source": label, **audit, "privacy_hits": private, "probable_errors": errors,
-        "structure_ok": structure_ok, "clean": structure_ok and not errors,
+        "structure_ok": structure_ok, "clean": structure_ok and not errors and not audit["line_faults"],
         "note": "Clean does not mean true. It means that no program found a fault. For the reasons and for doubtful cases: archivist tree-check FILE",
     }
 
 
 def audit_exit_code(audit: dict[str, Any]) -> int:
-    """0 no fault found, 1 the file is in order but has probable errors, 2 do not use this file."""
+    """0 no fault found, 1 the file can be read but has probable errors or faults in single lines, 2 do not use this file."""
     return 0 if audit["clean"] else 1 if audit["structure_ok"] else 2
 
 
@@ -362,11 +379,115 @@ def audit_gedcom(ged_path: Path, **options: Any) -> dict[str, Any]:
     return audit_gedcom_bytes(hio.read_verified(ged_path), label=str(ged_path), **options)
 
 
-def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
-    """What a new version loses against the old one, and which faults are new. Old faults are not repeated."""
+_KINDS = {
+    "BIRT": "birth", "BAPM": "baptism", "CHR": "baptism", "DEAT": "death", "BURI": "burial", "CREM": "burial", "MARR": "wedding", "RESI": "residence", "OCCU": "occupation",
+}
+_WHOLE = ("person", "couple")
+_Entries = dict[tuple, dict[str, tuple[list[str], str, bool]]]  # key -> number of the record -> (its people, date, names a source)
 
-    old, new = gm.parse_tree(before), gm.parse_tree(after)
-    known = _probable_errors(before)
+
+def _same_numbers(old: gm.Tree, new: gm.Tree) -> bool:
+    """A public copy often has new record numbers. Then one number stands for two people with different first names."""
+    shared = old.people.keys() & new.people.keys()
+    others = sum(gm.same_first_name(old.people[i].key, new.people[i].key) is False for i in shared)
+    return bool(shared) and others * 10 <= len(shared)
+
+
+def _entries(tree: gm.Tree, by_number: bool) -> _Entries:
+    """Every dated fact by its date and names, and every person and couple as a whole."""
+    found: _Entries = defaultdict(dict)
+    for record in (*tree.people.values(), *tree.families.values()):
+        person = isinstance(record, gm.Person)
+        ids = [record.id] if person else [i for i in record.spouses if i in tree.people]
+        names = tuple(sorted(tree.people[i].key.full for i in ids))
+        if not any(names):
+            continue
+        days = set()
+        for event in record.events:
+            if event.date and event.date.known:
+                days.add(day := (_KINDS.get(event.tag, "fact"), event.date.low, event.date.high))
+                twin = found[(*day, names)].get(record.id)  # a baptism may stand there as BAPM and as CHR
+                found[(*day, names)][record.id] = (ids, event.date.raw, tree.names_a_source(event) or bool(twin and twin[2]))
+        homes = [tree.families[link.family] for link in record.famc if link.family in tree.families] if person else []
+        parents = frozenset(tree.people[p].key.full for home in homes for p in home.spouses if p in tree.people)
+        whole = (record.id,) if by_number else (names, frozenset(days), parents)
+        found[(_WHOLE[not person], *whole)][record.id] = (ids, "", tree.names_a_source(record))
+    return found
+
+
+def _lost(before: _Entries, after: _Entries, still_there: set[str]) -> Iterator[tuple[tuple, str]]:
+    """(key, number of the record) for the entries that named a source and now name none."""
+    for key, was in before.items():
+        had = {xref for xref, (_, _, sourced) in was.items() if sourced}
+        now = after.get(key, {})
+        bare = [xref for xref, (_, _, sourced) in now.items() if not sourced]
+        lost = [xref for xref in bare if xref in had]
+        if had and bare and not lost and len(bare) == len(now) and had.isdisjoint(still_there):  # two cards were joined, or the copy has new record numbers
+            lost = bare[:1]
+        for xref in lost:
+            yield key, xref
+
+
+def facts_without_their_source(old: gm.Tree, new: gm.Tree) -> list[str]:
+    """Dated facts that named a source in the old tree and stand in the new one, with the same names and date, without any.
+    Then people and couples that had a source and now have none at all.
+
+    Nobody notices when a program that cleans titles for the public throws the whole source away, or when two cards are joined and the one with the source goes.
+    """
+    by_number = _same_numbers(old, new)
+    before, after = _entries(old, by_number), _entries(new, by_number)
+    lost = list(_lost(before, after, {*new.people, *new.families} if by_number else set()))
+    if not lost:
+        return []
+    today = gm.day_of(date.today())
+    facts, private = tr.Facts(new, today), tr.Facts(old, today).living
+    told, out = {xref for key, xref in lost if key[0] not in _WHOLE}, []
+    for key, xref in lost:
+        ids, day, _ = after[key][xref]
+        hidden = any(pid in facts.living for pid in ids) or any(pid in private for group, _, _ in before[key].values() for pid in group)
+        who = f"{' and '.join(ids)} (possibly living)" if hidden else facts.show(*ids)
+        if day:
+            out.append(f"{key[0]} {'(date hidden)' if hidden else day} of {who}")
+        elif xref not in told:
+            out.append(f"{key[0]} {who}")
+    return out
+
+
+def by_kind(facts: Iterable[str]) -> str:
+    """'406 deaths, 349 births, 2 people' for a list of facts."""
+    counts = Counter(fact.split(" ", 1)[0] for fact in facts)
+    return ", ".join(hio.count(number, kind, "people" if kind == "person" else "") for kind, number in counts.most_common())
+
+
+def _findings(facts: tr.Facts) -> list[tr.Finding]:
+    return sorted(tc.run_tests(facts, tr.TESTS), key=lambda f: (tr.LEVELS.index(f.level), -f.score, f.test, f.records))
+
+
+def _new_warnings(before: list[tr.Finding], after: list[tr.Finding], told: list[tr.Finding]) -> list[str]:
+    """Findings of the level review about people of whom the same test said nothing before.
+
+    A warning that only got another date is not new, but a group that has grown is. `told` holds what another check says already.
+    """
+    known: dict[str, list[tuple[set[str], int]]] = defaultdict(list)
+    for finding in before:
+        if finding.level != "advice":
+            known[finding.test].append((set(finding.records), len(finding.families)))
+
+    def is_new(finding: tr.Finding) -> bool:
+        who, families = set(finding.people or finding.families), len(finding.families)
+        return not any(who <= records and families <= count for records, count in known[finding.test]) and not any(who <= set(t.records) for t in told)
+
+    return [f"{f.test}: {f.message}" for f in after if f.level == "review" and is_new(f)]
+
+
+def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
+    """What a new version loses against the old one, and which faults and warnings are new. Old ones are not repeated."""
+    today = gm.day_of(date.today())
+    facts_before, facts_after = (tr.Facts(gm.parse_tree(raw), today) for raw in (before, after))
+    old, new = facts_before.tree, facts_after.tree
+    found_before, found_after = _findings(facts_before), _findings(facts_after)
+    known = {tc.finding_key(f) for f in found_before if f.level == "error"}
+    left_behind = list(tr.old_date_on_a_namesake(facts_before, facts_after))
     return {
         "people": [len(old.people), len(new.people)],
         "families": [len(old.families), len(new.families)],
@@ -374,8 +495,11 @@ def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
         "people_lost": sorted(set(old.people) - set(new.people)),
         "families_lost": sorted(set(old.families) - set(new.families)),
         "sources_lost": sorted(set(old.titles) - set(new.titles)),
+        "facts_without_their_source": facts_without_their_source(old, new),
+        "old_dates_on_namesakes": [f.message for f in left_behind],
         "new_faults": sorted(set(faults_in(audit_structure(after))) - set(faults_in(audit_structure(before)))),
-        "new_probable_errors": [text for key, text in _probable_errors(after).items() if key not in known],
+        "new_probable_errors": [f.message for f in found_after if f.level == "error" and tc.finding_key(f) not in known],
+        "new_warnings": _new_warnings(found_before, found_after, left_behind),
     }
 
 
@@ -403,8 +527,9 @@ def stage_b_preflight(
             f"{len(changes['people_lost'])} people and {len(changes['families_lost'])} families of the old version are missing in the new one. "
             f"That usually comes from a failed read. If you removed them on purpose, add --allow-removed {removed}."
         )}
-    if changes["new_probable_errors"]:
-        return result | {"reason": f"The new version brings {hio.count(len(changes['new_probable_errors']), 'new probable error')}. First: {changes['new_probable_errors'][0]}"}
+    for name, what in (("new_faults", "new fault"), ("new_probable_errors", "new probable error")):
+        if changes[name]:
+            return result | {"reason": f"The new version brings {hio.count(len(changes[name]), what)}. First: {changes[name][0]}"}
     if public_ged:
         result["public_audit"] = audit_gedcom(public_ged, public_check=True, extra_patterns_path=extra_patterns_path)
         if not result["public_audit"]["structure_ok"]:
@@ -413,7 +538,7 @@ def stage_b_preflight(
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="archivist gedcom", description="GEDCOM undo files, and checks before a version replaces another or goes public. Exit 0 = in order, 1 = the file is in order but has probable errors, 2 = refused.")
+    p = hio.Parser(prog="archivist gedcom", description="GEDCOM undo files, and checks before a version replaces another or goes public. Exit 0 = in order, 1 = the file can be read but has probable errors or faults in single lines, 2 = refused.")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     cp = sub.add_parser("create-patch")

@@ -9,7 +9,7 @@ AI models read old handwriting, compare hundreds of entries and write in languag
 | Task | Can an AI helper do it? | What a person does |
 | --- | --- | --- |
 | Read public archive sites (Tombo.pt, DigitArq, the Coimbra archive, FamilySearch, Yandex, Pamyat Naroda) | Yes, at the pace of a person | Sign in where needed, and tick "I am not a robot". Look at the passages that stay open. |
-| Find impossible dates in a tree | Yes, with `archivist tree-check` | Decide which side of the conflict is wrong. About half of the wrong parents in our tree broke no date rule at all. |
+| Find impossible dates in a tree, and cards of one person that do not agree | Yes, with `archivist tree-check` | Decide which side of the conflict is wrong. Almost half of the wrong parents in our tree broke no rule that a program can see. |
 | Say that a tree is right | No | Read the entries. In one real import all our tests together flagged 322 of 566 parent links that were later corrected. |
 | Read faded or damaged ink | One reading by each of two strong models, then stop | Look for another record, or ask the archive for a better picture. |
 | Decide that two records are one person | It can prepare the case | Approve it, above all when only name and date agree. |
@@ -33,7 +33,7 @@ AI models read old handwriting, compare hundreds of entries and write in languag
 
 ## Before you write to an archive
 
-1. Search your own notes: `archivist search 'Cadima baptisms 1700' --vault vault`.
+1. Search your own notes: `archivist search 'Cadima baptisms 1700' --vault vault`. Look for the page in your own folders: `archivist held CODE PAGE`.
 2. Look whether somebody has already written, and when an answer can be expected. One archive received about 30 of our messages in 17 days. It answered three of eleven requests in substance. We should have sent one letter.
 3. Ask what a search costs before you ask for one. Many archives charge by the hour.
 4. Put everything for one archive into one message, with one or two questions.
