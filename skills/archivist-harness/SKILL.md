@@ -16,24 +16,24 @@ Use this skill when you look for ancestors, read an old church book, compare two
 5. "Not found" needs a range: which images, at what size, for which names, and what you could not read.
 6. A name and a date never join two people. You need two more facts, such as husband or wife, both parents, or the hamlet.
 7. Another tree, a website's suggestion and another AI's answer are hints, not proof.
-8. Write proposals. Change a tree only when asked, one thing at a time, and keep the old value.
+8. Write proposals. Change a tree only when asked, one thing at a time, and keep the old value. Check the new version with `archivist before write` first.
 9. Living people stay out of everything public. No death on record and born less than 110 years ago means living.
 10. Say what you did not check. Never publish, send, pay, merge or delete without a clear yes for exactly that.
 
 ## Steps
 
 1. **Ask what is missing.** You need a person, a place and a span of years.
-2. **Look for earlier work,** then create a findings file with four headings: Question, Looked at, Found, Not done.
+2. **Look for earlier work** (`archivist held CODE` finds saved pictures of a book), then create a findings file with four headings: Question, Looked at, Found, Not done. If others work with you, reserve the pages first: `archivist task claim`.
 3. **Before each risky step run the check.** The steps are search, read, link, write and publish.
    ```bash
    uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist lessons --step search
    uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist before search --help
    ```
-   0 means go on, 2 means stop, 3 means ask a person. If it asks for a fact, look the fact up.
-4. **Read the page** with the 15 steps in [HANDWRITING_STEP_BY_STEP.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/HANDWRITING_STEP_BY_STEP.md).
+   0 means go on, 2 means stop, 3 means ask a person. If it asks for a fact, look the fact up. Words in capitals in a printed command are gaps: fill in the real value. If `archivist` is not installed, put `uvx --from git+https://github.com/raydeoliveira/archivist-harness` in front of every command here.
+4. **Read the page** with the 15 steps in [HANDWRITING_STEP_BY_STEP.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/HANDWRITING_STEP_BY_STEP.md). List every act on it: `archivist acts new CODE` makes the list of a book, and `archivist acts match --gedcom TREE` compares it with the tree. A hint is no proof, and "nobody found" is none either.
 5. **Compare people, not names,** with the table in [LESSONS_FROM_REAL_MISTAKES.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/LESSONS_FROM_REAL_MISTAKES.md).
 6. **Write a proposal.** Do not change the tree unless you were asked to.
-7. **Report** what you found, what speaks against it, and what you did not check.
+7. **Report** what you found, what speaks against it, and what you did not check. Leave no heading empty. If you reserved pages, close the task: `archivist task release`.
 
 ## Forms
 

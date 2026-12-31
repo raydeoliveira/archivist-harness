@@ -1,10 +1,62 @@
 # Changelog
 
-## Not released yet
+## 0.3.0
 
-- Eight new rules in `config/lessons.json`, now 51. They come from a day of correcting three online trees: claims that live on in captions, second cards that are second people, sites that say "too many requests", saves that hang, waiting lists that grow old, pages that haven't loaded, counts that miss people, and years written in words.
-- `family/OPEN_LINES.md` and `open_lines.csv` are new. They now list 255 people. Parents were found for about 25 people of the old list, and their own parents are the next open question.
-- The guides for relatives name the parents of Marcelina Francisca, who were found in the wedding entry of 21 November 1729.
+This version comes from two more weeks of research with several AI models. Much of it is about work that had been done already, and about facts that get lost on the way from a page to a public tree.
+
+New programs:
+
+- `archivist acts` keeps one list of all acts for each book and compares it with the tree. It says who fits, who is missing, and which "not found" is wrong. The next person doesn't have to open the page again. We tried it on 3,870 acts of real books. Of 80 "probable" matches that we checked by hand, 77 were right, none was wrong, and 3 stay open.
+- `archivist held CODE PAGE` says whether the picture of a page is saved already, in any of your folders.
+- `archivist book CODE` is the card of a book: its years, the lost years, and which picture shows leaf 86.
+- `archivist same-facts OLD NEW` names every name, number and date that a shortened or translated text added.
+- The MCP server has 20 tools instead of 16.
+
+Checks that ask earlier:
+
+- `before search` looks into act lists, saved pictures and the reservations of other people. With `--gedcom` it also names other acts that may give the parents, such as the weddings of brothers and sisters.
+- `before read` compares the year you look for with the years of the book.
+- `before link` shows the doubts that stand in the notes of both people.
+- `before write` asks when a date goes back to one that the notes gave up, when a fact loses its source, and when another card of the same name still has the old date.
+- `before publish --made-from TREE` compares a public copy with the private tree. It counts people whose parents or partner are missing, facts without their source, doubts that the copy doesn't mention, and dates that the private notes give up.
+- `before publish` names place fields that say more than the place. A website had read *mas*, the Portuguese word for "but", as Massachusetts.
+- Text from our own examples and empty phrases are no longer accepted as facts. A comparison of nothing no longer counts as a clean result.
+- `tree-check` has 14 new tests. Four of them compare the cards of one name, and one compares each date with the notes of its own card. One wrong link no longer makes a young person count as dead.
+
+Sharing work:
+
+- `task claim` takes pages, such as `register:CNT14/3/7:m0010-m0040:1700-1710`, so two helpers can read one book.
+- A task ends with one word: found, lead, nothing, rework, changed, blocked or stopped. `task status` shows what came out and which results still wait to be entered.
+- `task expect` notes a planned run, and `task status` says when it didn't report back.
+
+New texts:
+
+- 28 new rules in `config/lessons.json`, now 71. About half of them name the command that checks them.
+- `docs/CHECKING_A_TREE.md`: what the tree check finds, how often it was right, and odd facts that are true.
+- A third practice case, about a corrected date that still stands on other cards.
+- `family/OPEN_LINES.md` and `open_lines.csv`: 285 people whose parents are missing. The guides for relatives have the state of 31 December 2026 and name the lists of parish entries that volunteers have made.
+- The start page has a short table of old Portuguese words that mislead: *menor* is a child, and *8bro* is October. A small model had read them wrong.
+- `docs/REGIONAL_ARCHIVE_PLAYBOOKS.md`, the oldest guide, is now in the same plain words as the others.
+
+Repaired, after a review of every program (about 40 faults, each with a test):
+
+- The privacy check finds a private name also across a line break, HTML tags or `&nbsp;`, and it reads pages in Windows-1252 and UTF-16.
+- Two programs can no longer get the same lock, and a reservation covers a file under each path that leads to it.
+- `before link` stops when the dates in the tree rule the link out.
+- All comparisons of names know more old spellings: *Ioam* is João, *Vrsula* is Úrsula, `Mel` is Manuel.
+- Act lists that a spreadsheet program saved are read correctly, and so are years such as `1820-24` and `1820s`.
+- `~` works in the vault path of an MCP configuration.
+- For an option that doesn't exist, a command shows the options that it has.
+- The tests also run on Windows and macOS. On Windows the printed commands now work as they stand, and a lock is no longer taken from a program that still runs.
+
+What works differently:
+
+- A vault made with 0.2.0 works as it is. `archivist init` on it adds the new files.
+- `task release` needs `--outcome`, and `--owner` when you don't give a key. `task claim` no longer prints the key. It lies in `vault/.task_keys`.
+- `before search --gedcom` stops when a record ID isn't in the tree or belongs to somebody else.
+- `init` makes nothing in a folder that already holds another archive. An empty list of readings there would have said that every page may be read again.
+- `archivist playbook TOPIC --section NAME` returns the whole chapter. Before, it could return only the heading.
+- `.gitignore` leaves out `*.ged` files, so that nobody uploads a family tree by accident.
 
 ## 0.2.0
 
@@ -23,7 +75,7 @@ New guides:
 - `START_HERE.md`: one page for a newcomer or a small model.
 - `docs/HANDWRITING_STEP_BY_STEP.md`: 15 steps, and tables of words that look alike.
 - `docs/LESSONS_FROM_REAL_MISTAKES.md`: the stories, a table for "is it the same person?", and what to try when you are stuck.
-- `docs/PUBLISHING_AND_CORRECTING_TREES.md`: what nine websites did to our file.
+- `docs/PUBLISHING_AND_CORRECTING_TREES.md`: what each website did to our file.
 - `practice/`: two small test cases with an answer key, for trying out a model before you trust it.
 - `family/`: how relatives can continue the Oliveira tree, in English, Portuguese and Chinese, with a list of 243 people whose parents are missing.
 

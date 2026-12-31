@@ -38,9 +38,42 @@
     {
       "pattern": "\\b15q11[-–]q13\\b",
       "code": "Chromosome 15q11-q13 / Centromeres",
-      "correction": "Verify >= 15 cM across >= 3 triangulated cousins outside excess-IBD / centromere regions",
+      "correction": "a piece of more than 15 cM in another place, which at least three cousins share with each other",
       "region": "DNA Segment Geometry",
-      "detail": "Low SNP density near 15q11-q13 and centromeric gaps (e.g. ~24 Mb span on Chr 1) inflate small false segments."
+      "detail": "Tests read few points near 15q11-q13, and chromosome 1 has a gap of about 24 million letters in the middle (the centromere). A shared piece across such a place looks longer than it is."
+    },
+    {
+      "pattern": "\\bPOLB0?4/1/1\\b",
+      "code": "POLB04/1/1",
+      "correction": "the register of Santo André de Barrô (Águeda)",
+      "region": "Portugal (Aveiro / Oliveira do Bairro)",
+      "detail": "Cataloged under Oliveira do Bairro, but the book itself is of Santo André de Barrô in the municipality of Águeda. Read the first page before you cite it.",
+      "place": "Oliveira do Bairro"
+    },
+    {
+      "pattern": "\\bCastel[oõ]es\\b",
+      "code": "Castelões",
+      "correction": "one of two parishes: name the municipality too",
+      "region": "Portugal (Aveiro / Viseu)",
+      "detail": "There are two parishes called Castelões. Castelões in Vale de Cambra has the books PT/ADAVR/PVLC02 (from 1590). Castelões in Tondela has PT/ADVIS/PRQ/PTND05 (from 1588) and belonged to another diocese. A noble family was once given to the wrong one.",
+      "right_for": [
+        "Vale de Cambra",
+        "PVLC02",
+        "Tondela",
+        "PTND05"
+      ]
+    },
+    {
+      "pattern": "\\bPLRA02\\b",
+      "code": "PLRA02",
+      "correction": "baptisms begin on 17 January 1790",
+      "region": "Portugal (Leiria)",
+      "detail": "Arrabal, Leiria. The first 25 images of its oldest baptism book are lists of people who were confirmed in 1763, 1767, 1774 and 1791. They are not baptisms. Three of the four lists usually name both parents, so they help with people born long before 1790.",
+      "right_for": [
+        "confirm",
+        "crisma",
+        "1790"
+      ]
     }
   ]
 }

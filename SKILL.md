@@ -5,7 +5,7 @@ description: Research a family tree with AI without inventing ancestors. Use for
 
 # Archivist Harness
 
-Rules and programs that stop the usual mistakes in family research with AI. Free, MIT license, Python 3.11 or newer, no other packages, no network calls. Version `0.2.0`.
+Rules and programs that stop the usual mistakes in family research with AI. Free, MIT license, Python 3.11 or newer, no other packages, no network calls. Version `0.3.0`.
 
 - New here, or a small model? Read `START_HERE.md`.
 - All rules for agents: `AGENTS.md`.
@@ -31,7 +31,7 @@ uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist less
 uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist --describe --json
 ```
 
-As an MCP server (`16` tools, `4` prompts, `4` resources):
+As an MCP server (20 tools, 4 prompts, 4 resources):
 
 ```bash
 uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp
@@ -41,14 +41,20 @@ uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp
 
 | Step | Command | What it asks |
 | --- | --- | --- |
-| Search | `archivist before search` | Has this book been searched, or is somebody at it now? |
-| Read | `archivist before read` | Is this passage closed? |
-| Link | `archivist before link` | Is there enough to join these two people? |
-| Write | `archivist before write` | Do you hold the lease, and is the file still the version you read? |
-| Publish | `archivist before publish` | Living people, private text, source titles. |
+| Search | `archivist before search` | Has this book been searched for these years and people, is somebody at it now, is the act in a list? With a tree: which other acts name the parents? |
+| Read | `archivist before read` | Is this passage closed? Does the year fit the book? Is a larger picture saved? |
+| Link | `archivist before link` | Is there enough to join these two people? Do their notes hold a doubt? |
+| Write | `archivist before write` | Is the file reserved for you? Is it still the version you read? Does a date go back to one that the notes gave up? |
+| Publish | `archivist before publish` | Living people, private text, source titles, lost doubts. |
 
-Exit code 0 means go on, 2 means stop, 3 means ask a person. `archivist before <step> --help` lists what it needs.
+Exit code 0 means go on, 2 means stop, 3 means ask a person. `archivist before <step> --help` lists what it needs. Words in capitals in a printed command are gaps: fill in the real value. If `archivist` is not installed, put `uvx --from git+https://github.com/raydeoliveira/archivist-harness` in front of it.
 
-Other checks: `archivist tree-check` finds probable errors in a tree. `archivist quote-check` compares quotations with the page you typed. `archivist traps` knows wrong catalog codes.
+Working with others: `archivist task claim` reserves the pages you will read. `archivist task release` ends the task and says what came out. `archivist task status` shows first what is overdue.
+
+Books: `archivist held` finds pages that are saved already. `archivist acts` lists every act of a book once and compares the list with the tree. `archivist book` keeps the years of a book and which leaf is on which picture.
+
+Other checks: `archivist tree-check` finds probable errors in a tree. `archivist quote-check` compares quotations with the page you typed. `archivist same-facts OLD NEW` shows what a shortened or translated text added. `archivist traps` knows wrong catalog codes.
 
 A finding shows a conflict, not which side is wrong. A clean run is no proof.
+
+To change a tree, save the new version beside the old one and run `archivist before write` with `--candidate FILE`. It names new errors and warnings, facts that lost their source, and another card of the name that still has the old date.

@@ -6,6 +6,9 @@ tmp/
 *.sqlite-shm
 *.sqlite-wal
 vault/
+*.ged
+*.gedcom
+!practice/**/*.ged
 living_shield_patterns.json
 .env
 dist/

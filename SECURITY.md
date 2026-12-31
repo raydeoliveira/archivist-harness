@@ -1,9 +1,7 @@
-# Security Policy — Archivist Harness
+# Security
 
-Report security vulnerabilities privately via GitHub Security Advisories for `raydeoliveira/archivist-harness`.
+Did you find a hole in the programs? Please report it in private, through GitHub Security Advisories for `raydeoliveira/archivist-harness`.
 
-## Privacy & Local-First Boundary
-
-- `archivist-harness` makes zero outbound network calls.
-- All GEDCOM, ledger, SQLite FTS5, and crop-spec operations run locally against the caller's vault.
-- Never commit personal `vault/`, `*.ged`, or `living_shield_patterns.json` files to public repositories.
+- The programs make no network calls. They read and write only on your computer.
+- What a program answers is read by the AI model that you use. If that model runs online, the answer leaves your computer.
+- Never put a `vault/` folder, a `*.ged` file or `living_shield_patterns.json` into a public repository. `.gitignore` leaves them out. Only the invented trees in `practice/` belong here.

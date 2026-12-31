@@ -19,15 +19,20 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 TOOLS_DIR = ROOT_DIR / "tools"
 sys.path[:0] = [str(folder) for folder in (TOOLS_DIR, ROOT_DIR) if str(folder) not in sys.path]
 
+import acts  # noqa: E402
+import book_cards as bc  # noqa: E402
 import gedcom_history as gh  # noqa: E402
 import harness_io as hio  # noqa: E402
+import held_pictures as hp  # noqa: E402
 import init_vault as iv  # noqa: E402
 import lessons as ls  # noqa: E402
 import paleographic_freeze as pf  # noqa: E402
 import preflight as gate  # noqa: E402
 import quote_check as qc  # noqa: E402
 import research_tasks as rt  # noqa: E402
+import same_facts as sf  # noqa: E402
 import steward as st  # noqa: E402
+import task_results as results  # noqa: E402
 import tree_check as tc  # noqa: E402
 import tree_rules as tr  # noqa: E402
 import vault_index as vi  # noqa: E402
@@ -39,9 +44,10 @@ MAX_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_GEDCOM_BYTES = 2 * 1024 * 1024
 
 PLAYBOOK_TOPICS: dict[str, tuple[str, str]] = {
-    "start_here": ("START_HERE.md", "One page: ten rules, eight steps, three forms, and when to stop"),
+    "start_here": ("START_HERE.md", "One page: ten rules, eight steps, six forms, and when to stop"),
     "handwriting_steps": ("docs/HANDWRITING_STEP_BY_STEP.md", "Reading an old page in 15 steps, with tables of words that look alike"),
     "lessons_learned": ("docs/LESSONS_FROM_REAL_MISTAKES.md", "What went wrong, how to check, and a table for: is it the same person?"),
+    "checking_a_tree": ("docs/CHECKING_A_TREE.md", "What the tree check finds, how often it was right, and odd facts that are true"),
     "publishing_trees": ("docs/PUBLISHING_AND_CORRECTING_TREES.md", "What the tree websites do to a file, and how to repair a mistake that is already online"),
     "evidence_protocol": ("docs/EVIDENCE_PROTOCOL.md", "Six layers from the page to the conclusion, empty searches, living people"),
     "paleography_freeze": ("docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md", "When two readings disagree: second opinions, and when to stop"),
@@ -55,28 +61,28 @@ RESOURCES: list[dict[str, str]] = [
     {
         "uri": "archivist://config/archive-traps",
         "name": "Archive Catalog Traps",
-        "description": "Verified catalog indexing traps (e.g. MMV07->MMV05, MMV13->MMV11, PAND04->PAND05, RGM/C/0016/368914->liv. 6, Chr 15q11-q13).",
+        "description": "Archive codes that point to the wrong book (MMV07->MMV05, MMV13->MMV11, PAND04->PAND05, RGM/C/0016/368914->liv. 6, Chr 15q11-q13).",
         "mimeType": "application/json",
         "_asset": "config/archive_traps.json",
     },
     {
         "uri": "archivist://docs/evidence-protocol",
         "name": "Evidence Protocol",
-        "description": "Layer separation (pixels, literal reading, event person, identity, link) and strict proof standards.",
+        "description": "Six layers from the page to the conclusion, empty searches, living people.",
         "mimeType": "text/markdown",
         "_asset": "docs/EVIDENCE_PROTOCOL.md",
     },
     {
         "uri": "archivist://docs/regional-playbooks",
         "name": "Regional Archive Playbooks",
-        "description": "Direct free primary archive checklists for Portuguese, Chinese, Russian/Slavic, and immigrant DNA triangulation.",
+        "description": "Free archives for Portugal, China and Russia, immigrants, DNA.",
         "mimeType": "text/markdown",
         "_asset": "docs/REGIONAL_ARCHIVE_PLAYBOOKS.md",
     },
     {
         "uri": "archivist://docs/limitations-escalation",
         "name": "Limitations & Human Escalation",
-        "description": "What web/AI research cannot replace (living relatives, phone calls, non-digitized fonds, onsite archivists).",
+        "description": "What AI cannot do here, and who can.",
         "mimeType": "text/markdown",
         "_asset": "docs/LIMITATIONS_AND_HUMAN_ESCALATION.md",
     },
@@ -85,32 +91,32 @@ RESOURCES: list[dict[str, str]] = [
 PROMPTS: list[dict[str, Any]] = [
     {
         "name": "start-genealogy-session",
-        "description": "Orient an AI agent in a genealogy vault: inspect leases, check catalog traps, search local records, and surface open proof gaps.",
+        "description": "Begin work in a vault: the rules, who is working on what, earlier notes, and the check before each step.",
         "arguments": [
             {
                 "name": "ancestor_or_parish",
-                "description": "Target surname, parish code, or ancestor question to focus the initial orientation.",
+                "description": "A surname, a parish code or a question to begin with.",
                 "required": False,
             }
         ],
     },
     {
         "name": "exhaust-free-primary-archives",
-        "description": "Run a strict free-primary-first search across regional archives before any paid portal or secondary tree is touched.",
+        "description": "Search the free archives first, before anything that costs money and before other people's trees.",
         "arguments": [
             {
                 "name": "region",
-                "description": "Primary archive region (e.g. Portugal, China/Guangdong, Russia/Slavic, or Immigrant/DNA).",
+                "description": "For example Portugal, China, Russia, or immigrants.",
                 "required": False,
             }
         ],
     },
     {
         "name": "paleography-blind-second-opinion",
-        "description": "Generate an uncontaminated second-family blind paleography pass and enforce the Two-Frontier Freeze rule.",
+        "description": "Let a model of another family read a disputed passage without the first answer. After two families the passage is closed.",
         "arguments": [
-            {"name": "span_id", "description": "Disputed paleographic span ID in the vault freeze ledger.", "required": True},
-            {"name": "for_family", "description": "Independent model family for the second read (e.g. anthropic-claude-frontier).", "required": True},
+            {"name": "span_id", "description": "Name of the disputed passage in the log of readings.", "required": True},
+            {"name": "for_family", "description": "Model family of the second reader, for example anthropic-claude-frontier.", "required": True},
         ],
     },
     {
@@ -166,7 +172,7 @@ TOOLS: list[dict[str, Any]] = [
         "The few rules that matter for the step you are about to take, most serious first. Call this at the start of a session and before each new kind of work.",
         _schema(
             step=_text("The step. Without it, all rules.", enum=list(ls.STEPS)),
-            limit={"type": "integer", "minimum": 0, "maximum": 200, "default": ls.DEFAULT_LIMIT, "description": "How many rules; 0 returns all."},
+            limit={"type": "integer", "minimum": 0, "maximum": 200, "description": "How many rules; 0 returns all. Without it: every critical rule, and at least five."},
         ),
         _RO_ANNOTATIONS,
     ),
@@ -175,7 +181,7 @@ TOOLS: list[dict[str, Any]] = [
         "Call this before you search a register, read a page, link two people, write a shared file or publish. It answers GO, STOP or ASK (a person must decide), "
         "with the reason and what to do next. On STOP, do not take the step. It never guesses a missing fact, and publish never gets GO. "
         "Commands in `next` are for a shell. Here, use the tool of the same name: before = archivist_before_step, task = archivist_task_lease, "
-        "paleo = archivist_paleo_..., tree-check = archivist_tree_check.",
+        "paleo = archivist_paleo_..., tree-check = archivist_tree_check, acts, held, book and same-facts = archivist_acts, archivist_held, archivist_book, archivist_same_facts.",
         _schema(
             ("step",), step=_text("The step you want to take.", enum=list(gate.STEPS)), vault_path=_VAULT,
             **{name: _fact_schema(fact) for name, fact in gate.FACTS.items() if name != "titles_out"},
@@ -185,7 +191,7 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "archivist_tree_check", "Probable Errors in a Tree",
         "Report the probable errors in a family tree (GEDCOM), worst first: children on the wrong marriage, one date on several relatives, impossible ages, duplicates, "
-        "people who may be living, and more. Each finding has the record IDs, the reason and what would settle it. A finding shows a conflict, not which side is wrong. "
+        "cards of one name that do not agree, people who may be living, and more. Each finding has the record IDs, the reason and what would settle it. A finding shows a conflict, not which side is wrong. "
         "No finding is no proof that the tree is right. It changes nothing.",
         _schema(
             gedcom_path=_GEDCOM_PATH, gedcom_text=_GEDCOM_TEXT,
@@ -207,21 +213,62 @@ TOOLS: list[dict[str, Any]] = [
         _RO_ANNOTATIONS,
     ),
     _tool(
+        "archivist_same_facts", "What Did a Shorter Text or a Translation Add?",
+        "After you shorten or translate a text about people: which names, numbers and dates of the new text do not stand in the old one? "
+        "A text that only shortens or translates adds nothing. The tool compares two texts; it does not know which one is right.",
+        _schema(("old_text", "new_text"), old_text=_needed("The text from which the new one was made.", longest=200_000), new_text=_needed("The shortened or translated text.", longest=200_000)),
+        _RO_ANNOTATIONS,
+    ),
+    _tool(
+        "archivist_held", "Is This Page Saved Already?",
+        "Before you fetch a page or write that it is missing: looks for its picture in the vault and in other folders, by shelf code in any spelling, film number, file name or content. "
+        "The answer names the folders that it looked in and what it could not read.",
+        _schema(
+            ("code",), code=_needed("Shelf code (CNT14/3/7), film number, words of the file name, a picture file or its SHA-256."),
+            page=_text("m0012, f. 24r, p. 387, or a row of pictures such as 12-40. Without it, all pictures of the book.", longest=64, default=""),
+            also={"type": "array", "items": _needed(), "default": [], "description": "Look in these folders too."}, vault_path=_VAULT,
+        ),
+        _RO_ANNOTATIONS,
+    ),
+    _tool(
+        "archivist_book", "The Card of a Book",
+        "What is known about a register: its years, the lost years, how many pictures, which leaf is on which picture, its film, what else it holds, a public index. With `page` it works out where a leaf should be. "
+        "With `values` it notes what you saw, for example years=1681-1717, pictures=310, pair=174:86v. Only a hint: read the number in the corner of the page.",
+        _schema(
+            code=_text("Shelf code or name of the book. Without it, all books that have a card.", longest=256, default=""),
+            page=_text("f. 86v, p. 387 or m0174.", longest=64, default=""),
+            values={"type": "array", "items": _needed(), "default": [], "description": f"NAME=VALUE. The names: {', '.join(bc.FIELDS)}. An empty value clears a field."}, vault_path=_VAULT,
+        ),
+        _IDEMPOTENT_WRITE_ANNOTATIONS,
+    ),
+    _tool(
+        "archivist_acts", "The List of All Acts of a Book",
+        "One list for each register, with one line for each act, so that the next question finds its act without opening the pages again. new: make the empty list of a register; then write your lines into that file. "
+        "check: what is wrong in which line, and which pictures nobody has listed. match: compare all acts with the family tree and with the empty searches. "
+        "Hints are no proof: open the page before you use a name or a date.",
+        _schema(
+            ("action",), action=_text(enum=["new", "check", "match"]), code=_text("Shelf code of the register, for example CNT14/3/7. For check and match: without it, all lists.", longest=256, default=""),
+            gedcom_path=_text("match: the family tree, a GEDCOM file."), vault_path=_VAULT,
+            limit={"type": "integer", "minimum": 0, "maximum": 10000, "default": acts.DEFAULT_LIMIT, "description": "How many of each kind; 0 returns all."},
+        ),
+        _MUTATE_ANNOTATIONS,
+    ),
+    _tool(
         "archivist_check_archive_traps", "Check Archive Catalog Traps",
-        "Check a query, shelfmark, URL, or DNA segment note against known archival indexing traps (MMV07->MMV05, MMV13->MMV11, PAND04->PAND05, RGM/C/0016/368914->liv. 6, Chr 15q11-q13). "
+        "Does this text hold an archive code that points to the wrong book? Give a question, a shelf code, a link or a DNA note. Known: MMV07->MMV05, MMV13->MMV11, PAND04->PAND05, RGM/C/0016/368914->liv. 6, Chr 15q11-q13. "
         "`certain` is true only when the text also names the place of the trap.",
         _schema(("text",), text=_needed("Shelfmark, parish name, search query, or archival URL to check for catalog traps.", longest=16384)),
         _RO_ANNOTATIONS,
     ),
     _tool(
         "archivist_classify_paleo_model", "Classify Paleographic Model Tier",
-        "Classify an AI model identifier into its canonical family, paleography tier (tier_1_sota_paleography vs. tier_2_sub_frontier), and numeric rank before rereading faded ink.",
+        "Sort the name of an AI model for the log of readings: its family, its rank, and whether it counts as a strong reader (tier_1_sota_paleography) or not (tier_2_sub_frontier).",
         _schema(("model_id",), model_id=_needed("Model name or ID (e.g. 'Gemini 4 Neon', 'Claude Fable 5.2', 'Gemini 3.8 Flash').", longest=256)),
         _RO_ANNOTATIONS,
     ),
     _tool(
         "archivist_audit_gedcom_text", "Audit GEDCOM Integrity & Living Shield",
-        "Check the file of a tree before it replaces another or goes public: cut off, cut letters, broken or one-sided links, loops, probable errors, and with public_check "
+        "Check the file of a tree before it replaces another or goes public: cut off, cut letters, broken or one-sided links, loops, a date or place twice in one event, probable errors, and with public_check "
         "people who may be living, addresses and telephone numbers.",
         _schema(
             gedcom_text=_GEDCOM_TEXT, gedcom_path=_GEDCOM_PATH,
@@ -231,8 +278,8 @@ TOOLS: list[dict[str, Any]] = [
         _RO_ANNOTATIONS,
     ),
     _tool(
-        "archivist_get_playbook", "Read Regional & Protocol Playbooks",
-        "Read bundled evidence protocols, handwriting and freeze rules, model routing guidance, Portuguese/Chinese/Russian archive checklists, human escalation rules, or ordered prompt loops.",
+        "archivist_get_playbook", "Read One of the Guides",
+        "Read a guide, or one section of it: where to start, old handwriting, disputed readings, evidence, checking a tree, online trees, archives in Portugal, China and Russia, which model for which job, what only a person can do, prompts.",
         _schema(
             ("topic",), topic=_text("Playbook topic to retrieve.", enum=list(PLAYBOOK_TOPICS)),
             section_filter=_text("Optional case-insensitive keyword to return only matching markdown sections.", longest=128),
@@ -241,7 +288,7 @@ TOOLS: list[dict[str, Any]] = [
     ),
     _tool(
         "archivist_init_vault", "Initialize Genealogy Vault",
-        "Create or safely initialize an archivist-harness local vault layout (ledger, tasks, negative searches, and starter structure) without overwriting existing files.",
+        "Make the folders and starter files of a vault, the private folder for notes, pictures and the tree. It never overwrites a file.",
         _schema(vault_path=_VAULT, demo={"type": "boolean", "default": False, "description": "Include harmless synthetic bilingual demonstration records."}),
         _IDEMPOTENT_WRITE_ANNOTATIONS,
     ),
@@ -258,7 +305,7 @@ TOOLS: list[dict[str, Any]] = [
     ),
     _tool(
         "archivist_paleo_preflight", "Paleography Freeze Preflight Check",
-        "Check whether a model is allowed to read or reread a disputed handwriting span under the Two-Frontier Freeze rule before touching vision tokens. "
+        "May this model still read this disputed passage, or is it closed? After two model families only another record decides. "
         "It knows only the picture with this hash. archivist_before_step with step=read also finds the same page under another picture.",
         _schema(
             ("span_id", "image_sha256", "model_id"),
@@ -281,6 +328,9 @@ TOOLS: list[dict[str, Any]] = [
             confidence_level=_text(enum=["high", "medium", "low"]), confidence_rationale=_needed("Which letters are clear, which are not.", longest=2048),
             could_also_be=_text("The second candidate, for example the other year that these letters allow.", longest=1024, default=""),
             confidence_score={"type": "number", "minimum": 0.0, "maximum": 1.0, "description": "Optional. A number proves nothing."}, field_scope=_text("Where the passage stands: act, line, words.", default=""), master_path=_text(default=""), vault_path=_VAULT,
+            outside_the_book=_text("Why the act names a year that the book does not cover. Needed only when the tool asks.", longest=1024, default=""),
+            knew_the_answer=_text("yes: the reader had seen an earlier reading, the tree, an index or the expected name or year. Kept, but never counted as a second reader.", enum=["yes", "no"]),
+            answered_by=_text("The model that the record of the run names, when you asked another reader. Write unknown if the record does not say.", longest=256, default=""),
         ),
         _MUTATE_ANNOTATIONS,
     ),
@@ -296,7 +346,7 @@ TOOLS: list[dict[str, Any]] = [
         "unfreeze: open it for one more reading, for a much stronger model (frontier_advance) or a sharper picture (better_capture).",
         _schema(
             ("action", "span_id"), action=_text(enum=["settle", "unfreeze"]), span_id=_needed(longest=128), vault_path=_VAULT,
-            anchor_class=_text("Class_H: another record. Class_G_I: neighbouring or related acts. Class_F: the book itself, its years and leaves. Class_K: arithmetic of dates and ages. Class_E_Geom: position on the page.", enum=list(pf.ALLOWED_ANCHOR_CLASSES)),
+            anchor_class=_text("Class_H: another record. Class_G_I: neighboring or related acts. Class_F: the book itself, its years and leaves. Class_K: arithmetic of dates and ages. Class_E_Geom: position on the page.", enum=list(pf.ALLOWED_ANCHOR_CLASSES)),
             anchor_ref=_text("settle: the other record, with archive, book and page.", longest=512), settled_reading=_text("settle: the reading that it proves.", longest=2048),
             notes=_text(longest=2048, default=""), gate=_text(enum=[g for g in pf.ALLOWED_UNFREEZE_GATES if g != "external_evidence"]),
             reason=_text("unfreeze: why.", longest=2048), new_image_sha256=_SHA | {"description": "better_capture: hash of the sharper picture."},
@@ -307,15 +357,24 @@ TOOLS: list[dict[str, Any]] = [
     ),
     _tool(
         "archivist_task_lease", "Manage Agent Task Leases",
-        "Reserve work so that two agents never do the same. claim: owner, scope, resources; save the token, it is shown once. checkpoint: task_id, token, coverage, outcome, next_check. "
-        "release: task_id, token, outcome. reconcile: close a lease that ran out: task_id, owner, outcome. status: who does what now.",
+        "Reserve work so that two agents never do the same. claim: owner, scope, resources; the key saves itself in the vault. When the same page or question was worked on before, "
+        "the answer names the task: give after and new, or unrelated and why. checkpoint: task_id, coverage, outcome, next_check. "
+        "release: task_id, outcome (one word), note (what came out); pending_write and into for a result that you could not enter. "
+        "expect: scope and by, for a planned run. reconcile: close a lease that ran out: task_id, owner, outcome. status: what is overdue, and who does what now. "
+        "Commands in an answer are for a shell. Here, call this tool again: --question is scope, --result is note, --hours 1 is ttl_minutes 60, renew is checkpoint with renew_hours, and the other options keep their names.",
         _schema(
-            ("action",), action=_text(enum=["status", "claim", "checkpoint", "release", "reconcile"]), vault_path=_VAULT, task_id=_text(longest=128), token=_text(longest=128),
-            owner=_text("Agent owner (claim) or reconciler (reconcile).", longest=128), scope=_text("Bounded research question (claim)."),
+            ("action",), action=_text(enum=["status", "claim", "checkpoint", "release", "expect", "reconcile"]), vault_path=_VAULT, task_id=_text(longest=128),
+            token=_text("Only when the key of the task is not saved in this vault.", longest=128, default=""),
+            owner=_text("Agent owner (claim, expect) or reconciler (reconcile).", longest=128), scope=_text("Bounded research question (claim), or what will run (expect)."),
             resources={"type": "array", "items": _needed(longest=256), "description": "What you reserve: a register, a file or a folder (e.g. ['register:CODE'] or ['tree.ged'])."},
+            after=_text("claim: the earlier task that you go on from.", longest=128, default=""), new=_text("claim, with after: what is new this time.", longest=2048, default=""),
+            unrelated=_text("claim: an earlier task that only looks like yours.", longest=128, default=""), why=_text("claim, with unrelated: why.", longest=2048, default=""),
             ttl_minutes={"type": "number", "minimum": 1, "maximum": 1440, "default": 120}, coverage=_text("What was covered: pages, years, names.", longest=2048),
-            outcome=_text("What came out, also when nothing was found.", longest=4096), next_check=_text("What should be done next.", longest=2048),
-            note=_text(longest=2048, default=""), handoff=_text("release: file with the findings. It must exist.", default=""),
+            outcome=_text(f"release: one word of {', '.join(results.OUTCOMES)}. checkpoint and reconcile: what came out, in your words.", longest=4096), next_check=_text("What should be done next.", longest=2048),
+            note=_text("release: what came out. found needs book and page or a link, nothing the pages or years, blocked the day of the next try.", longest=4096, default=""), handoff=_text("release: file with the findings. It must exist.", default=""),
+            pending_write=_text("release: the file with a result that still has to be entered.", default=""), into=_text("release, with pending_write: the file where it belongs.", default=""),
+            entered={"type": "array", "items": _needed(longest=1024), "description": "release: waiting results that you have entered now."},
+            by=_text("expect: when the result must be there, such as 2027-06-30 or 2027-06-30 18:00.", longest=64),
             renew_hours={"type": "number", "minimum": 0.0, "maximum": 24.0, "default": 0.0},
         ),
         _MUTATE_ANNOTATIONS,
@@ -372,7 +431,7 @@ def argument_problems(schema: dict[str, Any], args: dict[str, Any]) -> list[str]
 
 
 def _vault_of(args: dict[str, Any]) -> Path:
-    return Path(args.get("vault_path", "").strip() or hio.default_vault())
+    return Path(hio.from_home(args.get("vault_path", "").strip()) or hio.default_vault())
 
 
 def _require(args: dict[str, Any], action: str, *names: str) -> None:
@@ -397,7 +456,12 @@ def _filter_markdown_sections(text: str, section_filter: str) -> str:
             cur_body.append(line)
     sections.append((cur_heading, cur_body))
 
-    matched = ["\n".join(body) for h, body in sections if needle in h.lower() or any(needle in b.lower() for b in body)]
+    matched, whole = [], False
+    for heading, body in sections:
+        if not heading.startswith("### "):
+            whole = needle in heading.lower()  # a chapter brings its sections along, not only its heading
+        if whole or any(needle in line.lower() for line in body):
+            matched.append("\n".join(body))
     if matched:
         return "\n\n".join(matched)
     headings = [h for h, _ in sections if h != "(intro)"]
@@ -480,11 +544,40 @@ def _tree_check(a: dict[str, Any]) -> dict[str, Any]:
 
 
 def _lessons(a: dict[str, Any]) -> dict[str, Any]:
-    return ls.for_step(a.get("step", ""), limit=a["limit"])
+    return ls.for_step(a.get("step", ""), limit=a.get("limit"))
 
 
 def _quote_check(a: dict[str, Any]) -> dict[str, Any]:
     return qc.check(a["page_text"], a["quotations"])
+
+
+def _same_facts(a: dict[str, Any]) -> dict[str, Any]:
+    return sf.compare(a["old_text"], a["new_text"])
+
+
+def _held(a: dict[str, Any]) -> dict[str, Any]:
+    return hp.answer(_vault_of(a), a["code"], a["page"], a["also"], hp.SECONDS)
+
+
+def _book(a: dict[str, Any]) -> dict[str, Any]:
+    return bc.answer(_vault_of(a), a["code"], a["page"], a["values"])[1]
+
+
+def _cut(found: dict[str, Any], limit: int, *names: str) -> dict[str, Any]:
+    """The same answer with at most `limit` entries of each list, and how many were left out."""
+    left = {f"{name}_not_shown": len(found[name]) - limit for name in names if limit and len(found[name]) > limit}
+    return found | {name: found[name][:limit or None] for name in names} | left
+
+
+def _acts(a: dict[str, Any]) -> dict[str, Any]:
+    vault, action, wanted = _vault_of(a), a["action"], [a["code"]] if a["code"].strip() else []
+    if action == "new":
+        _require(a, action, "code")
+        return {"answer": acts.new_list(vault, a["code"]).splitlines()}
+    if action == "match":
+        _require(a, action, "gedcom_path")
+        return _cut(acts.compare(vault, Path(a["gedcom_path"]), wanted), a["limit"], *acts.GROUPS, "wrong_empty_searches")
+    return {"lists": [_cut(acts.report(one, bc.card_of(vault, one.book)), a["limit"], "wrong", "look_again") for one in acts.find_lists(vault, wanted)]}
 
 
 def _before_step(a: dict[str, Any]) -> dict[str, Any]:
@@ -543,17 +636,30 @@ def _task_lease(a: dict[str, Any]) -> dict[str, Any]:
         return rt.get_status(vault)
     if action == "claim":
         _require(a, action, "owner", "scope")
-        return rt.claim_task(vault, owner=a["owner"], question=a["scope"], resources=a.get("resources") or ["general"], hours=a["ttl_minutes"] / 60)
+        return rt.without_key(rt.claim_task(
+            vault, owner=a["owner"], question=a["scope"], resources=a.get("resources") or [rt.NOT_SAID], hours=a["ttl_minutes"] / 60,
+            after=a["after"], new=a["new"], unrelated=a["unrelated"], why=a["why"],
+        ))
     if action == "checkpoint":
-        _require(a, action, "task_id", "token")
+        _require(a, action, "task_id")
         return rt.checkpoint_task(
             vault, task_id=a["task_id"], token=a["token"], coverage=a.get("coverage") or a["note"] or "checkpoint",
             outcome=a.get("outcome") or a["note"] or "in_progress", next_check=a.get("next_check") or "continue", renew_hours=a["renew_hours"],
         )
-    _require(a, action, "task_id", "outcome", "token" if action == "release" else "owner")
+    if action == "expect":
+        _require(a, action, "scope", "by")
+        return rt.expect_run(vault, what=a["scope"], by=a["by"], owner=a.get("owner", ""))
+    _require(a, action, "task_id", "outcome", *(["owner"] if action == "reconcile" else []))
     if action == "release":
-        result = f"{a['outcome']} {a['note']}".strip()
-        return rt.release_task(vault, task_id=a["task_id"], token=a["token"], result=result, handoff=a["handoff"])
+        if a["outcome"].strip().lower() not in results.OUTCOMES:
+            text = f"{a['outcome']} {a['note']}".strip()
+            raise ValueError(
+                f"The task is still open. outcome must be one word: {', '.join(results.OUTCOMES)}. What came out belongs in note. Send the same call again with "
+                f"outcome={json.dumps(results.likely_outcome(text, {}))} and note={json.dumps(text, ensure_ascii=False)}. Take another word if that one is not true."
+            )
+        _require(a, action, "note")
+        return rt.release_task(vault, task_id=a["task_id"], token=a["token"], owner=a.get("owner", ""), outcome=a["outcome"], result=a["note"], handoff=a["handoff"],
+                               pending_write=a["pending_write"], into=a["into"], entered=a.get("entered") or [])
     return rt.reconcile_expired(vault, task_id=a["task_id"], reconciler=a["owner"], result=a["outcome"])
 
 
@@ -568,6 +674,10 @@ HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "archivist_before_step": _before_step,
     "archivist_tree_check": _tree_check,
     "archivist_quote_check": _quote_check,
+    "archivist_same_facts": _same_facts,
+    "archivist_held": _held,
+    "archivist_book": _book,
+    "archivist_acts": _acts,
     "archivist_check_archive_traps": _check_archive_traps,
     "archivist_classify_paleo_model": _classify_model,
     "archivist_audit_gedcom_text": _audit_gedcom,
@@ -602,26 +712,26 @@ def _execute_tool(name: str, args: Any) -> dict[str, Any]:
 def _get_prompt(name: str, args: Any) -> dict[str, Any]:
     arg_map = args if isinstance(args, dict) else {}
     if name == "start-genealogy-session":
-        focus = str(arg_map.get("ancestor_or_parish") or "the highest-leverage open ancestor gap").strip()
+        focus = str(arg_map.get("ancestor_or_parish") or "an open question").strip()
         msg = (
-            f"Before editing files or searching paid portals for {focus}:\n"
+            f"Before you search or change anything for {focus}:\n"
             "1. Call archivist_get_playbook(topic='start_here') once. Then call archivist_lessons(step='search') and keep to these rules. Call it again for each new kind of step.\n"
-            "2. Call archivist_task_lease(action='status'), then claim one bounded question. Save the token in a file.\n"
-            "3. Call archivist_vault_search to review primary scans and earlier searches before opening any website.\n"
+            "2. Call archivist_task_lease(action='status'), then claim one question. Release it when you stop.\n"
+            "3. Call archivist_vault_search to find earlier readings and searches before you open a website.\n"
             "4. Call archivist_before_step before each search, reading, link, change of a shared file and publication. On STOP, do not go on. On ASK, ask a person.\n"
-            "5. Separate pixels, literal text, event person, identity, and link at every claim."
+            "5. Keep apart what the picture shows, what the words say, who the person in the entry is, whether it is the same person as in the tree, and how two people are related."
         )
         return {"description": "Orient an AI agent in a genealogy vault", "messages": [{"role": "user", "content": {"type": "text", "text": msg}}]}
 
     if name == "exhaust-free-primary-archives":
-        region = str(arg_map.get("region") or "all relevant regions (Portugal/Lusophone, China/Sinophone, Russia/Slavic, Immigrant/DNA)").strip()
+        region = str(arg_map.get("region") or "the regions of this family").strip()
         msg = (
-            f"Call archivist_get_playbook(topic='regional_archives') for {region}. Exhaust national/district parish folios, "
-            "civil registries, military conscription books, gazetteers/jiapu catalogs, and diplomatic lists BEFORE touching secondary aggregator trees. "
-            "Call archivist_before_step(step='search') for each register. Record every empty search in Negative_Searches.md: register, years, first and last picture, "
+            f"Call archivist_get_playbook(topic='regional_archives') for {region}. Search the free archives first: parish books, "
+            "civil registration, military lists, gazetteers and clan books, consular lists. Other people's trees come last, and they are only hints. "
+            "Call archivist_before_step(step='search') for each book. Record every empty search in Negative_Searches.md: register, years, first and last picture, "
             "picture size, names, and what the search does not rule out."
         )
-        return {"description": "Free primary archive checklist", "messages": [{"role": "user", "content": {"type": "text", "text": msg}}]}
+        return {"description": "Free archives first", "messages": [{"role": "user", "content": {"type": "text", "text": msg}}]}
 
     if name == "paleography-blind-second-opinion":
         span_id = str(arg_map.get("span_id") or "").strip()
@@ -631,14 +741,14 @@ def _get_prompt(name: str, args: Any) -> dict[str, Any]:
         msg = (
             f"Call archivist_paleo_blind_packet(span_id={span_id!r}, for_family={for_family!r}). "
             "Give the second reader only neutral_prompt and the enlarged crop, saved under the name in send_as. No names, no dates, no earlier reading. "
-            "Log the answer with archivist_paleo_record_attempt. If both readers agree, the passage is still not settled: look for another record and call archivist_paleo_settle_or_unfreeze."
+            "Log the answer with archivist_paleo_record_attempt: answered_by is the model that the record of the run names, knew_the_answer is no only if the reader saw nothing else. If both readers agree, the passage is still not settled: look for another record and call archivist_paleo_settle_or_unfreeze."
         )
         return {"description": "Clean blind second-opinion paleography workflow", "messages": [{"role": "user", "content": {"type": "text", "text": msg}}]}
 
     if name == "stage-b-gedcom-gate":
         vp = str(arg_map.get("vault_path") or "vault")
         msg = (
-            f"Save the new version of the tree beside the old one and call archivist_before_step(step='write', vault_path={vp!r}, candidate=...). It compares people, links and new errors. "
+            f"Save the new version of the tree beside the old one and call archivist_before_step(step='write', vault_path={vp!r}, candidate=...). It compares people, links and sources, and names new errors and new warnings. "
             "Then run archivist_tree_check on it and settle every new probable error. Make an undo file with `archivist gedcom create-patch` before you replace the old version. "
             "For a public tree also call archivist_audit_gedcom_text with public_check=true and archivist_before_step(step='publish'), and wait for the yes of a person."
         )
@@ -697,7 +807,7 @@ def dispatch(request: Any, initialized: bool) -> tuple[dict[str, Any] | None, bo
 
     if method == "tools/call":
         tname = params.get("name")
-        if tname not in HANDLERS:
+        if not isinstance(tname, str) or tname not in HANDLERS:
             return _rpc_error(ident, -32602, f"Unknown tool {tname!r}"), initialized
         return {"jsonrpc": "2.0", "id": ident, "result": _execute_tool(tname, params.get("arguments"))}, initialized
 

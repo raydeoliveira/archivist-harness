@@ -14,8 +14,11 @@ sys.path[:0] = [str(folder) for folder in (TOOLS_DIR, ROOT_DIR) if str(folder) n
 
 from archivist_harness import __version__  # noqa: E402
 from archivist_harness import mcp_server as mcp  # noqa: E402
+import acts  # noqa: E402
+import book_cards as bc  # noqa: E402
 import gedcom_history as gh  # noqa: E402
 import harness_io as hio  # noqa: E402
+import held_pictures as hp  # noqa: E402
 import init_vault as iv  # noqa: E402
 import lessons as ls  # noqa: E402
 import paleo_crop as pc  # noqa: E402
@@ -23,6 +26,7 @@ import paleographic_freeze as pf  # noqa: E402
 import preflight as gate  # noqa: E402
 import quote_check as qc  # noqa: E402
 import research_tasks as rt  # noqa: E402
+import same_facts as sf  # noqa: E402
 import steward as st  # noqa: E402
 import tree_check as tc  # noqa: E402
 import vault_index as vi  # noqa: E402
@@ -30,10 +34,10 @@ import vault_index as vi  # noqa: E402
 # Commands that have their own options: `archivist NAME --help` shows them.
 FORWARDED = {
     "before": gate.main, "tree-check": tc.main, "lessons": ls.main, "gedcom": gh.main, "task": rt.main, "paleo": pf.main,
-    "crop": pc.main, "steward": st.main, "quote-check": qc.main,
+    "crop": pc.main, "steward": st.main, "quote-check": qc.main, "same-facts": sf.main, "acts": acts.main, "held": hp.main, "book": bc.main,
 }
-TAKES_JSON = {"before", "tree-check", "lessons", "quote-check"}
-TAKES_VAULT = {"before", "task", "paleo", "crop", "steward"}
+TAKES_JSON = {"before", "tree-check", "lessons", "quote-check", "same-facts", "acts", "held", "book"}
+TAKES_VAULT = {"before", "task", "paleo", "crop", "steward", "acts", "held", "book"}
 
 CLI_COMMANDS: list[dict[str, str]] = [
     {"name": "init", "summary": "Make a local genealogy vault (with --demo: sample data).", "example": "archivist init --vault vault --demo"},
@@ -41,21 +45,29 @@ CLI_COMMANDS: list[dict[str, str]] = [
      "example": "archivist lessons --step read"},
     {"name": "before", "summary": "A gate to run before a risky step: search, read, link, write or publish. Answers GO (0), STOP (2) or ASK (3).",
      "example": "archivist before search --register CNT14/3 --years 1700-1710 --person 'Rosa Papoila'"},
-    {"name": "tree-check", "summary": "Probable errors in a GEDCOM file: children on the wrong marriage, copied dates, impossible ages, duplicates, living people.",
+    {"name": "tree-check", "summary": "Probable errors in a GEDCOM file: children on the wrong marriage, copied dates, impossible ages, duplicates, cards of one name that do not agree, living people.",
      "example": "archivist tree-check vault/sample_tree.ged"},
     {"name": "quote-check", "summary": "Compare quotations in a note, a report or a tree with the text that you typed from the page.",
      "example": "archivist quote-check --page typed_page.txt --quote 'filho de Tomé Papoila'"},
+    {"name": "same-facts", "summary": "Names, numbers and dates of a shortened or translated text that do not stand in the old text.",
+     "example": "archivist same-facts vault/stage_a/README_Sample_Dossier.md typed_page.txt"},
+    {"name": "acts", "summary": "List a register once, act by act (new), check the list (check), and compare all acts with the tree and with the empty searches (match).",
+     "example": "archivist acts match --gedcom vault/sample_tree.ged --vault vault"},
+    {"name": "held", "summary": "Is this page saved already? Looks in the vault and in other folders, by shelf code in any spelling, film number, file name or content.",
+     "example": "archivist held CNT14/3 m0012 --vault vault"},
+    {"name": "book", "summary": "The card of a register: years, lost years, pictures, which leaf is on which picture, film, what else it holds, public index. Change it with --set.",
+     "example": "archivist book CNT14/3 --vault vault"},
     {"name": "search", "summary": "Search the vault (Latin and Chinese text) and check for known shelf-code traps.",
      "example": "archivist search 'Silva 1824' --vault vault"},
-    {"name": "task", "summary": "Reserve, checkpoint and close work, so that two agents never do the same: claim, checkpoint, release, reconcile-expired, status.",
-     "example": "archivist task claim --owner ana --question 'Baptisms 1700-1710' --resource register:CNT14/3"},
+    {"name": "task", "summary": "Reserve pages, say what came out, and keep what was put off: claim, checkpoint, renew, release, expect, reconcile-expired, status.",
+     "example": "archivist task claim --owner ana --question 'Baptisms 1700-1710' --resource register:CNT14/3:1700-1710"},
     {"name": "paleo", "summary": "Log readings of old handwriting and close disputed passages: check, record-attempt, blind-packet, settle, unfreeze, list, summary, audit-drift.",
      "example": "archivist paleo summary --vault vault"},
     {"name": "crop", "summary": "Enlarged crops of page pictures (needs Pillow): crop, materialize; and audit-storage, which finds files that do not belong in the vault.",
      "example": "archivist crop audit-storage --vault vault"},
     {"name": "gedcom", "summary": "Undo files and checks for a new version of a tree: create-patch, verify-patch, audit-gedcom, stage-b-preflight.",
      "example": "archivist gedcom audit-gedcom vault/sample_tree.ged"},
-    {"name": "audit-gedcom", "summary": "Short form of `gedcom audit-gedcom`: broken links, loops, cut letters, and with --public-check living people.",
+    {"name": "audit-gedcom", "summary": "Short form of `gedcom audit-gedcom`: broken links, loops, lines that stand twice, cut letters, and with --public-check living people.",
      "example": "archivist audit-gedcom vault/sample_tree.ged --public-check"},
     {"name": "steward", "summary": "Look after the vault: audit, dream (writes a daily report), eval (tests the harness itself).", "example": "archivist steward audit --vault vault"},
     {"name": "traps", "summary": "Check a text for shelf codes that are known to be wrong for a place.", "example": "archivist traps 'Liceia MMV07'"},
@@ -87,7 +99,7 @@ def describe_manifest() -> dict[str, Any]:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    p = hio.Parser(
         prog="archivist",
         description="Evidence-first AI genealogy CLI and local stdio MCP server.",
         epilog="Exit codes: " + "; ".join(f"{code} = {meaning}" for code, meaning in EXIT_CODES.items()) + ".",
@@ -100,12 +112,12 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("mcp", help="Run newline-delimited JSON-RPC 2.0 MCP server on stdio.")
 
     p_init = sub.add_parser("init", help="Initialize a local genealogy vault.")
-    p_init.add_argument("--vault", default=hio.default_vault())
+    p_init.add_argument("--vault", type=hio.from_home, default=hio.default_vault())
     p_init.add_argument("--demo", action="store_true")
 
     p_search = sub.add_parser("search", help="Search the local vault SQLite FTS5 index.")
     p_search.add_argument("query")
-    p_search.add_argument("--vault", default=hio.default_vault())
+    p_search.add_argument("--vault", type=hio.from_home, default=hio.default_vault())
     p_search.add_argument("--limit", type=int, default=8)
     p_search.add_argument("--rebuild", action="store_true")
 

@@ -37,7 +37,7 @@ def run_audit(vault: Path) -> dict[str, Any]:
     storage_rep = pc.audit_storage(vault)
     idx_rep = vi.verify_index(vault) if vi.db_path_for(vault).exists() else {"ok": False, "reason": "index not built"}
 
-    unintegrated = [str(f.relative_to(vault)) for f in sorted((vault / "stage_a").rglob("*.md")) if not _is_entered(f)]
+    unintegrated = [f.relative_to(vault).as_posix() for f in sorted((vault / "stage_a").rglob("*.md")) if not _is_entered(f)]
 
     claims = (hio.read_records(vault / "claims.json", "claims", "claim_id") or {"claims": []})["claims"]
     open_gaps = [
@@ -47,6 +47,7 @@ def run_audit(vault: Path) -> dict[str, Any]:
     ]
 
     issues = 0
+    issues += len(task_rep["overdue"])
     issues += len(task_rep["expired"])
     issues += len(freeze_rep["issues"])
     issues += 0 if storage_rep["clean"] else 1
@@ -55,6 +56,7 @@ def run_audit(vault: Path) -> dict[str, Any]:
     return {
         "vault": str(vault),
         "issues_total": issues,
+        "overdue": task_rep.pop("overdue"),
         "tasks": task_rep,
         "paleography": freeze_rep,
         "storage": {"clean": storage_rep["clean"], "total_bytes": storage_rep["total_bytes"]},
@@ -64,25 +66,34 @@ def run_audit(vault: Path) -> dict[str, Any]:
     }
 
 
+def _overdue_lines(overdue: list[dict[str, Any]]) -> list[str]:
+    if not overdue:
+        return []
+    rows = [f"- `{row['task_id']}` {row['what']}, due {row['by']}: {hio.clean_excerpt(row['question'], 160)}" for row in overdue]
+    return ["## Overdue", "", *rows, "", "`archivist task status` prints the command for each.", ""]
+
+
 def write_dream_report(vault: Path) -> dict[str, Any]:
     audit = run_audit(vault)
     lines = [
         f"# Daily Steward Dream Report ({hio.utc_stamp()})",
         "",
         f"- **Vault:** `{vault.name}`",
-        f"- **Health issues:** `{audit['issues_total']}`",
-        f"- **Active / Expired leases:** `{len(audit['tasks']['active'])}` active, `{len(audit['tasks']['expired'])}` expired",
+        f"- **Things to look at:** `{audit['issues_total']}`",
+        f"- **Overdue: planned runs without a result, results not entered, blocked work:** `{len(audit['overdue'])}`",
+        f"- **Reserved work:** `{len(audit['tasks']['active'])}` running, `{len(audit['tasks']['expired'])}` run out",
         f"- **Stage A notes without the line \"Status: entered\":** `{len(audit['unintegrated_stage_a'])}`",
-        f"- **Open proof gaps:** `{len(audit['open_proof_gaps'])}`",
-        f"- **Paleographic blind queue by model family:** `{json.dumps(audit['paleography']['eligible_second_frontier_by_family'])}`",
+        f"- **Open questions in claims.json:** `{len(audit['open_proof_gaps'])}`",
+        f"- **Open passages that a model family has not read yet:** `{json.dumps(audit['paleography']['eligible_second_frontier_by_family'])}`",
         "",
-        "## Top Next Bounded Targets",
+        *_overdue_lines(audit["overdue"]),
+        "## Open questions",
         "",
     ]
     for idx, gap in enumerate(audit["open_proof_gaps"][:5], 1):
-        lines.append(f"{idx}. `{gap['claim_id']}` ({gap['status']}) — {gap['title']}")
+        lines.append(f"{idx}. `{gap['claim_id']}` ({gap['status']}): {gap['title']}")
     if not audit["open_proof_gaps"]:
-        lines.append("- Zero open proof gaps logged.")
+        lines.append("- None in claims.json.")
 
     out_md = vault / "Daily_Steward_Dream_Report.md"
     hio.write_text_atomic(out_md, "\n".join(lines) + "\n", allow_shrink=True)
@@ -138,7 +149,7 @@ def run_eval() -> dict[str, Any]:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="archivist steward", description="Daily Steward audit, Dream report, and self-eval (--vault PATH accepted anywhere)")
+    p = hio.Parser(prog="archivist steward", description="Daily Steward audit, Dream report, and self-eval (--vault PATH accepted anywhere)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("audit", help="Exit 0: no problems. Exit 1: problems were found.")

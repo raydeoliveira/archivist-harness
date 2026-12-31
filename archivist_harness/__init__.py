@@ -1,3 +1,3 @@
-"""Archivist Harness — zero-dependency CLI & stdio MCP server for evidence-first genealogy."""
+"""Archivist Harness: programs for the command line and a local MCP server for family research with AI."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

@@ -1,6 +1,6 @@
 # Lessons from real mistakes
 
-This toolkit grew out of one family tree. The public copy has about 6,000 people, and the working file behind it more than twice as many. Along the way we got a lot wrong. Most of the mistakes looked like good work: a confident reading, a neat quotation, a parent who fitted.
+This toolkit grew out of one family tree. The public copy has nearly 8,000 people, and the working file behind it about twice as many. Along the way we got a lot wrong. Most of the mistakes looked like good work: a confident reading, a neat quotation, a parent who fitted.
 
 Each lesson below has a rule, what happened, and a check that would have caught it. The short form of all the rules is in [`config/lessons.json`](../config/lessons.json). `archivist lessons --step read` prints the ones for the work in front of you. The other steps are `search`, `link`, `write`, `publish` and `handoff`.
 
@@ -15,16 +15,25 @@ Each lesson below has a rule, what happened, and a check that would have caught 
 ## Before you search
 
 **Somebody may have done it already.** Two AI helpers started the same survey of 177 villages, one minute apart. Another proposed two books that had been read a few hours earlier.
-*Check:* search your notes for the book code, the parish and the names. Then write down that you have started, so that the next one sees it.
+*Check:* search your notes for the book code, the parish and the names. Then write down that you have started, so that the next one sees it. `archivist before search` does the first, `archivist task claim` the second.
 
 **"Not in the book" is often wrong.** Five weddings were on record as absent from a book. Three of them were in it. Another search, marked as complete, had used small preview pictures and missed three burials.
 *Check:* write down the first and the last image, the size you read them at, the names you looked for, and what you could not read. A search for one family does not count for another.
 
-**A search that finds nothing may be broken.** One search index left out the whole family tree when the file grew too large. After that it answered "0 hits" for people who are in the tree.
-*Check:* search the same place for a name that you know is there.
+**A search that finds nothing may be broken.** One search index left out the whole family tree when the file grew too large. After that it answered "0 hits" for people who are in the tree. Another tool said that no page was saved for 543 of 894 books. It was asked for `CNT07/4/8`, and the files are named `CNT07-004-0008`.
+*Check:* search the same place for something that you know is there. `archivist held` knows both spellings.
 
 **A label is a claim.** A film called "confirmations" held baptisms. A cover said 1741 on a book of 1841.
 *Check:* open the first and the last page before you use a book, or rule it out.
+
+**Big questions bring little.** In our task log, a question about one person, one kind of record and one book brought a new fact 34 times out of 60. Going through a book for a surname did so 3 times out of 22.
+*Check:* ask in a way that allows only three answers: yes, and where; no, and in which images; couldn't look, and why.
+
+**The page was on our own disk.** A report said that 5 of the 31 images of a book were on the computer. There were 24, spread over the folders of other people's work. Two more reports copied the sentence.
+*Check:* look in every folder, by book code and by film number, before you write "we don't have it".
+
+**Failed searches go out of date.** Eight entries in our list of failed searches had looked for a wrong name or in the wrong years. Fourteen said that a record was missing, and it stands in the book.
+*Check:* when you correct a name or a date, look for the old one in that list and open those searches again.
 
 ## Reading a page
 
@@ -34,7 +43,10 @@ The method is in [Reading old handwriting, step by step](HANDWRITING_STEP_BY_STE
 *Check:* write down a second candidate before you decide, and find a sure example of each in the same hand.
 
 **Quotations get invented.** We compared 39 quoted passages in our tree with photographs of the pages. In 23 of them some words are not on the page. They were the usual phrases: a will, a burial chapel, a round age, a godfather. In 11 the leaf number was wrong. One report had a section called "literal reading", and part of that was invented too.
-*Check:* put quotation marks only around words you can point to. If one quotation from a report is wrong, check every other one from it. `archivist quote-check` compares a note with the text you typed from the page.
+*Check:* put quotation marks only around words you can point to. If one quotation from a report is wrong, check every other one from it. `archivist quote-check` compares a note with the text you typed from the page. `archivist same-facts` does it for the names, numbers and dates of a text that somebody shortened or translated.
+
+**The same page, opened again and again.** Of 649 tasks that named exact pages, 358 named one that an earlier task had already named, mostly for another person. Then five books were listed entry by entry, by readers who didn't know the tree. The list has 3,664 entries. Comparing it with the tree changed 334 records and brought 37 new direct ancestors.
+*Check:* when you open a page, write one line for every entry on it, with all the names. Keep one list for each book.
 
 **The date does not fit between its neighbors.** A baptism of 1802 was read as 1810, with "94% confidence". The entry above it is dated 16 August 1802 and the one below 29 August 1802.
 *Check:* write four dates on one line: the years of the book, the entry before, yours, the entry after.
@@ -42,8 +54,8 @@ The method is in [Reading old handwriting, step by step](HANDWRITING_STEP_BY_STE
 **One short form is not another.** `Fr.a` was read as Francisca, so a woman called Maria Ferreira became Maria Francisca. The same priest writes Francisca as `Fran.ca`.
 *Check:* look at how this priest shortens both names.
 
-**The second reader already knew the answer.** In 74 of 77 requests for a second opinion we had named the event and the year. In 13 of them that year was wrong. A file name can give the answer away as well.
-*Check:* hand over the picture and one question: what does it say?
+**The second reader already knew the answer.** In 74 of 77 requests for a second opinion we had named the event and the year. In 13 of them that year was wrong. A file name can give the answer away as well. Once a year of death was read ten years too late. The next reader knew that year and agreed. A third one, who knew neither, found the mistake.
+*Check:* hand over the picture and one question: what does it say? If you already know the answer, write that beside your reading. It confirms nothing.
 
 **Looking harder does not settle it.** When good readers disagree about a word, asking again gives you a new guess, not a better one. What settled most disputes was another entry about the same family.
 *Check:* keep both readings, stop, and look for a brother's baptism, a wedding or a burial.
@@ -73,6 +85,12 @@ The method is in [Reading old handwriting, step by step](HANDWRITING_STEP_BY_STE
 
 **The answer was already in the file.** In one import, the text attached to 158 children named another father or mother than the link did. 111 of those links later turned out to be wrong.
 *Check:* read what is attached to a person before you search anywhere else.
+
+**The mistake sits between two cards.** Our checks looked at one person at a time. So nobody noticed that one wedding was entered with two different partners, that one death stood on nine cards, or that a man had other parents on his second card.
+*Check:* put all cards of one name side by side and compare parents, husband or wife, and dates. `archivist tree-check` does that for you.
+
+**The doubt was already written down.** A list announced 17 links as ready to enter. For 11 of them the notes in the tree already held a doubt.
+*Check:* read the notes of both people before you link them.
 
 **Ten copies are one witness.** Trees copy each other. Twice, the one tree that disagreed with all the others was right.
 *Check:* ask of every fact who saw the page.
@@ -112,7 +130,7 @@ In 755 cases where a look-alike was ruled out, the reason was another husband or
 
 ## Changing the tree
 
-**A warning shows a conflict, not the culprit.** A child older than its mother: is the child's date wrong, the mother's, or the link? In 317 impossible pairs the link was wrong in half, the parent's date in two thirds, and the child's date in one third. An early clean-up took out birth dates that were right, and the wrong parents stayed for weeks.
+**A warning shows a conflict, not the culprit.** A child older than its mother: is the child's date wrong, the mother's, or the link? In 317 impossible pairs the link was wrong in half, the parent's date in two thirds, and the child's date in one third. Often more than one of them was wrong. An early clean-up took out birth dates that were right, and the wrong parents stayed for weeks.
 *Check:* list all the facts that clash. Test the link first. Change only what an entry contradicts.
 
 **A baptism is not a birthday, and "before 1700" is not 1700.** 40 of 373 date errors were a baptism entered as a birth. The birth often stands in the same entry, a week or two earlier, and nobody had copied it.
@@ -123,6 +141,12 @@ In 755 cases where a look-alike was ruled out, the reason was another husband or
 
 **The old value lives on.** After one round of corrections we searched 171 files that mention the same people. The wrong readings still stood in a guide, a chart and a summary.
 *Check:* search for the old value everywhere: notes, second entries of the same person, other files, websites.
+
+**So does the old date, on another card of the same name.** In one week we corrected 312 dates. For 137 of them a card with the same name still had the old date, and 118 of those had to change too.
+*Check:* after every corrected date, look for the old one under that name.
+
+**The note was right, and the date stayed.** A search had shown that the register has no baptism on the day we gave for a direct ancestor. That went into the title of a source. Our charts and public copies went on showing the day.
+*Check:* change the date in the same step, or put it on hold. `archivist tree-check your-tree.ged --only given-up-date` lists the ones somebody forgot.
 
 **A burial went to the uncle.** The entry names the wife of the dead man, and she was married to the nephew.
 *Check:* match a burial by husband or wife and village, not by name.
@@ -140,6 +164,18 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **A new fact can make somebody public.** We added a death date to one old entry. The next public file had one person more, because the rule for living people now let that entry through. It was right in this case.
 *Check:* before each upload list who is new, and look at them.
 
+**The public copy lost its sources.** A program makes our public file and leaves out what is private. For 1,393 facts it had left out the source as well. We saw it only when we counted. 882 have their source back.
+*Check:* count the facts with a source, before and after.
+
+**A careful rule can cut a family apart.** The same program left out people without any date, because they might be alive. In families of the 1600s and 1700s that took away the parents. 629 people lost theirs.
+*Check:* list the families without parents. If a child was baptized in 1720, the parents aren't alive.
+
+**Dead for 300 years, and shown as living.** One website takes everyone without a birth or death date for living and hides them. In one upload that hid 86 people who had only a baptism.
+*Check:* after the upload look at who is shown as living.
+
+**The tree was new, the welcome text wasn't.** One site keeps an introduction beside the tree. It still gave an old number of people, and claims that we had withdrawn since.
+*Check:* read everything on the site that isn't the tree: title, description, welcome text, captions.
+
 **Hiding a warning is not fixing it.** 2,350 warnings on one website went down to zero in two days. 719 of them were only hidden. The next day we found nine real mistakes in the same trees.
 *Check:* give two numbers, open and hidden, and a reason for every hidden one.
 
@@ -149,16 +185,22 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 ## Working with AI helpers
 
 **The report never came.** A usage limit stopped 41 of 393 helpers, and not one of them delivered its report. 171 of 4,702 tasks had to be closed by somebody else, and for 30 of them nothing had been saved.
-*Check:* create the findings file before the first search, and add each result when you see it.
+*Check:* create the findings file before the first search, and add each result when you see it. Note a planned run with `archivist task expect`. Then `archivist steward audit` tells you when its result is missing.
+
+**The run that was planned and never came.** Two second readings were approved and planned. Both ended at once, because the week's allowance was used up. Four days later nobody had noticed.
+*Check:* write down what should arrive and when. Look at that list first when you start.
 
 **A short file may be a broken file.** A cloud folder handed over an empty file without any error. A helper saved it back. Three shared files were lost, and nobody noticed for four days.
 *Check:* compare the size of what you read with the size on the disk before you write.
 
-**"All checks passed" proves little.** One tree had no conflict left in its checks. The reading that came after corrected 373 dates and 276 parent links. Almost half of the wrong parents break no rule that a program can see.
+**"All checks passed" proves little.** One tree had no conflict left in its checks. The reading that came after changed or added 373 dates and changed 276 parent links. Almost half of the wrong parents break no rule that a program can see.
 *Check:* say what you tested and what the test cannot see. Don't write "verified" because a program is silent.
 
 **Every new sentence can be wrong.** Ten rounds of review of one large clean-up found 97 errors. About four in five were sentences in notes and reports, not links in the tree.
 *Check:* put each sentence next to its record, and delete the ones you can't point to.
+
+**The writer doesn't see it.** Seven large changes were checked by somebody who hadn't written them, before they went in. Of about 950 joined double entries only 2 were wrong. But all seven had wrong or doubtful sentences in their notes. The largest had 40 errors in the first round and 12 in the second, some of them made by the corrections.
+*Check:* let somebody else compare every new line with its source, and once more after each correction.
 
 **The same model twice is one opinion.** So are two models that saw the same hint. A newer or more expensive model was not always right either: where other entries could decide, a newer reading won one case in five.
 *Check:* look for another record, not for another vote.
@@ -167,13 +209,13 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 
 The cheap steps come first. In our logs a baptism (of the person, a brother, a sister or a child) settled about one question in five, and a wedding one in six.
 
-1. **What you already hold.** Your own pictures, notes and list of empty searches. One missing wedding of 1664 lay in our own files.
+1. **What is there already.** Your own pictures, notes and list of empty searches, in every folder. One missing wedding of 1664 lay in our own files. `archivist held CODE PAGE` looks in all your picture folders and says where it looked. Then look for a volunteer's index of the parish.
 2. **The page you are citing.** Open it again at full size, with the entries around it and the next page.
-3. **The person's own wedding.** It often names both sets of parents, the hamlet and an earlier spouse. Try the bride's parish first.
-4. **The baptisms of all the children.** In the parishes we worked in they often name the four grandparents from about 1750 on.
+3. **The person's own weddings, all of them,** and the later weddings of the widow or widower. They often name both sets of parents, the hamlet and an earlier spouse. The third wedding of one widower named the parents of his first wife. Try the bride's parish first. `archivist before search` lists such acts when you give it `--gedcom TREE` and the ID of the person.
+4. **The baptisms of all the children.** In the parishes we worked in almost all of them name the four grandparents from about 1770 on, and some parishes began around 1730.
 5. **The baptism of everyone with that name.** Then the burials of children.
 6. **The burials,** also of the husband or wife.
-7. **The whole small book, page by page.** Sort the families by parents and hamlet, not by surname.
+7. **The whole small book, page by page.** Sort the families by parents and hamlet, not by surname. Write one line for every act (`archivist acts new CODE`). Then `archivist acts match --gedcom TREE` compares them all with the tree ([how often it was right](HANDWRITING_STEP_BY_STEP.md#the-list-of-a-book)).
 8. **The next parish.** The hamlet may have belonged to it.
 9. **Nicknames, trades and godparents,** as a way to the next record.
 10. **Marriage licenses, wills, land and notary books.** They are slow, but some are older than the church books. Read the document, not the catalog's summary.

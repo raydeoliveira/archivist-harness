@@ -9,7 +9,8 @@ Reading the same ink again and again brings new guesses, not new facts. So:
 - Only another record settles a passage (`settle`), never another reader.
 - A closed passage opens again for a newer, stronger model (frontier_advance), or for a picture in which the same word is
   wider in pixels (better_capture).
-- A blind reader gets the place on the page and nothing else (`blind-packet`).
+- A blind reader gets the place on the page and nothing else (`blind-packet`). Who knew the answer confirms nothing:
+  such a reading is kept in `informed_readings` and never counts. Nor may the name of a passage hold a word of its reading.
 """
 from __future__ import annotations
 
@@ -20,11 +21,15 @@ from pathlib import Path
 import re
 import secrets
 import sys
-from typing import Any
+from typing import Any, Iterable
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
+import book_years as by  # noqa: E402
+import gedcom_model as gm  # noqa: E402
 import harness_io as hio  # noqa: E402
+import sample_text as sx  # noqa: E402
+import vault_lookup as vl  # noqa: E402
 
 ALLOWED_ANCHOR_CLASSES = (
     "Class_H",       # External primary witness (deed, will, university matrix, probate)
@@ -37,6 +42,7 @@ ALLOWED_ANCHOR_CLASSES = (
 ALLOWED_UNFREEZE_GATES = ("frontier_advance", "better_capture", "external_evidence")
 
 STRONG_TIER = "tier_1_sota_paleography"
+NOT_SAID = "not said"
 OPEN = "needs_second_frontier"
 CLOSED = {
     "frozen": "two model families read it differently",
@@ -64,9 +70,9 @@ def classify_model(model_id: str) -> tuple[str, str, int]:
             return f"htr-{htr}", "htr_unadjudicated", 0
 
     # Family assignment
-    if "gemini" in low:
+    if "gemini" in low or low == "google":
         family = "google-gemini-frontier"
-    elif any(word in low for word in ("claude", "fable", "opus", "sonnet", "haiku")):
+    elif any(word in low for word in ("claude", "fable", "opus", "sonnet", "haiku", "anthropic")):
         family = "anthropic-claude-frontier"
     elif "gpt" in low or "o3" in low or "o4" in low or "openai" in low:
         family = "openai-gpt-frontier"
@@ -199,6 +205,36 @@ def neutral_scope(span: dict[str, Any]) -> str:
     return " ".join(kept) if any(word in _PLACE_WORDS and len(word) > 3 for word in kept) else "the whole picture"
 
 
+_KINDS = frozenset(
+    "name surname father mother parents child son daughter groom bride husband wife widow witness godfather godmother priest date year month day age village parish "
+    "baptism burial death marriage wedding birth will deed tax roll note text signature span passage reading nome apelido pai mae filho filha noivo noiva marido mulher "
+    "testemunha padrinho madrinha padre data anno ano mes dia idade lugar freguesia baptismo batismo obito casamento nascimento testamento assento assinatura termo".split()
+)
+_NOT_TELLING = {gm.fold_word(word) for word in _PLACE_WORDS | _KINDS} | gm.PARTICLES
+_YEAR = r"(?<!\d)(?:1[3-9]\d\d|20[0-4]\d)(?!\d)"
+
+
+def telling_word(name: str, readings: Iterable[str], known: Iterable[str] = ()) -> str:
+    """The first word or year in the name of a passage that also stands in a reading, or "".
+
+    `known` is what every reader may know: the book and the page. A name in it gives nothing away.
+    """
+    def words(texts: Iterable[str]) -> set[str]:
+        plain = re.sub(r"[\[\]]", "", " ".join(texts))
+        return {gm.fold_word(word) for word in re.findall(r"[^\W\d_]{3,}", plain)} | set(re.findall(_YEAR, plain)) | {str(year) for year in by.years_in(plain)}
+
+    secret = words(readings) - words(known) - _NOT_TELLING
+    return next((word for word in re.findall(rf"[^\W\d_]{{3,}}|{_YEAR}", name) if word in secret or gm.fold_word(word) in secret), "")
+
+
+def neutral_name(source_id: str, image_id: str, field_scope: str) -> str:
+    """A name for a passage that tells only book, page and place."""
+    page = [f"{kind}-{number}{side}" for kind, number, side in sorted(vl.page_names(image_id, bare=False))[:1]]
+    place = neutral_scope({"field_scope": field_scope}).replace("[MASKED]", " ").split()
+    place = [secrets.token_hex(2)] if place == ["the", "whole", "picture"] else place
+    return "-".join([re.sub(r"[/\s]+", "-", vl.first_code(source_id)) or "passage", *page, *place])
+
+
 _READER_TALK = frozenset(
     "claude chatgpt gpt gemini fable opus sonnet haiku neon flash llm ai htr ocr model models reader readers reading readings read pass passes "
     "opinion opinions consensus frontier family families tier blind high medium low confidence independent independently first second third two "
@@ -264,7 +300,11 @@ def check_preflight(
                 "tier": tier,
                 "closed_on_this_picture": closed,
             }
-        return {"eligible": True, "reason": "New span eligible for initial Tier-1 reading.", "family": family, "tier": tier, "rank": rank}
+        known = any(image_sha256 in picture_hashes(s) for s in ledger["spans"])
+        nothing = "" if known else (
+            " The ledger knows neither this name nor this picture, so nothing was compared. `archivist before read` also finds the same page under another picture."
+        )
+        return {"eligible": True, "reason": f"New span eligible for initial Tier-1 reading.{nothing}", "family": family, "tier": tier, "rank": rank}
 
     status = span.get("status", OPEN)
     if status in CLOSED:
@@ -298,6 +338,62 @@ def check_preflight(
     return {"eligible": True, "reason": "Eligible for clean Tier-1 reading.", "family": family, "tier": tier, "rank": rank, "status": status}
 
 
+def _outside_the_book(vault: Path, reading: str, why: str, *written: str) -> dict[str, Any] | None:
+    """A year outside the years of the book is refused, unless the reader says why it stands in the act."""
+    book = by.of_book(vault, *written)
+    years = book.misfits(reading) if book else []
+    if not years:
+        return None
+    if not why.strip():
+        raise ValueError(
+            f"{book} You read {' and '.join(map(str, years))}, so the year is misread or the page belongs to another book. Read the year again, letter by letter, and "
+            "compare it with the acts before and after. If the act itself names an older year, send the same command again with --outside-the-book \"WHY THIS YEAR STANDS THERE\"."
+        )
+    return {"years": years, "book_covers": [book.first, book.last], "why": why.strip()}
+
+
+def _in_vault(vault: Path) -> str:
+    return vl.vault_option(vault)
+
+
+def telling_name(span: dict[str, Any], *readings: str) -> str:
+    """The word in the name of a passage that stands in one of its readings, or ""."""
+    known = [str(span.get(key) or "") for key in ("source_id", "image_id", "master_path")]
+    return telling_word(str(span.get("span_id") or ""), [*readings, *(span.get("candidate_readings") or [])], known)
+
+
+def _refuse_a_telling_name(span: dict[str, Any], new: bool, *readings: str, knew_the_answer: str) -> None:
+    """Who sees the name `silva-1761` knows the answer before the first look at the picture."""
+    word = telling_name(span, *readings)
+    if word and new:
+        raise ValueError(
+            f"The name of the passage holds \"{word}\", a word of the reading, so the next reader would know the answer before looking. Name only the place on the page. "
+            f"Send the same command again with --span-id {hio.quoted(neutral_name(span['source_id'], span['image_id'], span['field_scope']))}"
+        )
+    if word and not knew_the_answer:
+        raise ValueError(
+            f"The name of this passage holds \"{word}\", a word of a reading. Whoever saw the name knew the answer, and such a reading confirms nothing. Send the same command again with "
+            "--knew-the-answer yes. Write no only when the reader got nothing but the picture and the request of a blind packet."
+        )
+
+
+def _notes(vault: Path, attempt: dict[str, Any], span_id: str) -> list[str]:
+    """What the caller should know about a reading that was kept."""
+    out, asked_for = [], attempt.get("asked_for", "")
+    if asked_for and asked_for.lower() != attempt["model_id"].lower():
+        out.append(f"You asked {asked_for}, but {attempt['model_id']} answered. The reading is kept under the model that answered.")
+    if attempt["tier"] != STRONG_TIER:
+        out.append("Logged outside Tier-1 adjudication (weighed_in_adjudication=false).")
+    elif attempt["knew_the_answer"] == "yes":
+        out.append(
+            "Kept, but not counted: who knew the answer confirms nothing. For a reading that counts, prepare the request for a reader who knows nothing: "
+            f"archivist paleo blind-packet{_in_vault(vault)} --span-id {hio.quoted(span_id)} --for-family FAMILY"
+        )
+    elif attempt["knew_the_answer"] == NOT_SAID:
+        out.append("You did not say whether the reader knew the expected name or year. Add --knew-the-answer yes or no next time: a reader who knew it confirms nothing.")
+    return out
+
+
 def record_attempt(
     vault: Path,
     *,
@@ -314,8 +410,25 @@ def record_attempt(
     could_also_be: str = "",
     field_scope: str = "",
     master_path: str = "",
+    outside_the_book: str = "",
+    knew_the_answer: str = "",
+    answered_by: str = "",
 ) -> dict[str, Any]:
-    """Log one reading. The number in `confidence_score` is optional: such numbers stood at 0.9 on wrong years. Name the second candidate instead."""
+    """Log one reading. The number in `confidence_score` is optional: such numbers stood at 0.9 on wrong years. Name the second candidate instead.
+
+    `outside_the_book`: why a year stands in the act that the years of the book do not cover.
+    `knew_the_answer`: "yes" when the reader had seen an earlier reading, the tree or the expected name or year.
+    `answered_by`: the model that the record of the run names. It counts instead of `model_id`, the model that was asked.
+    """
+    if knew_the_answer not in {"", "yes", "no"}:
+        raise ValueError(
+            "--knew-the-answer takes yes or no. Write yes when the reader had seen an earlier reading, the tree, an index or the expected name or year. "
+            "The reading is kept, but it does not count as a second reader. Otherwise write no."
+        )
+    sx.refuse(
+        span_id=span_id, source_id=source_id, image_id=image_id, model_id=model_id, reading=reading, confidence_rationale=confidence_rationale,
+        could_also_be=could_also_be, field_scope=field_scope, answered_by=answered_by, **({"outside_the_book": outside_the_book} if outside_the_book else {}),
+    )
     image_sha256 = _full_sha(image_sha256)
     if confidence_level not in {"high", "medium", "low"}:
         raise ValueError("confidence_level must be one of: high, medium, low")
@@ -324,14 +437,16 @@ def record_attempt(
     if not any(k in (technique or "").lower() for k in ("crop", "clahe", "3x", "6x", "allograph", "folio")):
         raise ValueError("technique must explicitly document cropped/3x/allograph paleographic method")
 
+    model_id, asked_for = answered_by.strip() or model_id, model_id if answered_by.strip() else ""
     family, tier, rank = classify_model(model_id)
     path = ledger_path(vault)
 
     with hio.file_lock(path):
         ledger = load_ledger(vault)
         span = _find_span(ledger, span_id)
-        closed_here = closed_on_picture(ledger, image_sha256) if span is None else []
-        if span is None:
+        new = span is None
+        closed_here = closed_on_picture(ledger, image_sha256) if new else []
+        if new:
             span = {
                 "span_id": span_id,
                 "source_id": source_id,
@@ -349,6 +464,9 @@ def record_attempt(
 
         if span.get("status") in CLOSED:
             raise PermissionError(f"Span {span_id} is {span['status']}; run unfreeze with valid gate first.")
+        _refuse_a_telling_name(span, new, reading, could_also_be, knew_the_answer=knew_the_answer)
+        places = (source_id, image_id, master_path, *(str(span.get(key) or "") for key in ("source_id", "image_id", "master_path")), span_id)
+        outside = _outside_the_book(vault, reading, outside_the_book, *places)
 
         attempt = {
             "model_id": model_id,
@@ -363,14 +481,20 @@ def record_attempt(
             "could_also_be": could_also_be.strip(),
             "confidence_rationale": confidence_rationale.strip(),
             "extracted_at_utc": hio.utc_stamp(),
-            "weighed_in_adjudication": tier == STRONG_TIER,
+            "knew_the_answer": knew_the_answer or NOT_SAID,
+            "weighed_in_adjudication": tier == STRONG_TIER and knew_the_answer != "yes",
         }
+        if asked_for:
+            attempt["asked_for"] = asked_for
+        if outside:
+            attempt["outside_the_book"] = outside
+        notes = _notes(vault, attempt, span_id)
 
-        if tier != STRONG_TIER:
-            span.setdefault("sub_frontier_notes", []).append(attempt)
+        if not attempt["weighed_in_adjudication"]:
+            span.setdefault("sub_frontier_notes" if tier != STRONG_TIER else "informed_readings", []).append(attempt)
             _recompute_counts(ledger)
             hio.write_json_atomic(path, ledger)
-            return {"span": span, "note": "Logged outside Tier-1 adjudication (weighed_in_adjudication=false)."}
+            return {"span": span, "note": " ".join(notes)}
 
         if _read_on(readings_that_count(span, family, model_id), image_sha256):
             raise PermissionError(f"Family {family} already recorded a pass on SHA-256 {image_sha256[:12]}.")
@@ -402,12 +526,23 @@ def record_attempt(
         _recompute_counts(ledger)
         hio.write_json_atomic(path, ledger)
         if closed_here:
-            return {"span": span, "note": f"This picture also holds closed passages: {', '.join(closed_here)}. If yours is one of them, this reading does not count."}
-        return {"span": span}
+            notes.append(f"This picture also holds closed passages: {', '.join(closed_here)}. If yours is one of them, this reading does not count.")
+        return {"span": span, "note": " ".join(notes)} if notes else {"span": span}
+
+
+def _record_command(vault: Path, span: dict[str, Any], image_sha256: str) -> str:
+    """The command that logs the answer to a blind packet."""
+    return (
+        f"archivist paleo record-attempt{_in_vault(vault)} --span-id {hio.quoted(span['span_id'])} --source-id {hio.quoted(str(span.get('source_id') or 'CODE'))} "
+        f"--image-id {hio.quoted(str(span.get('image_id') or 'folio'))} --image-sha256 {image_sha256} --model-id MODEL --answered-by MODEL --knew-the-answer YES-OR-NO "
+        "--reading TEXT --technique '3x crop' --confidence-level medium --confidence-rationale TEXT --could-also-be TEXT"
+    )
 
 
 def generate_blind_packet(vault: Path, *, span_id: str, for_family: str) -> dict[str, Any]:
     """A request for a second reader. Only `neutral_prompt` and the picture under the name `send_as` may be sent."""
+    sx.refuse(span_id=span_id, for_family=for_family)
+    for_family = classify_model(for_family)[0]  # also when somebody writes `claude` or the name of a model
     ledger = load_ledger(vault)
     span = _find_span(ledger, span_id)
     if span is None:
@@ -429,6 +564,7 @@ def generate_blind_packet(vault: Path, *, span_id: str, for_family: str) -> dict
         ),
         "send_as": f"passage-{secrets.token_hex(4)}.png",
         "keep_to_yourself": "Send only neutral_prompt and the picture, saved under the name in send_as. Every other field gives something away.",
+        "record_with": _record_command(vault, span, current),
         "span_id": span_id,
         "for_family": for_family,
         "source_id": span.get("source_id", ""),
@@ -444,6 +580,7 @@ def settle_by_anchor(vault: Path, *, span_id: str, anchor_class: str, reading: s
     """Close a passage with another record. The agreement of a second reader is refused as proof."""
     if anchor_class not in ALLOWED_ANCHOR_CLASSES:
         raise ValueError(f"anchor_class must be one of {ALLOWED_ANCHOR_CLASSES}")
+    sx.refuse(span_id=span_id, reading=reading, source_ref=source_ref, notes=notes)
     if not reading.strip():
         raise ValueError("Give the reading that the other record settles.")
     if not names_a_record(source_ref):
@@ -481,6 +618,7 @@ def unfreeze_span(
     """Open a closed passage for one more reading. Its earlier status and resolution stay in the history."""
     if gate not in ALLOWED_UNFREEZE_GATES:
         raise ValueError(f"gate must be one of {ALLOWED_UNFREEZE_GATES}")
+    sx.refuse(span_id=span_id, justification=justification or "")
     if len((justification or "").strip()) < 10:
         raise ValueError("Provide a concrete justification explaining benchmark/capture/external grounds.")
     if gate == "external_evidence":
@@ -534,6 +672,8 @@ def audit_drift(vault: Path) -> dict[str, Any]:
             issues.append({"span_id": sid, "issue": "missing source_id"})
         if status == "settled_by_anchor" and not names_a_record(str((sp.get("anchor_resolution") or {}).get("source_ref", ""))):
             issues.append({"span_id": sid, "issue": "called settled, but the proof is only another reader; it needs another record"})
+        if len(strong_attempts(sp)) > 1 and (word := telling_name(sp)):
+            issues.append({"span_id": sid, "issue": f"the name holds \"{word}\", a word of the reading; a second reader who saw it was not blind"})
         if status == OPEN:
             tried = {a.get("family") for a in sp.get("frontier_attempts", []) if a.get("tier") == STRONG_TIER}
             for fam in families:
@@ -549,7 +689,7 @@ def audit_drift(vault: Path) -> dict[str, Any]:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="archivist paleo", description="Disputed readings: who has read a passage, and whether it is closed (--vault PATH accepted anywhere).")
+    p = hio.Parser(prog="archivist paleo", description="Disputed readings: who has read a passage, and whether it is closed (--vault PATH accepted anywhere).")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     ck = sub.add_parser("check")
@@ -574,6 +714,9 @@ def _build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--confidence-score", type=float, help="Optional number from 0 to 1. It proves nothing.")
     rec.add_argument("--field-scope", default="")
     rec.add_argument("--master-path", default="")
+    rec.add_argument("--outside-the-book", default="", metavar="TEXT", help="Why the act names a year that the book does not cover. Needed only when the program asks.")
+    rec.add_argument("--knew-the-answer", default="", metavar="YES-OR-NO", help="yes: the reader had seen an earlier reading, the tree, an index or the expected name or year. Kept, but never counted as a second reader.")
+    rec.add_argument("--answered-by", default="", metavar="MODEL", help="The model that the record of the run names, when you asked another reader. It may differ from the model you asked. Write unknown if the record does not say.")
 
     bp = sub.add_parser("blind-packet")
     bp.add_argument("--span-id", required=True)
@@ -640,6 +783,9 @@ def main(argv: list[str] | None = None) -> int:
             could_also_be=args.could_also_be,
             field_scope=args.field_scope,
             master_path=args.master_path,
+            outside_the_book=args.outside_the_book,
+            knew_the_answer=args.knew_the_answer.strip().lower(),
+            answered_by=args.answered_by,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0

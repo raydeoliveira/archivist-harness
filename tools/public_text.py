@@ -9,23 +9,28 @@ Pure Python 3 standard library only. Zero network calls.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import html
 from pathlib import Path
 import re
 import sys
 from typing import Any, Iterator
+import unicodedata
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import harness_io as hio  # noqa: E402
 
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+EMAIL_RE = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE_RE = re.compile(
-    r"(?:\+\d{1,3}[-.\s]?)?\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b(?!-\d)"  # 555 123 4567, not the book number 978-972-8567-12-3
-    r"|(?<![\w+/.-])\+[1-9](?:[\s.\-()]{0,2}\d){7,14}\b"  # +351 and 8 to 15 digits in groups of any size
-    r"|(?<![\w+/.-])00[1-9]\d{0,2}(?:[\s.\-]?\(0\))?(?:[\s.\-]?[1-9]\d{0,8}(?!\d)){1,6}"  # 00351 912 345 678, not the pictures 0012 0013
+    r"(?:\+\d{1,3}[-.\s]?)?\(?\b\d{3}(?:\)[-.\s]?|[-.\s])\d{3}[-.\s]\d{4}\b(?!-\d)"  # 555 123 4567, not the book number 978-972-8567-12-3
+    r"|(?<![\w+/.-])(?:\+|00(?:(?<![:,]00)[\s.\-])?)[1-9](?:[\s.\-()]{0,2}\d){7,14}\b"  # after + or 00 at least 8 digits, so the film 008123401 is none
+    r"|\b(?i:tel|telef\w*|telem[oó]vel|telephone|phone|mobile|fax|whatsapp)\b[^\d\n]{0,20}?\(?\d(?:[ .\-()]{0,2}\d){7,13}\b"  # tel. 912 345 678
 )
-_PHONE_DIGITS = 9  # fewer are a picture number or a year
-_FILM_BEFORE = re.compile(r"\b(?:(?:micro)?film(?:s|e|es)?|DGS|image group|rolo)\b[\s:#]*(?:(?:no|nr|number)\b\.?|n\.?[ºo°])?[\s:#]*$", re.IGNORECASE)  # FamilySearch film 008185753
+_PHONE_DIGITS = 9  # fewer, without the word telephone, are a picture number or a year
+_YEAR = re.compile(r"1[3-9]\d\d|20[0-4]\d")
+_FILM_BEFORE = re.compile(  # films 008123401 12-40 and
+    r"\b(?:(?:micro)?film(?:s|e|es)?|DGS|image group|rolo|FamilySearch)\b(?:[\s\d.,:;#()/&+ºo°–-]|\b(?:and|e|or|ou|y|numbers?|no|nr|n|images?|imagens?|pictures?)\b)*$", re.IGNORECASE,
+)
 PRIVATE_PATTERNS_FILE = "living_shield_patterns.json"
 
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -46,6 +51,12 @@ _HOLE = re.compile(
     r"(?: (?:and|or|e|ou|of|across|with|com|in|em|on|at)\b|\s*[,.;:)]|\s*$)",
     re.IGNORECASE | re.MULTILINE,
 )
+# A remark beside the place: "Vila Nova, mas moradora no Moinho" (but living at the mill). "mas de" is a farm in the south of France.
+_REMARK = re.compile(
+    r"\b(?:morador(?:a|as|es)?|mora(?:va|vam)|fo(?:i|ram)|casou|nasceu|faleceu|expost[oa]|ficha\d*|vecin[oa]s?|residentes?|demeurant|wohnhaft"
+    r"|but|living|lived|moved|went|married|unknown|probably|perhaps)\b|(?-i:\bmas (?!d))|[?=]|-{2,}|\.{3}",
+    re.IGNORECASE,
+)
 
 _BIRTH_IN_TEXT = re.compile(
     r"(?:\b(?:born|birth|bapti[sz]ed|nascid[oa]s?|nasceu|nascimento|bati[sz]ad[oa]s?|bapti[sz]ad[oa]s?|naci[oó]|nacid[oa]s?|née?)\b|\bb\.)"
@@ -63,9 +74,10 @@ class Leak:
 
 def leaks(text: str, *, where: str = "", patterns: "PrivatePatterns | None" = None) -> Iterator[Leak]:
     """Every place in `text` that should not be public."""
+    text = html.unescape(text)  # a web page writes &nbsp; in a telephone number and &ccedil; in a name
     for kind, pattern in _PATTERNS:
         for match in pattern.finditer(text):
-            if pattern is PHONE_RE and (sum(c.isdigit() for c in match[0]) < _PHONE_DIGITS or _is_film_number(text, match)):
+            if pattern is PHONE_RE and not _is_phone_number(text, match):
                 continue
             if not (patterns and patterns.allows(match[0])):
                 yield Leak(kind, match[0], where)
@@ -74,14 +86,27 @@ def leaks(text: str, *, where: str = "", patterns: "PrivatePatterns | None" = No
         yield from (Leak("private pattern", f"rule {number}", where) for number in patterns.hits(text))
 
 
-def _is_film_number(text: str, match: re.Match[str]) -> bool:
-    """A run of digits right after the word film or DGS."""
-    return match[0].isdigit() and bool(_FILM_BEFORE.search(text[max(0, match.start() - 30):match.start()]))
+def _is_phone_number(text: str, match: re.Match[str]) -> bool:
+    """Not pictures (0012 0013), a picture and its years (0012 1722-1730), or a film and its pictures (film 008123401 12-40)."""
+    first, *rest = groups = re.findall(r"\d+", match[0])
+    short = sum(map(len, rest)) < _PHONE_DIGITS
+    if first.startswith("00") and rest and rest[0].startswith("0") and len(rest[0]) == len(first) and (short or len({*map(len, groups)}) == 1):
+        return False
+    if all(_YEAR.fullmatch(group) for group in (rest if re.fullmatch(r"00\d\d", first) else groups)):
+        return False
+    if short and re.fullmatch(r"00\d{7}", first) and _FILM_BEFORE.search(text[max(0, match.start() - 120):match.start()]):
+        return False
+    return sum(map(len, groups)) >= _PHONE_DIGITS or match[0][0].isalpha()
 
 
 def holes(text: str) -> list[str]:
     """Pieces of sentences from which a name was removed."""
     return [text[max(0, m.start() - 20):m.end() + 20].replace("\n", " ").strip() for m in _HOLE.finditer(text)]
+
+
+def remark_in_place(place: str) -> bool:
+    """True when the field for a place says more than the place."""
+    return bool(_REMARK.search(place))
 
 
 def births_since(text: str, year: int) -> list[str]:
@@ -97,15 +122,23 @@ class PrivatePatterns:
         self.allowed = [_compiled(p) for p in allowed]
 
     def allows(self, text: str) -> bool:
-        return any(p.search(text) for p in self.allowed)
+        forms = {text, _as_read(text)}
+        return any(p.search(form) for p in self.allowed for form in forms)
 
     def hits(self, text: str) -> list[int]:
-        return [number for number, p in enumerate(self.forbidden, 1) if p.search(text)]
+        forms = {text, _as_read(text)}
+        return [number for number, p in enumerate(self.forbidden, 1) if any(p.search(form) for form in forms)]
+
+
+def _as_read(text: str) -> str:
+    """The text as a reader sees it. A name can stand on two lines, as `Graça /Cotovia/`, between HTML tags, or with ç as two characters."""
+    text = re.sub(r"<[^<>]*>|(?<!\w)/|/(?!\w)", " ", html.unescape(html.unescape(text)))
+    return " ".join(unicodedata.normalize("NFC", text).split())
 
 
 def _compiled(pattern: str) -> re.Pattern[str]:
     try:
-        return re.compile(pattern, re.IGNORECASE)
+        return re.compile(unicodedata.normalize("NFC", pattern), re.IGNORECASE)
     except re.error as exc:
         raise ValueError(f"A pattern in {PRIVATE_PATTERNS_FILE} is not a valid regular expression: {exc}") from exc
 
@@ -115,7 +148,7 @@ def read_private_patterns(path: Path) -> PrivatePatterns | None:
     data: Any = hio.read_json(path)
     if data is None:
         return None
-    lists = [data.get(k, []) if isinstance(data, dict) else None for k in ("forbidden_patterns", "allowed_patterns")]
+    lists = [data.get("forbidden_patterns"), data.get("allowed_patterns", [])] if isinstance(data, dict) else [None]
     if not all(isinstance(x, list) and all(isinstance(p, str) and p.strip() for p in x) for x in lists):
         raise ValueError(f"{path} needs the lists forbidden_patterns and allowed_patterns, each with non-empty text.")
     return PrivatePatterns(*lists)

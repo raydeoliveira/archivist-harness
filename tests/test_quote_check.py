@@ -47,6 +47,10 @@ class CompareTests(unittest.TestCase):
         text = "He wrote \"uma casa\", “duas casas”, «tres casas» and „quatro casas“, but not \"casa\". Again \"uma casa\"."
         self.assertEqual(qc.quotations(text), ["uma casa", "duas casas", "tres casas", "quatro casas"])
 
+    def test_a_quotation_may_run_over_a_line_break(self) -> None:
+        self.assertEqual(qc.quotations("It says \"Rosa f.a\nde Thomé\" and\n\"Ivo Melro\".\n\nA stray \" mark.\n\n\"Zita Melra\""), ["Rosa f.a\nde Thomé", "Ivo Melro", "Zita Melra"])
+        self.assertTrue(qc.compare(PAGE, "nas-\nceo aos tres")["same"])
+
 
 class CommandTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -75,17 +79,42 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(json.loads(self.run_cli("--json", "--quote", "Thomé Papoila")[1])["differ"], 0)
 
     def test_nothing_to_compare_is_not_a_pass(self) -> None:
-        self.assertEqual(self.run_cli()[0], 2)
-        self.assertEqual(self.run_cli("--file", self.file("empty.md", "No quotation here."))[0], 2)
+        tree = self.file("tree.ged", "0 HEAD\n1 CHAR UTF-8\n0 @A@ INDI\n1 NAME Rosa /Papoila/\n1 NOTE No quotation\n0 TRLR\n")
+        picture = self.folder / "page.png"
+        picture.write_bytes(b"\x89PNG\r\n\x1a\n\xff")
+        for argv, why in (
+            ((), "There is no quotation"), (("--file", self.file("empty.md", "No quotation here.")), "There is no quotation"), (("--quote", "..."), "There is no quotation"),
+            (("--quote", "WORDS FROM THE ACT"), "still holds the sample text"), (("--file", str(self.folder / "nowhere.md")), "nowhere.md was not found"),
+            (("--file", tree, "--record", "@B@"), "has no person or family @B@"), (("--file", tree), "with --record"), (("--file", tree, "--record", "A"), "There is no quotation"),
+            (("--quote", "Thomé Papoila", "--page", str(self.folder / "no page.txt")), "no page.txt was not found"), (("--quote", "Thomé Papoila", "--page", str(picture)), "is a picture (PNG)"),
+            (("--quote", "Thomé Papoila", "--page", str(self.folder)), "is a folder"), (("--json", "--quote", "..."), "There is no quotation"),
+        ):
+            with self.subTest(argv):
+                code, out, err = self.run_cli(*argv)
+                self.assertEqual((code, out), (2, ""))
+                self.assertTrue(err.startswith("NOT DONE: Nothing was compared. "), err)
+                self.assertIn(why, err)
         self.file("typed page.txt", " \n")
         self.assertIn("holds no words", self.run_cli("--quote", "Thomé Papoila")[2])
+
+    def test_what_was_left_out_is_named(self) -> None:
+        notes = self.file("notes.md", "It says \"Rosa f.a de Thomé\".")
+        for argv, left in (
+            (("--quote", "...", "--quote", "Thomé Papoila"), "Not compared: 1 quotation without any word."), (("--file", notes, "--record", "@A@"), "Not compared: the notes of @A@."),
+            (("--file", self.file("broken.md", "It says \"Rosa f.a de Thomé\".\n\nAnd \"deixou testamento\n\nMore."),), "Not compared: 1 line with a single quotation mark."),
+        ):
+            with self.subTest(argv):
+                code, text, _ = self.run_cli(*argv)
+                self.assertEqual(code, 0)
+                self.assertIn(left, text)
+        self.assertNotIn("Not compared", self.run_cli("--file", notes)[1])
 
     def test_the_notes_of_one_person_in_a_tree(self) -> None:
         tree = self.file("tree.ged", "\n".join([
             "0 HEAD", "1 CHAR UTF-8", "0 @A@ INDI", "1 NAME Rosa /Papoila/", "1 NOTE The act: \"Rosa f.a de Thomé Papoila\"", "1 SOUR @S1@",
             "0 @S1@ SOUR", "1 TITL Baptisms", "1 TEXT It says \"foi baptizada pelo Padre Anselmo\"", "0 TRLR", "",
         ]))
-        code, text, _ = self.run_cli("--file", tree, "--record", "@A@")
+        code, text, _ = self.run_cli("--file", tree, "--record", "A")
         self.assertEqual(code, 1)
         self.assertIn("Quotations compared: 2. Different from the typed page: 1.", text)
         self.assertIn("--record", self.run_cli("--file", tree)[2])

@@ -113,7 +113,7 @@ class HarnessTestSuite(unittest.TestCase):
             sb = gh.stage_b_preflight(before_path=before, after_path=good_after, patch_out=patch)
             self.assertTrue(sb["pass"])
             restored = gh.reconstruct_before(good_after, patch)
-            self.assertEqual(restored.decode("utf-8"), b_txt)
+            self.assertEqual(restored, before.read_bytes())
 
             # Public privacy check blocks modern birth date and email
             pub = d / "pub.ged"
@@ -132,7 +132,7 @@ class HarnessTestSuite(unittest.TestCase):
             # Live lease cannot be reconciled expired
             with self.assertRaises(PermissionError):
                 rt.reconcile_expired(v, task_id=c1["task"]["task_id"], reconciler="steward", result="stale")
-            rt.release_task(v, task_id=c1["task"]["task_id"], token=c1["token"], result="done")
+            rt.release_task(v, task_id=c1["task"]["task_id"], token=c1["token"], outcome="changed", result="One birth date in the tree was corrected.")
             self.assertEqual(rt.get_status(v)["active"], [])
 
     def test_storage_bloat_audit_and_demo_eval(self):

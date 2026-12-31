@@ -10,6 +10,7 @@ Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from difflib import SequenceMatcher
@@ -19,7 +20,7 @@ from pathlib import Path
 import re
 import sys
 import unicodedata
-from typing import Iterator
+from typing import Iterable, Iterator
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
@@ -225,54 +226,58 @@ def _bare(text: str) -> str:
 _ABBREVIATIONS = {
     "antonio": "ant anto antt antto antonyo",
     "antonia": "anta antta",
-    "maria": "ma mara mra",
+    "maria": "ma mara mra marja",
     "manuel": "mel mnel manl manel mael manoel",
-    "joao": "j.o joam jono johao",
-    "jose": "j.e je joze jozeph joseph jph jos josef",
-    "francisco": "fro frco fran.co franco. fco franc fransisco",
-    "francisca": "frca fran.ca fca fransisca",
+    "joao": "j.o joam jono johao joa joan jeam",
+    "jose": "j.e je joze jozeph joseph jph jos josef josefe jusef jusepe juse jusep jusefe",
+    "francisco": "fro frco fran.co franco. fco franc fransisco franc.o",
+    "francisca": "frca fran.ca fca fransisca franc.a",
     "domingos": "d.os domos dgos domgos",
     "domingas": "d.as domas dgas domgas",
     "pedro": "p.o p.ro pero",
-    "sebastiao": "seb sebam sebao sebastiam",
-    "goncalo": "g.lo g.co gco glo gonco",
-    "jeronimo": "jmo jeromo jermo hieronimo hiermo",
+    "sebastiao": "seb sebam sebao sebastiam sbam sbao",
+    "goncalo": "g.lo g.co gco glo gonco g.o",
+    "jeronimo": "jmo jeromo jermo hieronimo hiermo jero jrmro",
     "jeronima": "jma jeroma jerma hieronima hierma",
     "lourenco": "l.co lourco loureco lourenso",
     "miguel": "mgel migl mig.el",
-    "margarida": "margda mgda marga",
-    "catarina": "c.na cata catna catherina catharina caterina",
+    "margarida": "margda mgda marga marda",
+    "madalena": "magdalena madanela magdanela madaglena madala mag.da",
+    "catarina": "c.na cata catna catherina catharina caterina cn.a chatarina chaterina",
     "isabel": "izel isel iz.el ysabel izabel isabela",
     "bernardo": "berndo bernado",
     "bernarda": "bernda",
     "barbara": "barb.a barbora",
     "custodio": "custo",
     "custodia": "custa",
-    "agostinho": "agost.o agto",
+    "agostinho": "agost.o agto ago",
     "alexandre": "alexe",
-    "afonso": "affo af.o",
+    "afonso": "affo af.o a.o",
     "andre": "and.e",
     "vicente": "vte victe",
     "joaquim": "joaqm joachim",
-    "joaquina": "joaqna",
-    "pascoal": "paschoal",
-    "pascoa": "paschoa",
-    "teresa": "tha thera thereza",
-    "brigida": "brizida brisida brisda",
+    "joaquina": "joaqna joachina",
+    "pascoal": "paschoal pasqual",
+    "pascoa": "paschoa pasqua",
+    "teresa": "tha thera thereza taresa tareja",
+    "brigida": "brizida brisida brisda briseda",
     "ines": "ignes ignez",
+    "bartolomeu": "bertolameu bertolameo bartolameu bartolameo bartolomeo",
+    "ursula": "ursela ursola",
+    "marcelina": "marsalina marcalina",
     "josefa": "josepha jozepha",
     "filipe": "felipe phelipe philippe felippe",
     "manuela": "manoela",
-    "caetano": "caietano caitano",
-    "caetana": "caietana caitana",
+    "caetano": "caietano caitano caet.o",
+    "caetana": "caietana caitana caet.a",
     "engracia": "ingracia emgracia",
     "belchior": "melchior",
     "gregorio": "grigorio",
     "diogo": "dgo",
     "mateus": "matheos",
-    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez",
-    "goncalves": "glz gllz glez gonz gonsz glvz gonces gonsalves gonzalves",
-    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs",
+    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez frez fres frs",
+    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves",
+    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs rods rodrs",
     "alves": "alz alvz alvs alvares alvrz alvarez alvez",
     "martins": "miz mrz martz mriz martinz",
     "pires": "piz pirz pz",
@@ -281,36 +286,59 @@ _ABBREVIATIONS = {
     "lopes": "lopz lpz",
     "gomes": "gomz goz gmz",
     "marques": "marqz marqs mqs",
-    "simoes": "simz simois simoens simoins smz",
-    "domingues": "domingz dmz dgz dom.es",
-    "dias": "diz",
+    "simoes": "simz simois simoens simoins smz simonis simoniis",
+    "domingues": "domingz dmz dgz dom.es d.es d.ez d.oz dominges",
+    "dias": "diz dis",
     "nunes": "nunz",
-    "mendes": "mendz",
+    "mendes": "mendz mdes",
     "antunes": "antz antunz",
     "henriques": "hrz henrz henriqz anriques",
     "esteves": "estez estevz est.es",
     "cardoso": "cardz card.o",
     "carvalho": "carvo carvlho",
-    "oliveira": "olivra oliva. oliv.a olvra oliv.ra",
-    "ferreira": "ferra frra ferr.a",
-    "silva": "s.a sva",
+    "carvalha": "carva",
+    "conceicao": "concam concao",
+    "oliveira": "olivra oliva. oliv.a olvra oliv.ra olra doliveira doliura",
+    "ferreira": "ferra frra ferr.a fr.a f.ra",
+    "silva": "s.a sva dasilva",
     "santos": "stos",
+    "santo": "sto",
     "ribeiro": "ribro",
     "ribeira": "ribra",
-    "teixeira": "teixra txra",
+    "teixeira": "teixra txra teixa texra",
     "almeida": "almda",
     "nogueira": "nogra",
     "loureiro": "lour.o lourro",
-    "fonseca": "fonsca",
+    "fonseca": "fonsca fonca",
+    "quaresma": "coresma",
     "figueiredo": "figdo",
+    "leonor": "lianor lionor leanor",
+    "beatriz": "brites britis briatis",
+    "cristovao": "xpao xpovao xptovao",
+    "gaspar": "g.ar gpar gasp.ar",
+    "cecilia": "sisilia sesilia cisilia cicilia cesilia",
+    "inacio": "inasio",
+    "apolonia": "polonia pelonia",
+    "filipa": "felipa",
+    "estevao": "stevao",
+    "nicolau": "nicolao niculao",
+    "batista": "bapta bauta bautista",
+    "jorge": "jorze jorse jorgue jorije gorge george",
+    "monteiro": "montro",
+    "monteira": "montra",
+    "cruz": "crux",
+    "sa": "saa",
+    "moco": "moso",
+    "velho": "v.o",
 }
 _EXPAND = {form: modern for modern, forms in _ABBREVIATIONS.items() for form in forms.split()}
 
 _SPELLING = tuple(
     (re.compile(pattern), repl)
     for pattern, repl in (
-        (r"ph", "f"), (r"th", "t"), (r"chr", "cr"), (r"y", "i"), (r"z", "s"), (r"mp(?=[tc])", "n"),
-        (r"([bcdfgklmnprst])\1", r"\1"), (r"(?<=[aeiourl])u(?=[aeio])", "v"), (r"gn", "n"), (r"[cp]t", "t"), (r"am$", "ao"),
+        (r"[pf]h", "f"), (r"th", "t"), (r"chr", "cr"), (r"y", "i"), (r"z", "s"), (r"mp(?=[tc])", "n"),
+        (r"^h", ""), (r"^i(?=[aeou]..)", "j"), (r"j(?=[^aeiou])", "i"), (r"^u(?=[aeiou])", "v"), (r"^v(?=[^aeiou])", "u"), (r"gu(?=[ao])", "g"), (r"qu(?=[ao])", "c"),
+        (r"([bcdfgklmnprst])\1", r"\1"), (r"(?:(?<=[aeiour])|(?<=.l))u(?=[aeio])", "v"), (r"gn", "n"), (r"[cp]t", "t"), (r"am$", "ao"),
         (r"(?<=[ao])ens$", "es"), (r"aes$", "ais"), (r"ea$", "eia"),
     )
 )
@@ -332,10 +360,10 @@ def _respell(word: str) -> str:
 @lru_cache(maxsize=65536)
 def fold_word(word: str) -> str:
     """One word in its comparison form: `M.el`, `Manoel` and `Manuel` give the same text."""
-    low = strip_accents(word).lower()
+    low = strip_accents(re.sub("(?<=.[^a])ã$", "ão", word.lower()))  # Simã is Simão, but Saã is Sá
     plain = low.replace(".", "")
     respelled = _respell(plain)
-    for form in (low, low.rstrip("."), plain, respelled):
+    for form in (low, low.rstrip("."), plain, plain.replace("u", "v"), respelled):
         if form in _EXPAND:
             return _respell(_EXPAND[form])
     return respelled
@@ -349,7 +377,7 @@ def _words(text: str) -> frozenset[str]:
 PARTICLES = _words("de da do das dos d e a o as os del della di la le y von van")
 TITLES = _words(
     "padre pe frei fr dom dona doutor dr dra alferes capitao cap sargento licenciado ldo bacharel reverendo revdo "
-    "senhor senhora sr sra snr mr mrs miss"
+    "senhor senhora sr sra snr mr mrs miss dor capam cappam captam cpam sargto lecenciado"
 )
 GENERATION_MARKS = _words("moco velho novo junior jr filho senior")
 UNKNOWN_NAME_WORDS = _words("unknown desconhecido desconhecida incognito incognita ignorado ignorada nn unnamed")
@@ -394,6 +422,7 @@ class NameKey:
 
 
 def _fold_words(text: str) -> list[str]:
+    text = unicodedata.normalize("NFC", text)  # some programs write ã as two signs
     text = re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
     text = re.sub(r"\b[dD]'", " ", text)
     return [fold_word(w) for w in _WORD.findall(text)]
@@ -427,9 +456,18 @@ def same_first_name(a: NameKey, b: NameKey) -> bool | None:
     return _found_in(a.first, (*b.words, *b.aside)) or _found_in(b.first, (*a.words, *a.aside))
 
 
+_SOUND = str.maketrans("eocb", "iusv")
+
+
+@lru_cache(maxsize=65536)
+def _sound(word: str) -> str:
+    """Letters that old hands used for each other become one: Felepa and Filipa, Conseisao and Conceicao, Bentura and Ventura."""
+    return re.sub(r"g(?=i)", "j", word.translate(_SOUND)).replace("ss", "s")
+
+
 @lru_cache(maxsize=65536)
 def alike(a: str, b: str) -> bool:
-    return a == b or (min(len(a), len(b)) >= 5 and SequenceMatcher(None, a, b).ratio() >= 0.85)
+    return a == b or (min(len(a), len(b)) >= 5 and (_sound(a) == _sound(b) or SequenceMatcher(None, a, b).ratio() >= 0.85))
 
 
 def _found_in(word: str, others: tuple[str, ...]) -> bool:
@@ -491,6 +529,7 @@ class Event:
     asserted: bool
     bare: bool = False  # only "DEAT Y" or "AFT 1990": no date with an end, no place, source or note
     held: DateValue | None = None  # a doubtful date that somebody put on hold
+    cited: tuple[str, ...] = ()  # what stands in its SOUR lines: links to source records, or a source in words
 
 
 @dataclass(slots=True)
@@ -509,6 +548,8 @@ class Person:
     fams: list[str] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    cited: tuple[str, ...] = ()  # as in Event, for the whole record
+    fields: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of names, places, causes and other short lines
     associated: bool = False
 
     @property
@@ -540,6 +581,9 @@ class Family:
     special_children: set[str] = field(default_factory=set)
     events: list[Event] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
+    cited: tuple[str, ...] = ()
+    fields: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def spouses(self) -> list[str]:
@@ -554,6 +598,7 @@ class Tree:
     people: dict[str, Person] = field(default_factory=dict)
     families: dict[str, Family] = field(default_factory=dict)
     sources: dict[str, str] = field(default_factory=dict)
+    empty_sources: set[str] = field(default_factory=set)  # records that say nothing about their book or page
     titles: dict[str, str] = field(default_factory=dict)
     notes: dict[str, str] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
@@ -561,6 +606,10 @@ class Tree:
 
     def names_of(self, *ids: str) -> str:
         return ", ".join(f"{i} {self.people[i].name}" if i in self.people else i for i in ids)
+
+    def names_a_source(self, item: Event | Person | Family) -> bool:
+        """A link to a source record that is missing or empty names nothing."""
+        return any(value in self.sources and value not in self.empty_sources if _POINTER.match(value) else True for value in item.cited)
 
     def natural_children(self, family: Family) -> list[str]:
         """Children by birth: links marked adopted, step, foster or disproven are left out."""
@@ -602,9 +651,63 @@ def decode_gedcom(raw: bytes) -> tuple[str, list[str]]:
     return raw.decode("cp1252", errors="replace"), ["The file is not UTF-8. It was read as Windows-1252; accents may be wrong."]
 
 
-def iter_records(text: str) -> Iterator[Node]:
+_LINK = re.compile(r"^@[A-Za-z0-9_][^@\s:!]*@$")
+_FAMILY_LINKS = frozenset({"FAMC", "FAMS", "HUSB", "WIFE", "CHIL"})
+_ONLY_ONCE = frozenset({"DATE", "PLAC"})
+_GOES_ON = frozenset({"CONC", "CONT"})
+_LINE_FAULTS = {  # what is wrong -> what to do
+    "No such record in the file": "Add the record, or take the link out.",
+    "DATE or PLAC twice in one event": "Programs read only one of them. Keep the right line, and put the other into a note.",
+    "Jump in the level numbers": "A line above it is missing, so programs lose this one. Put the missing line back, or correct the number.",
+    "One number for two records": "Many programs read only the first. Give one a new number, or join the two.",
+}
+
+
+class LineFaults:
+    """Faults in single lines. A place is a record, its tags and a target: no name, no date and no line number.
+
+    So a place can be shown to everybody, and it stays the same when other lines of the file change.
+    """
+
+    def __init__(self) -> None:
+        self.records: Counter[str] = Counter()
+        self.links: dict[tuple[str, str, bool], None] = {}
+        self.twice: dict[str, None] = {}
+        self.jumps: dict[str, None] = {}
+
+    def add(self, stack: list[Node], line: Node, level: int, highest: int) -> None:
+        """Look at one line, the lines that it stands below, and the highest level that it can have here."""
+        record, tags = stack[0], [node.tag for node in stack[1:]] + [line.tag]
+        place = " ".join([record.xref or record.tag, *tags])
+        if level > highest:
+            self.jumps[place] = None
+        if level == 2 and line.tag in _ONLY_ONCE and record.tag in ("INDI", "FAM") and tags[0][0] != "_" and stack[-1].get(line.tag):
+            self.twice[place] = None
+        target = line.value.strip()
+        if record.tag != "HEAD" and line.tag not in _GOES_ON and _LINK.match(target) and target != "@VOID@":
+            self.links[(place, target, level == 1 and line.tag in _FAMILY_LINKS)] = None
+
+    def places(self, *, family_links: bool = True) -> dict[str, list[str]]:
+        missing = [f"{place} {target}" for place, target, of_a_family in self.links if target not in self.records and (family_links or not of_a_family)]
+        repeated = [xref for xref, count in self.records.items() if count > 1]
+        return dict(zip(_LINE_FAULTS, (missing, [*self.twice], [*self.jumps], repeated)))
+
+    def texts(self) -> list[str]:
+        """One text for every place, without the links between people and families: `audit-gedcom` has its own list of them."""
+        return [f"{what}: {place}. {_LINE_FAULTS[what]}" for what, places in self.places(family_links=False).items() for place in places]
+
+    def summary(self) -> list[str]:
+        """One text for every kind of fault, with the first places."""
+        return [
+            f"{what}: {', '.join(places[:3])}{f' and {len(places) - 3} more' if len(places) > 3 else ''}. {_LINE_FAULTS[what]}"
+            for what, places in self.places().items() if places
+        ]
+
+
+def iter_records(text: str, faults: LineFaults | None = None) -> Iterator[Node]:
     """Yield one nested node for every level-0 record, with CONC and CONT already joined."""
     stack: list[Node] = []
+    last = 0
     for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         m = _LINE.match(line)
         if not m:
@@ -616,14 +719,21 @@ def iter_records(text: str) -> Iterator[Node]:
             if stack:
                 yield stack[0]
             stack = [Node(tag, value, m[2] or "")]
+            if faults and m[2]:
+                faults.records[m[2]] += 1
+            last = 0
             continue
         if not stack:
             continue
         del stack[max(1, level):]
-        if tag in ("CONC", "CONT"):
+        node = Node(tag, value, m[2] or "")
+        highest = last + 1 if tag in _GOES_ON else len(stack)  # some programs write CONC one level below CONT
+        last = level
+        if faults and (level > highest or value[:1] == "@" or tag in _ONLY_ONCE):
+            faults.add(stack, node, level, highest)
+        if tag in _GOES_ON:
             stack[-1].value += value if tag == "CONC" else "\n" + value
             continue
-        node = Node(tag, value, m[2] or "")
         stack[-1].kids.append(node)
         stack.append(node)
     if stack:
@@ -642,7 +752,8 @@ def _event(node: Node, owner: str, tree: Tree) -> Event:
     doubtful = node.first("_DISPUTED_DATE").strip()
     ends = parsed is not None and parsed.known and parsed.high < OPEN_HIGH
     bare = all(kid.tag == "_DISPUTED_DATE" or kid.tag == "DATE" and not ends for kid in node.kids)
-    return Event(tag, parsed, asserted, bare=bare, held=parse_date(doubtful) if doubtful and not raw else None)
+    return Event(tag, parsed, asserted, bare=bare, held=parse_date(doubtful) if doubtful and not raw else None,
+                 cited=_cited(node))
 
 
 _TEXT_TAGS = frozenset({"NOTE", "PAGE", "TEXT", "TITL", "ABBR"})
@@ -671,10 +782,32 @@ def _texts(node: Node, tree: Tree) -> list[str]:
     return out
 
 
-def _source_links(node: Node) -> list[str]:
-    out = [node.value.strip()] if node.tag == "SOUR" and _POINTER.match(node.value.strip()) else []
+_SAYS_WHAT_IT_IS = ("TITL", "ABBR", "AUTH", "PUBL", "TEXT", "NOTE", "REPO", "OBJE")
+
+
+def _cited(node: Node) -> tuple[str, ...]:
+    """What stands in the SOUR lines of a record or a fact."""
+    return tuple(line.value.strip() for line in node.lines() if line.tag == "SOUR" and line.value.strip())
+
+
+def _source_links(cited: Iterable[str]) -> list[str]:
+    return [value for value in dict.fromkeys(cited) if _POINTER.match(value)]
+
+
+_SHORT_TAGS = frozenset("NAME GIVN SURN NICK NPFX NSFX _MARNM _AKA PLAC CAUS OCCU TITL TYPE AGE".split())
+_OTHER_THINGS = frozenset({"SOUR", "OBJE", "NOTE"})  # the lines below them describe a source, a picture or a note
+
+
+def _short_fields(node: Node) -> list[tuple[str, str]]:
+    """Fields that should hold a few words only: names with the lines below them, places, causes and the like."""
+    out = []
     for kid in node.kids:
-        out.extend(_source_links(kid))
+        if kid.tag in _OTHER_THINGS:
+            continue
+        if kid.tag in _SHORT_TAGS and kid.value.strip():
+            out.append((kid.tag, kid.value.strip()))
+        if kid.kids:
+            out.extend(_short_fields(kid))
     return out
 
 
@@ -690,7 +823,9 @@ def _person(record: Node, tree: Tree) -> Person:
     person.famc = [ParentLink(kid.value.strip(), _is_natural(kid, "PEDI", "STAT")) for kid in record.get("FAMC")]
     person.events = [_event(kid, person.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
     person.texts = _texts(record, tree)
-    person.sources = list(dict.fromkeys(_source_links(record)))
+    person.cited = _cited(record)
+    person.sources = _source_links(person.cited)
+    person.fields = _short_fields(record)
     person.associated = bool(record.get("ASSO", "ALIA"))
     return person
 
@@ -705,6 +840,9 @@ def _family(record: Node, tree: Tree) -> Family:
     }
     family.events = [_event(kid, family.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
     family.texts = _texts(record, tree)
+    family.cited = _cited(record)
+    family.sources = _source_links(family.cited)
+    family.fields = _short_fields(record)
     return family
 
 
@@ -729,23 +867,24 @@ def _complete_links(tree: Tree) -> None:
 def parse_tree(raw: bytes) -> Tree:
     """Read a whole GEDCOM file. The bytes are never changed."""
     text, warnings = decode_gedcom(raw)
-    tree = Tree(warnings=warnings)
+    tree, faults = Tree(), LineFaults()
     waiting: list[Node] = []
-    for record in iter_records(text):
+    for record in iter_records(text, faults):
         if record.tag == "NOTE":
-            tree.notes[record.xref] = _plain(record.value)
+            tree.notes.setdefault(record.xref, _plain(record.value))
         elif record.tag in ("INDI", "FAM") or record.tag == "SOUR" and record.xref:
             waiting.append(record)
     for record in waiting:  # only now, because a note may stand at the end of the file
-        if record.tag == "SOUR":
+        if record.tag == "SOUR" and record.xref not in tree.titles:
             tree.titles[record.xref] = " ".join(record.first("TITL").split())
             tree.sources[record.xref] = "\n".join(_texts(record, tree))
-            continue
-        target = tree.people if record.tag == "INDI" else tree.families
-        if record.xref in target:
-            tree.warnings.append(f"Record {record.xref} stands twice; only the first copy was checked.")
-            continue
-        target[record.xref] = _person(record, tree) if record.tag == "INDI" else _family(record, tree)
+            if not any(kid.value.strip() or kid.kids for kid in record.get(*_SAYS_WHAT_IT_IS)):
+                tree.empty_sources.add(record.xref)
+        elif record.tag == "INDI" and record.xref not in tree.people:
+            tree.people[record.xref] = _person(record, tree)
+        elif record.tag == "FAM" and record.xref not in tree.families:
+            tree.families[record.xref] = _family(record, tree)
+    tree.warnings = warnings + faults.summary()
     _complete_links(tree)
     return tree
 

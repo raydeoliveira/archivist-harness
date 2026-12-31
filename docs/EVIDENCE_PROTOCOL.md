@@ -8,7 +8,7 @@ Never put these six things into one sentence or one field.
 
 | Layer | What belongs in it | The mistake it prevents |
 | --- | --- | --- |
-| **1. Source** | Archive, book, leaf and side, image number, link, date of access, SHA-256 of the picture, and whether you saved the whole page and the next one. | Taking an index line, a blog or a preview picture for the page itself. |
+| **1. Source** | Archive, book, leaf and side, image number, link, date of access, the SHA-256 of the picture (a fingerprint of the file), and whether you saved the whole page and the next one. | Taking an index line, a blog or a preview picture for the page itself. |
 | **2. Literal reading** | The letters as they stand, short forms included (`Frz`, `Glz`), with doubtful letters in [brackets]. Who or which model read it, when, and from which crop. | Quietly turning `M[???] Silva` into the name you hoped for. |
 | **3. Person in the entry** | The person inside that one entry, and the role: child, father, mother, groom, bride, godparent, witness, informant. | Assuming that two men of one name in one village are one man. |
 | **4. Identity** | The facts that join the person in the entry to a person in your tree: husband or wife, both parents, hamlet. A godparent or a witness in common is a hint. | Joining two people of one name. |
@@ -42,13 +42,13 @@ A good entry looks like this:
 
 > Baptisms 1702 to 1716, images 3 to 118, every page at full size. Looked for: children of António João and Maria Francisca, also written Antonio, Joam, Fran.ca. Images 44 and 45 are blurred. The leaves for May to August 1709 are missing. Does not rule out: a baptism in the next parish, or an entry in the book of 1717.
 
-"0 hits" in an index means that your spelling did not match what the index has. It says nothing about the page. Three of five weddings on record as absent from a book were in it, so a search for other names or at a larger size is a new search, and worth doing.
+"0 hits" in an index means that your spelling did not match what the index has. It says nothing about the page. Three of five weddings on record as absent from a book were in it, so a search for other names or at a larger size is a new search, and worth doing. The same goes for a list of acts (`archivist acts`): it shows where to look, and a name that is missing there is not missing in the book.
 
 Before you believe a zero, search the same place for a name that you know is there.
 
 ## 4. Living people
 
-1. **Nothing about living people in anything public.** No names, dates, addresses, e-mail addresses, telephone numbers, photos or DNA match names in an online tree, in this repository or in a blog post.
+1. **Nothing about living people in anything public.** No names, dates, addresses, e-mail addresses, telephone numbers, photos or DNA match names in an online tree, in this repository or in a blog post. An AI model that runs online also sees what you let it read. Give it a copy of the tree without them.
 2. **No death on record and born less than 110 years ago means living.** So does "no dates at all" beside somebody who may be living.
 3. **Let the program look first.** `archivist before publish --file public.ged --to ancestry.com` looks for living people, private text and internal notes. Put the names and words that must never appear in a private list: copy `Living_Shield_Config.example.json` to `living_shield_patterns.json` in your vault. Git ignores that file.
 4. **Then a person looks.** The program finds patterns. It can't know that a source title names a private paper. A person reads the titles, the notes and the file names before every upload.

@@ -22,8 +22,12 @@ TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
 import harness_io as hio  # noqa: E402
+import sample_text as sx  # noqa: E402
+import vault_lookup as vl  # noqa: E402
 
-_QUOTED = re.compile(r"\"([^\"\n]{3,2000})\"|“([^”]{3,2000})”|«([^»]{3,2000})»|„([^“”]{3,2000})[“”]")
+NOTHING = "Nothing was compared."
+_STRAIGHT = re.compile(r"\"([^\"]{3,2000})\"")
+_CURLY = re.compile(r"“([^”]{3,2000})”|«([^»]{3,2000})»|„([^“”]{3,2000})[“”]")
 _GAP = re.compile(r"\[?(?:\.{3,}|…)\]?")
 _CUT_WORD = re.compile(r"(?<=\w)[-=¬][ \t]*\n\s*(\w+)")
 _WORD = re.compile(r"[^\W_]+(?:[.'’][^\W_]+)*")
@@ -39,10 +43,26 @@ def _words(text: str) -> list[tuple[str, int]]:
     return out
 
 
+def _pieces(text: str) -> tuple[list[str], int]:
+    """(lines, number of lines with a single mark). The lines of a quotation that runs over a line break stay together."""
+    pieces, waiting, single = [], [], 0
+    for line in [*text.splitlines(), ""]:
+        waiting.append(line)
+        if "\n".join(waiting).count('"') % 2 == 0:
+            pieces.append("\n".join(waiting))
+            waiting = []
+        elif not line.strip():  # the paragraph ends, and one mark has no partner
+            pieces += waiting
+            single += sum(one.count('"') % 2 for one in waiting)
+            waiting = []
+    return pieces, single
+
+
 def quotations(text: str) -> list[str]:
     """Everything between quotation marks that has at least two words."""
-    found = [next(part for part in m.groups() if part) for m in _QUOTED.finditer(text)]
-    return list(dict.fromkeys(q for q in found if len(_words(q)) >= SHORTEST_QUOTE))
+    found = [m for piece in _pieces(text)[0] for m in _STRAIGHT.finditer(piece)] + list(_CURLY.finditer(text))
+    texts = (next(part for part in m.groups() if part) for m in found)
+    return list(dict.fromkeys(q for q in texts if len(_words(q)) >= SHORTEST_QUOTE))
 
 
 def _best_place(page: list[str], piece: list[str]) -> int:
@@ -81,15 +101,19 @@ def compare(page_text: str, quotation: str) -> dict[str, Any]:
 
 def check(page_text: str, quotes: list[str]) -> dict[str, Any]:
     if not _words(page_text):
-        raise ValueError("The typed page holds no words. Type the act from the picture first.")
-    if not quotes:
-        raise ValueError("There is no quotation to compare. Give --quote, or a file with words between quotation marks.")
-    results = [compare(page_text, quote) for quote in quotes]
-    return {"quotations": len(results), "differ": sum(not r["same"] for r in results), "results": results}
+        raise ValueError(f"{NOTHING} The typed page holds no words. Type the act from the picture first.")
+    if sample := next(filter(None, map(sx.left_in, quotes)), ""):
+        raise ValueError(f"{NOTHING} --quote still holds the sample text \"{sample}\". Write the words that you will quote.")
+    with_words = [quote for quote in quotes if _words(quote)]
+    if not with_words:
+        raise ValueError(f"{NOTHING} There is no quotation with words in it. Give --quote \"WORDS FROM THE ACT\", or a file with words between quotation marks.")
+    results = [compare(page_text, quote) for quote in with_words]
+    return {"quotations": len(results), "differ": sum(not r["same"] for r in results), "without_words": len(quotes) - len(with_words), "results": results}
 
 
 def format_result(report: dict[str, Any]) -> str:
     lines = [f"Quotations compared: {report['quotations']}. Different from the typed page: {report['differ']}."]
+    lines += [f"Not compared: {left}" for left in report.get("not_compared", ())]
     for item in report["results"]:
         if item["same"]:
             continue
@@ -103,28 +127,61 @@ def format_result(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _quotes_in_file(path: Path, record: str) -> list[str]:
-    if path.suffix.lower() not in {".ged", ".gedcom"}:
-        return quotations(hio.read_text_verified(path))
+def _text(path: Path) -> str:
+    if path.is_dir():
+        raise ValueError(f"{path} is a folder. Give the text file.")
+    try:
+        return hio.read_text_verified(path)
+    except UnicodeDecodeError:
+        kind = vl.picture_kind(hio.read_verified(path))
+        raise ValueError(f"{path} is {f'a picture ({kind})' if kind else 'no plain text'}. Type the act into a text file and give that file.") from None
+
+
+def _notes_of(path: Path, record: str) -> str:
+    """The text that holds the quotations: a whole note, or the notes of one person or family in a tree."""
+    if not _is_tree(path):
+        return _text(path)
     tree = gm.load_tree(path)
     key = f"@{record.strip().strip('@')}@"
     owner = tree.people.get(key) or tree.families.get(key)
+    if owner is None and record.strip():
+        raise ValueError(f"{path} has no person or family {key}. Record numbers change with every export. Look the number up in this file by the name.")
     if owner is None:
         raise ValueError("For a tree file name the person or family with --record, for example --record @I12@.")
-    return quotations("\n".join([*owner.texts, *(tree.sources.get(s, "") for s in getattr(owner, "sources", ()))]))
+    return "\n\n".join([*owner.texts, *(tree.sources.get(s, "") for s in getattr(owner, "sources", ()))])
+
+
+def _is_tree(path: Path | None) -> bool:
+    return bool(path) and path.suffix.lower() in {".ged", ".gedcom"}
+
+
+def _compare_files(args: argparse.Namespace) -> dict[str, Any]:
+    page = _text(args.page)
+    notes = _notes_of(args.file, args.record) if args.file else ""
+    report = check(page, args.quote + quotations(notes))
+    single = _pieces(notes)[1]
+    report["not_compared"] = [text for wanted, text in (
+        (report["without_words"], f"{hio.count(report['without_words'], 'quotation')} without any word."),
+        (single, f"{hio.count(single, 'line')} with a single quotation mark. Put the whole quotation between two marks."),
+        (args.record and not _is_tree(args.file), f"the notes of {args.record}. --record needs a tree file as --file."),
+    ) if wanted]
+    return report
 
 
 @hio.refusals_as_text
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="archivist quote-check", description="Compare quotations with the text that you typed from the page.")
+    p = hio.Parser(prog="archivist quote-check", description="Compare quotations with the text that you typed from the page.")
     p.add_argument("--page", type=Path, required=True, metavar="FILE", help="Text file with the act as you typed it from the picture.")
     p.add_argument("--quote", action="append", default=[], metavar="TEXT", help="A quotation to compare. Repeat for more.")
     p.add_argument("--file", type=Path, metavar="FILE", help="Compare every text between quotation marks in this note or tree file.")
     p.add_argument("--record", default="", metavar="@I1@", help="The person or family, when --file is a tree.")
     p.add_argument("--json", action="store_true", help="Print JSON.")
     args = p.parse_args(argv)
-    quotes = args.quote + (_quotes_in_file(args.file, args.record) if args.file else [])
-    report = check(hio.read_text_verified(args.page), quotes)
+    try:
+        report = _compare_files(args)
+    except (OSError, ValueError) as exc:
+        reason = hio.reason_of(exc)
+        raise ValueError(reason if reason.startswith(NOTHING) else f"{NOTHING} {reason}") from exc
     print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else format_result(report))
     return 1 if report["differ"] else 0
 

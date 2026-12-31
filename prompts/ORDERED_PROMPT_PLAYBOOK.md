@@ -62,6 +62,7 @@ Before you start, run `archivist lessons --step search`, or read rules 1 and 5 i
 Create a findings file now, with four headings: Question, Looked at, Found, Not done.
 Open the book [archive, code]. Read images [x] to [y] one after another, at reading size.
 Add each entry that could matter to the file when you see it.
+Add one line for every entry to the list of the book (`archivist acts new CODE` makes the list).
 Stop after image [y] and tell me what you could not read.
 ```
 
@@ -78,7 +79,7 @@ Don't look at our tree until you have finished, and then only write down what di
 For a second opinion, open a new chat with a model of another company. Send the picture and only this:
 
 ```text
-This is one entry from a parish book, Portugal, about 1700 to 1750.
+This is one entry from a parish book in [country], [first and last year of the book].
 Write down everything you see, line by line, with doubtful letters in [brackets].
 ```
 
@@ -108,8 +109,8 @@ Leave out living people. Don't send anything.
 ```text
 Take the proposals I approved: [list].
 Work on a copy of the tree. Change one thing at a time and keep the old value in a note.
-Run `archivist tree-check` before and after, and show me only what is new.
-Make an undo file with `archivist gedcom stage-b-preflight`.
+Run `archivist before write` with the copy as `--candidate`, and show me every new warning.
+Make an undo file with `archivist gedcom create-patch`.
 Then search all notes for the old values and list where they still stand.
 ```
 
@@ -126,4 +127,4 @@ Don't upload anything. I will decide.
 
 ## Later: things that run by themselves
 
-[`automations/`](../automations/README.md) has templates for a nightly check, a look at the inbox and a weekly clean-up. Add one at a time, and read its first three reports yourself. A job that nobody reads only makes more files.
+[`automations/`](../automations/README.md) has templates for a nightly check, a look at the inbox and a weekly check. Add one at a time, and read its first three reports yourself. A job that nobody reads only makes more files.

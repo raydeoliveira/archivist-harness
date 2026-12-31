@@ -2,8 +2,10 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -100,6 +102,25 @@ class FreshnessTests(SearchCase):
         note.unlink()
         self.assertEqual(vi.verify_index(self.vault)["stale_files"], ["a.md"])
         self.assertEqual(self.files("Joana"), [])
+
+    def test_an_index_that_cannot_be_written_is_a_clear_refusal(self) -> None:
+        (self.vault / "research_index.sqlite").unlink()
+        full = mock.patch("vault_index._add_file", side_effect=sqlite3.OperationalError("database or disk is full"))
+        for call in (vi.build_index, iv.initialize_vault, lambda vault: vi.search_vault(vault, "Rosa")):
+            with full, self.assertRaisesRegex(OSError, "could not be written into .*vault .database or disk is full.. Is the disk full"):
+                call(self.vault)
+        self.assertEqual([path.name for path in self.vault.glob("*research_index*")], [])
+        self.assertEqual(self.files("Negative"), ["Negative_Searches.md"])
+
+    def test_the_unfinished_index_of_a_killed_program_is_deleted(self) -> None:
+        ended = subprocess.Popen([sys.executable, "-c", ""])
+        ended.wait()
+        for call in (lambda: vi.build_index(self.vault), lambda: vi.search_vault(self.vault, "Rosa")):
+            left = [self.vault / f".research_index.sqlite.{pid}.tmp{more}" for pid in (ended.pid, os.getppid()) for more in ("", "-journal")]
+            for file in left:
+                file.write_bytes(b"unfinished")
+            call()
+            self.assertEqual([file.exists() for file in left], [False, False, True, True])  # the second program still runs
 
     def test_an_index_of_an_older_version_is_built_again(self) -> None:
         self.write("a.md", "Rosa Papoila")
