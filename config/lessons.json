@@ -570,14 +570,26 @@
     {
       "id": "uploaded-is-not-published",
       "title": "An upload is finished only after you compare it",
-      "rule": "After an upload, compare people, parents, dates, notes and sources on the website with your file, and look at who is shown as living. Until then write \"pending\".",
+      "rule": "After an upload or a round of corrections, compare people, parents, dates, notes and sources on the website with your file, and look at who is shown as living. A list of your changes is not enough. Until then write \"pending\".",
       "why": "Almost every website changed the file. One dropped all sources attached to a family. One cut notes at 500 characters while its report said that nothing was shortened. One showed 86 people of the 1600s to 1800s as living and hid them, because they had only a baptism. The totals were right. One log said \"read back on both sites\" when only one had been compared.",
-      "guard": "Your list of published trees has only three states: pending, blocked with the reason, or verified with date, address and hash. \"Verified\" names the site, what was compared and the number. The list of living people on the site is empty or explained.",
+      "guard": "You began with the direct line: the same command with --root PERSON. Your list of published trees has only three states: pending, blocked with the reason, or verified with date, address and hash. \"Verified\" names the site, what was compared and the number. The list of living people on the site is empty or explained.",
       "steps": [
         "publish"
       ],
       "severity": "critical",
       "command": "archivist readback FILE EXPORT"
+    },
+    {
+      "id": "changes-are-not-a-comparison",
+      "title": "A list of your changes is not a comparison with the website",
+      "rule": "Before you call an online tree correct, compare the trees themselves, not only what you changed lately. Begin with the direct line: go up both trees from one person, father with father and mother with mother.",
+      "why": "We corrected more than a thousand values on one site, read each of them back, and believed that the tree was right. Then we went up both trees from one person. 28 dates of direct ancestors still didn't fit. Then we compared everybody else: with the side lines it was 116, and 29 of those showed the day of the baptism as the birthday. They had been wrong before our list began, so no list named them.",
+      "guard": "Say which kinds you compared: parents, names, births, baptisms, deaths, weddings, places. A page with the ancestors often shows no baptisms and no weddings. Correct what is wrong first, then add what is missing. Decide again about dates that you once left because they were only less exact.",
+      "steps": [
+        "publish"
+      ],
+      "severity": "high",
+      "command": "archivist readback FILE EXPORT --root PERSON"
     },
     {
       "id": "a-warning-is-a-question",
@@ -671,7 +683,7 @@
       "id": "before-is-not-a-date",
       "title": "Baptism is not birth, \"before\" is not a date",
       "rule": "Give each event the date of its own record. Never copy a baptism date into the birth field. Never turn \"before 1700\" or \"about 1700\" into 1700 to please a website.",
-      "why": "In one online tree 26 of 238 events showed a date that differed from the research tree, although the attached source had the right one. The last warnings on another site all came from limits that the site reads as exact dates.",
+      "why": "In one online tree 26 of 238 events showed a date that differed from the research tree, although the attached source had the right one. On another site 29 of 44 wrong birthdays were the day of the baptism. The last warnings on a third site all came from limits that the site reads as exact dates.",
       "guard": "After your change every BEF, AFT, ABT, BET and CAL is still there, unless a named record gives the exact day. BEF shuts out the day itself: for a baptism on the 3rd write BEF the 4th, because a child can be baptized on the day of birth.",
       "steps": [
         "write",

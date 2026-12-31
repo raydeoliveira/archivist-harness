@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -61,7 +62,7 @@ class McpAndCliTestSuite(unittest.TestCase):
         self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
         self.assertEqual(replies[9]["error"]["code"], -32602)
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "archivist-harness")
-        self.assertEqual(len(replies[2]["result"]["tools"]), 20)
+        self.assertEqual(len(replies[2]["result"]["tools"]), 21)
         self.assertEqual(len(replies[3]["result"]["prompts"]), 4)
         self.assertIn("MMV05", replies[4]["result"]["messages"][0]["content"]["text"])
         self.assertEqual(len(replies[5]["result"]["resources"]), 4)
@@ -134,6 +135,47 @@ class McpAndCliTestSuite(unittest.TestCase):
             self.assertEqual(claim_res["task"]["owner"], "agent-a")
             self.assertFalse(replies[9]["result"]["isError"])
 
+    def test_a_tree_is_compared_with_the_one_online_without_a_shell(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mcp._execute_tool("archivist_init_vault", {"vault_path": folder, "demo": True})
+            tree = Path(folder) / "sample_tree.ged"
+            export = Path(folder) / "export.ged"
+            text = tree.read_text(encoding="utf-8")
+            lines = text.splitlines(keepends=True)
+            dates = [number for number, line in enumerate(lines) if line.startswith("2 DATE ")]
+            for number in dates[:3]:
+                lines[number] = "2 DATE 1 JAN 1500\n"
+            export.write_text("".join(lines), encoding="utf-8")
+
+            def call(**arguments) -> tuple[bool, dict | str]:
+                answer = mcp._execute_tool("archivist_readback", {"file_path": str(tree), **arguments})
+                return answer["isError"], answer.get("structuredContent") or answer["content"][0]["text"]
+
+            _, plan = call()
+            self.assertGreater(plan["must_show"]["people"], 0)
+            self.assertEqual(call(export_path=str(tree))[1]["differences"], {})
+            _, found = call(export_path=str(export), limit=1)
+            changed = {kind: rows for kind, rows in found["differences"].items() if isinstance(rows, list)}
+            self.assertEqual((len(found["correct_first"]), found["correct_first"][0]["way"]), (1, "contradicts"))
+            self.assertIn("contradicts", found["ways"])
+            self.assertEqual({len(rows) for rows in changed.values()}, {1})
+            _, everything = call(export_path=str(export), limit=0)
+            self.assertFalse(any(name.endswith("_not_shown") for name in (*everything, *everything["differences"])))
+            self.assertIn("--root compares two trees", call(root="@I1@")[1])
+            self.assertTrue(call(export_path=str(Path(folder) / "nowhere.ged"))[0])
+
+    def test_the_texts_give_the_right_number_of_tools_and_name_them_all(self):
+        """The badge and one list still said 20 when there were 21."""
+        root = Path(cli.__file__).resolve().parents[1]
+        names = [tool["name"] for tool in mcp.TOOLS]
+        texts = {name: (root / name).read_text(encoding="utf-8") for name in ("README.md", "llms.txt", "SKILL.md")}
+        for name, text in texts.items():
+            said = [int(number) for number in re.findall(r"\b(\d+)[ _]tools\b", text)]
+            self.assertTrue(said, name)
+            self.assertEqual(set(said), {len(names)}, name)
+        for name in ("README.md", "llms.txt"):
+            self.assertEqual([tool for tool in names if f"`{tool}`" not in texts[name]], [], name)
+
     def test_books_acts_and_saved_pictures_without_a_shell(self):
         with tempfile.TemporaryDirectory() as folder:
             def call(tool: str, **arguments) -> tuple[bool, dict | str]:
@@ -203,7 +245,7 @@ class McpAndCliTestSuite(unittest.TestCase):
     def test_cli_describe_manifest(self):
         manifest = cli.describe_manifest()
         self.assertEqual(manifest["name"], "archivist-harness")
-        self.assertEqual(len(manifest["mcp_tools"]), 20)
+        self.assertEqual(len(manifest["mcp_tools"]), 21)
         self.assertEqual(len(manifest["mcp_prompts"]), 4)
         self.assertEqual(len(manifest["mcp_resources"]), 4)
 

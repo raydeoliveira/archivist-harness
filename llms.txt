@@ -31,9 +31,9 @@ If you are an AI model that was asked to help with genealogy, read START_HERE.md
 - Claude Code: `claude mcp add archivist -- uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp`
 - Skill for agents: `npx skills add raydeoliveira/archivist-harness`
 
-## MCP server (20 tools, 4 prompts, 4 resources)
+## MCP server (21 tools, 4 prompts, 4 resources)
 
-- Checks before a step: `archivist_lessons`, `archivist_before_step`, `archivist_tree_check`, `archivist_quote_check`, `archivist_same_facts`, `archivist_check_archive_traps`, `archivist_audit_gedcom_text`
+- Checks before a step: `archivist_lessons`, `archivist_before_step`, `archivist_tree_check`, `archivist_readback`, `archivist_quote_check`, `archivist_same_facts`, `archivist_check_archive_traps`, `archivist_audit_gedcom_text`
 - Books and pages: `archivist_held`, `archivist_book`, `archivist_acts`
 - Notes and work: `archivist_init_vault`, `archivist_vault_search`, `archivist_task_lease`, `archivist_steward_audit`, `archivist_get_playbook`
 - Disputed readings: `archivist_classify_paleo_model`, `archivist_paleo_preflight`, `archivist_paleo_record_attempt`, `archivist_paleo_blind_packet`, `archivist_paleo_settle_or_unfreeze`

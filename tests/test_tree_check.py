@@ -1305,6 +1305,18 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(report["findings"][0]["generation"], 1)
         self.assertEqual(self.run_cli("--root", "I404")[0], 2)
 
+    def test_root_can_be_a_name_that_only_one_person_has(self) -> None:
+        people = (("A", "Rosa /Papoila/", "1 BIRT\n2 DATE 1722\n1 DEAT Y\n"), ("B", "Rosa /Papoila/", "1 BIRT\n2 DATE 1988\n"), ("C", "Tomé /Papoila/", ""), ("D", "Feliciana", ""))
+        tree = gm.parse_tree(("0 HEAD\n1 CHAR UTF-8\n" + "".join(f"0 @{ref}@ INDI\n1 NAME {name}\n{rest}" for ref, name, rest in people) + "0 TRLR\n").encode())
+        for said in ("@C@", "C", "Tomé Papoila", "tome papoila"):
+            self.assertEqual(tc.person_id(tree, said), "@C@")
+        self.assertEqual(tc.person_id(tree, "Feliciana"), "@D@")
+        with self.assertRaisesRegex(ValueError, r"2 people in this file have this name\. Give the record number of the right one: @A@ \(1722\), @B@\."):
+            tc.person_id(tree, "Rosa Papoila")
+        for said in ("Rosa", "Ivo Melro", "PERSON", ""):
+            with self.assertRaisesRegex(ValueError, "is not a person in this file. Give the record number, such as @I1@, or the full name"):
+                tc.person_id(tree, said)
+
     def test_reviewed_exceptions_need_a_reason_and_end_when_the_dates_change(self) -> None:
         keys = [f["key"] for f in json.loads(self.run_cli("--json")[1])["findings"] if f["level"] == "error"]
         exceptions = self.path.with_name("reviewed.json")

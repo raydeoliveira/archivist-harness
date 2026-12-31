@@ -5,7 +5,7 @@ description: Research a family tree with AI without inventing ancestors. Use for
 
 # Archivist Harness
 
-Rules and programs that stop the usual mistakes in family research with AI. Free, MIT license, Python 3.11 or newer, no other packages, no network calls. Version `0.3.6`.
+Rules and programs that stop the usual mistakes in family research with AI. Free, MIT license, Python 3.11 or newer, no other packages, no network calls. Version `0.3.7`.
 
 - New here, or a small model? Read `START_HERE.md`.
 - All rules for agents: `AGENTS.md`.
@@ -31,7 +31,7 @@ uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist less
 uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist --describe --json
 ```
 
-As an MCP server (20 tools, 4 prompts, 4 resources):
+As an MCP server (21 tools, 4 prompts, 4 resources):
 
 ```bash
 uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp
@@ -53,7 +53,7 @@ Working with others: `archivist task claim` reserves the pages you will read. `a
 
 Books: `archivist held` finds pages that are saved already. `archivist acts` lists every act of a book once and compares the list with the tree. `archivist book` keeps the years of a book and which leaf is on which picture.
 
-Other checks: `archivist tree-check` finds probable errors in a tree. `archivist quote-check` compares quotations with the page you typed. `archivist same-facts OLD NEW` shows what a shortened or translated text added. `archivist readback FILE EXPORT` compares an uploaded tree with the one the website gives back. `archivist traps` knows wrong catalog codes.
+Other checks: `archivist tree-check` finds probable errors in a tree. `archivist quote-check` compares quotations with the page you typed. `archivist same-facts OLD NEW` shows what a shortened or translated text added. `archivist readback FILE EXPORT --root PERSON` compares your tree with the one exported from a website, for this person and the ancestors, and names what is wrong before what is missing. Without `--root` it compares everybody. `archivist traps` knows wrong catalog codes.
 
 A finding shows a conflict, not which side is wrong. A clean run is no proof.
 

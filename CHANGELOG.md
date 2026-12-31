@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.7
+
+- `archivist readback` now shows what to correct first: children with other parents, other husbands, wives and names, dates that can't be right on both sides, the day of a baptism as a birthday, and a limit such as "before 1700" that has lost its "before". What is missing or less exact comes after that. If the other father stands elsewhere in your file, or the same couple stands in one tree twice, it says so.
+- New: `archivist readback FILE EXPORT --root PERSON` goes up both trees from one person, father with father and mother with mother, and compares only this person and the ancestors. PERSON is a record number or a full name. If the website hides this person as living, it begins with the nearest ancestors who stand in both trees. `tree-check --root` takes a name now, too.
+- We tried it on three real exports from MyHeritage, two of them with about 15,000 people. Where we knew who is who, 99 of 100 pairs were right. Two faults of 0.3.6 came out and are repaired. People found no match when their name had been corrected since, or when the website had a remark in it such as "10th great-grandfather". And another father in the same place counted as another spelling of his name.
+- Then an AI agent that hadn't written the program tried to break it and found 18 more faults, although all our tests passed. With father, grandfather and great-grandfather of one name it skipped a generation. An error message showed the birth dates of people who may be living. A wedding got lost with `--root` when the husband wasn't an ancestor. All 18 are repaired, and each one in the program has a test.
+- New rule: a list of your changes is not a comparison with the website. After more than a thousand corrections, each one read back, 116 dates on one site still didn't fit our tree, 28 of them of direct ancestors. No list named them, because they had been wrong before the list began. There are 74 rules now.
+- AI programs that use the toolkit over MCP have the comparison as a tool, `archivist_readback`. There are 21 tools now.
+- The guide to public trees begins with finding all mistakes, not only the ones you know. It also says how to find out who changed a shared tree: we had written that somebody else added 108 people, and they came from a relative's own account and from an AI helper of ours.
+
 ## 0.3.6
 
 - After `uvx`, the program printed commands that begin with `archivist`. That command doesn't exist there: `uvx` puts it in place only while it runs. The program now says what to write instead.

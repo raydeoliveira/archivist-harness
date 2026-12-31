@@ -33,6 +33,7 @@ import research_tasks as rt  # noqa: E402
 import same_facts as sf  # noqa: E402
 import steward as st  # noqa: E402
 import task_results as results  # noqa: E402
+import readback as rb  # noqa: E402
 import tree_check as tc  # noqa: E402
 import tree_rules as tr  # noqa: E402
 import vault_index as vi  # noqa: E402
@@ -181,7 +182,7 @@ TOOLS: list[dict[str, Any]] = [
         "Call this before you search a register, read a page, link two people, write a shared file or publish. It answers GO, STOP or ASK (a person must decide), "
         "with the reason and what to do next. On STOP, do not take the step. It never guesses a missing fact, and publish never gets GO. "
         "Commands in `next` are for a shell. Here, use the tool of the same name: before = archivist_before_step, task = archivist_task_lease, "
-        "paleo = archivist_paleo_..., tree-check = archivist_tree_check, acts, held, book and same-facts = archivist_acts, archivist_held, archivist_book, archivist_same_facts.",
+        "paleo = archivist_paleo_..., tree-check = archivist_tree_check, readback = archivist_readback, acts, held, book and same-facts = archivist_acts, archivist_held, archivist_book, archivist_same_facts.",
         _schema(
             ("step",), step=_text("The step you want to take.", enum=list(gate.STEPS)), vault_path=_VAULT,
             **{name: _fact_schema(fact) for name, fact in gate.FACTS.items() if name != "titles_out"},
@@ -199,6 +200,20 @@ TOOLS: list[dict[str, Any]] = [
             root=_text("Record ID such as @I1@. Shows only findings about this person and the ancestors, nearest first.", longest=64),
             ignore_path=_text("JSON file with findings that a person has reviewed. Each needs a reason."),
             limit={"type": "integer", "minimum": 0, "maximum": 10000, "default": 10, "description": "Findings for each test; 0 returns all."},
+        ),
+        _RO_ANNOTATIONS,
+    ),
+    _tool(
+        "archivist_readback", "Compare Your Tree With the One Online",
+        "Before you correct a tree on a website, and after an upload: compare the family's own tree (GEDCOM) with the tree exported from the website, or an old edition with a new one. "
+        "correct_first lists what cannot stay as it is: other parents, other names, dates that contradict each other, the day of a baptism as a birthday, a limit without its \"before\". "
+        "differences lists everything by kind, and `way` says how each entry differs (the words stand in `ways`). It does not show which side is right, so look at the record before you change anything. "
+        "With root it goes up both trees from one person and compares only this person and the ancestors: begin with that. Without export_path it returns the numbers that a website must show. It changes nothing.",
+        _schema(
+            ("file_path",), file_path=_needed("Path of the family's own GEDCOM file, or of the old edition."),
+            export_path=_text("Path of the GEDCOM file exported from the website, or of the new edition.", default=""),
+            root=_text("Record ID in file_path such as @I1@, or a full name. Compares only this person and the ancestors, nearest first.", longest=200, default=""),
+            limit={"type": "integer", "minimum": 0, "maximum": 10000, "default": 10, "description": "Entries of each list; 0 returns all."},
         ),
         _RO_ANNOTATIONS,
     ),
@@ -543,6 +558,14 @@ def _tree_check(a: dict[str, Any]) -> dict[str, Any]:
     return {"file": label, **report, "findings": shown, "findings_not_shown": len(report["findings"]) - len(shown)}
 
 
+def _readback(a: dict[str, Any]) -> dict[str, Any]:
+    export = a["export_path"].strip()
+    report, limit = rb.run(Path(a["file_path"]), Path(export) if export else None, a["root"].strip())[0], a["limit"]
+    if "differences" in report:
+        report["differences"] = _cut(report["differences"], limit, *report["differences"])
+    return _cut(report, limit, *(name for name, value in report.items() if isinstance(value, list)))
+
+
 def _lessons(a: dict[str, Any]) -> dict[str, Any]:
     return ls.for_step(a.get("step", ""), limit=a.get("limit"))
 
@@ -673,6 +696,7 @@ HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "archivist_lessons": _lessons,
     "archivist_before_step": _before_step,
     "archivist_tree_check": _tree_check,
+    "archivist_readback": _readback,
     "archivist_quote_check": _quote_check,
     "archivist_same_facts": _same_facts,
     "archivist_held": _held,

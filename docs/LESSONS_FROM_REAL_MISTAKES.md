@@ -173,6 +173,15 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **Dead for 300 years, and shown as living.** One website takes everyone without a birth or death date for living and hides them. In one upload that hid 86 people who had only a baptism.
 *Check:* after the upload look at who is shown as living.
 
+**Our list of changes was no comparison.** We corrected more than a thousand values on one website and read each of them again. Then we went up both trees from the same person, and 28 dates of direct ancestors still didn't fit. With the side lines it was 116. They had been wrong before our list began.
+*Check:* compare the trees themselves. `archivist readback your-tree.ged export.ged --root PERSON` begins with the direct line.
+
+**A baptism as a birthday.** Of 44 birthdays that were still wrong on that website, 29 were the day of the baptism. Our own tree had both dates in the right place.
+*Check:* look for birthdays that are the day of the baptism, and move them. `archivist readback` marks them.
+
+**Nobody else had done it.** We told the owner of a tree that somebody had added 108 people to it. The website's page of recent changes named the accounts: 98 came from a relative's own account, ten from an AI helper of ours.
+*Check:* look up who did it and when before you say so.
+
 **The tree was new, the welcome text wasn't.** One site keeps an introduction beside the tree. It still gave an old number of people, and claims that we had withdrawn since.
 *Check:* read everything on the site that isn't the tree: title, description, welcome text, captions.
 
@@ -195,6 +204,9 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 
 **"All checks passed" proves little.** One tree had no conflict left in its checks. The reading that came after changed or added 373 dates and changed 276 parent links. Almost half of the wrong parents break no rule that a program can see.
 *Check:* say what you tested and what the test cannot see. Don't write "verified" because a program is silent.
+
+**Our own tests passed, and 18 faults were left.** We wrote a program that compares two trees, with 21 tests, and tried it on real exports. Then an agent that hadn't written it built small invented trees to break it. In one, father, grandfather and great-grandfather had the same name, and the program skipped a generation. In another it showed the birth date of somebody who may be living. We had tested only what we had thought of.
+*Check:* let somebody who didn't write a check try to break it, with small invented cases, before you rely on it.
 
 **Every new sentence can be wrong.** Ten rounds of review of one large clean-up found 97 errors. About four in five were sentences in notes and reports, not links in the tree.
 *Check:* put each sentence next to its record, and delete the ones you can't point to.

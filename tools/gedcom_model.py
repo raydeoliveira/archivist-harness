@@ -212,6 +212,15 @@ def parse_date(raw: str) -> DateValue:
     return _parse_single(raw, text)
 
 
+def dates_named(raw: str) -> list[DateValue]:
+    """The dates that stand in the text itself: "BEF 1700" names 1700, "BET 1700 AND 1710" names both years, "1700" names itself."""
+    text = strip_accents(" ".join(raw.split())).upper().rstrip("? ")
+    if m := _BETWEEN.match(text) or _FROM_TO.match(text) or _YEAR_SPAN.match(text):
+        return [_parse_single(raw, _bare(part)) for part in (m[1], m[2])]
+    m = _BEFORE.match(text) or _AFTER.match(text) or _ABOUT.match(text)
+    return [_parse_single(raw, _bare(re.sub(r"\s*\(.*$", "", m[1]) if m else text))]
+
+
 def _bare(text: str) -> str:
     """Drop a second qualifier, as in BET ABT 1700 AND 1710."""
     m = _ABOUT.match(text)
