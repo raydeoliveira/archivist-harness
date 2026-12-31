@@ -18,7 +18,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import shlex
 import sys
 from typing import Any
 
@@ -206,8 +205,8 @@ def about(task: dict[str, Any]) -> str:
 
 
 def _claim_command(vault: Path, owner: str, question: str, resources: list[str], hours: float = 2.0) -> str:
-    command = f"archivist task claim{_in_vault(vault)} --owner {shlex.quote(owner)} --question {shlex.quote(question)}"
-    return command + "".join(f" --resource {shlex.quote(name)}" for name in resources) + (f" --hours {hours:g}" if hours != 2 else "")
+    command = f"archivist task claim{_in_vault(vault)} --owner {hio.quoted(owner)} --question {hio.quoted(question)}"
+    return command + "".join(f" --resource {hio.quoted(name)}" for name in resources) + (f" --hours {hours:g}" if hours != 2 else "")
 
 
 def _link_to_earlier(data: dict[str, Any], found: list[tuple[str, dict[str, Any]]], command: str, after: str, new: str, unrelated: str, why: str) -> dict[str, Any]:
@@ -282,12 +281,12 @@ def claim_task(
     warnings = [_WHOLE_BOOK.format(name) for name in names if bp.is_whole_book(name)]
     warnings += ["No resource was named, so this keeps nobody out of the same register or file. Name it in resources next time."] if names == [NOT_SAID] else []
     warnings += [f"Earlier work, {what}: {about(t)}" for what, t in found[:SHOWN_AT_MOST] if t["task_id"] not in (after.strip(), unrelated.strip())]
-    close = f"archivist task release {task['task_id']}{_in_vault(vault)} --owner {shlex.quote(task['owner'])} --outcome OUTCOME --result TEXT"
+    close = f"archivist task release {task['task_id']}{_in_vault(vault)} --owner {hio.quoted(task['owner'])} --outcome OUTCOME --result TEXT"
     note = (
         f"The key of this task is saved in key_file, and the next commands find it there. When you stop, also when nothing was found: {close}" if key_file else
         f"The token is shown only once, because it could not be saved in {path.parent / KEY_FOLDER}. Save it in a file now. When you stop: {close} --token {token}"
     )
-    waiting = [f"{t['file']} of {t['owner']} waits since {t['claimed_utc'][:10]} to go into {t['resources'][0]}. Enter it, and close your task with --entered {shlex.quote(t['file'])}."
+    waiting = [f"{t['file']} of {t['owner']} waits since {t['claimed_utc'][:10]} to go into {t['resources'][0]}. Enter it, and close your task with --entered {hio.quoted(t['file'])}."
                for t in _waits_for(data["tasks"], names)]
     return {"task": task, "token": token, "key_file": key_file, "note": note} | ({"waiting": waiting} if waiting else {}) | ({"warnings": warnings} if warnings else {})
 
@@ -318,21 +317,20 @@ def _moment(text: str) -> datetime:
     except ValueError:
         soon = date.today() + timedelta(days=3)
         raise ValueError(f"--by \"{text}\" cannot be read as a time. Write a day, or a day and a time: --by {soon} or --by \"{soon} 18:00\".") from None
-    try:
-        return (moment + timedelta(days=1, seconds=-1) if len(text.strip()) <= 10 else moment).astimezone(timezone.utc)
-    except (OverflowError, ValueError):
-        raise ValueError(f"--by {text} is no time that a calendar has.") from None
+    if not 2000 <= moment.year < 2200:
+        raise ValueError(f"--by {text} is no time for a plan. Write the day when the result should be here.")
+    return (moment + timedelta(days=1, seconds=-1) if len(text.strip()) <= 10 else moment).astimezone(timezone.utc)
 
 
 def expect_run(vault: Path, *, what: str, by: str, owner: str = "") -> dict[str, Any]:
     """Note a planned run. Without this nobody notices when it ends early and leaves no result."""
     if not results.is_reason(what):
         raise ValueError("Say what will run, and for which pages or files, so that others know what is missing. For example: Second reading of CNT14/3/7, images 1-22\n"
-                         f"  archivist task expect TEXT{_in_vault(vault)} --by {shlex.quote(by)}")
+                         f"  archivist task expect TEXT{_in_vault(vault)} --by {hio.quoted(by)}")
     path, now, until = _tasks_path(vault), datetime.now(timezone.utc), _moment(by)
     if until <= now:
         raise ValueError(f"--by {by} is over already. Give the time when the result must be there:\n"
-                         f"  archivist task expect {shlex.quote(what.strip())}{_in_vault(vault)} --by {date.today() + timedelta(days=3)}")
+                         f"  archivist task expect {hio.quoted(what.strip())}{_in_vault(vault)} --by {date.today() + timedelta(days=3)}")
     entry = _open_end("run", now, until, owner.strip(), what.strip(), [])
     with hio.file_lock(path):
         data = load_tasks(vault)
@@ -374,7 +372,7 @@ def _refuse_stranger(task: dict[str, Any], token: str, owner: str) -> None:
     if token.strip() or task.get("status") != "active" or (owner or os.environ.get("ARCHIVIST_OWNER", "")).strip().lower() == name.lower():
         return
     raise PermissionError(
-        f"The task is still open. {task['task_id']} belongs to {name}. If that is you, send the same command again with --owner {shlex.quote(name)}. "
+        f"The task is still open. {task['task_id']} belongs to {name}. If that is you, send the same command again with --owner {hio.quoted(name)}. "
         f"If it is not, leave it open: {name} may be working on it. The reservation ends by itself at {task['expires_utc']}."
     )
 
@@ -500,7 +498,7 @@ def release_task(
             options = [("owner", owner.strip()), ("token", token.strip()), ("outcome", word), ("result", text), ("handoff", handoff), ("pending-write", rest[0]), ("into", rest[1])]
             options += [("entered", name) for name in given]
             raise ValueError(f"The task is still open. {wrong}\n  archivist task release {task_id}{_in_vault(vault)}"
-                             + "".join(f" --{option} {shlex.quote(value)}" for option, value in options if value))
+                             + "".join(f" --{option} {hio.quoted(value)}" for option, value in options if value))
         t |= {"status": "completed", "completed_utc": hio.utc_stamp(now), "outcome": outcome, "result": result, "handoff": handoff}
         if outcome == "blocked":
             t["next_try"] = results.next_try(result)

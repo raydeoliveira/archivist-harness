@@ -33,7 +33,7 @@ AI models read old handwriting, compare hundreds of entries and write in languag
 
 ## Before you write to an archive
 
-1. Search your own notes: `archivist search 'Cadima baptisms 1700' --vault vault`. Look for the page in your own folders: `archivist held CODE PAGE`.
+1. Search your own notes: `archivist search "Cadima baptisms 1700" --vault vault`. Look for the page in your own folders: `archivist held CODE PAGE`.
 2. Look whether somebody has already written, and when an answer can be expected. One archive received about 30 of our messages in 17 days. It answered three of eleven requests in substance. We should have sent one letter.
 3. Ask what a search costs before you ask for one. Many archives charge by the hour.
 4. Put everything for one archive into one message, with one or two questions.

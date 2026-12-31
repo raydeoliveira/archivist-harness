@@ -113,7 +113,7 @@ class HarnessTestSuite(unittest.TestCase):
             sb = gh.stage_b_preflight(before_path=before, after_path=good_after, patch_out=patch)
             self.assertTrue(sb["pass"])
             restored = gh.reconstruct_before(good_after, patch)
-            self.assertEqual(restored.decode("utf-8"), b_txt)
+            self.assertEqual(restored, before.read_bytes())
 
             # Public privacy check blocks modern birth date and email
             pub = d / "pub.ged"

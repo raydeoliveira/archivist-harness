@@ -37,7 +37,7 @@ def run_audit(vault: Path) -> dict[str, Any]:
     storage_rep = pc.audit_storage(vault)
     idx_rep = vi.verify_index(vault) if vi.db_path_for(vault).exists() else {"ok": False, "reason": "index not built"}
 
-    unintegrated = [str(f.relative_to(vault)) for f in sorted((vault / "stage_a").rglob("*.md")) if not _is_entered(f)]
+    unintegrated = [f.relative_to(vault).as_posix() for f in sorted((vault / "stage_a").rglob("*.md")) if not _is_entered(f)]
 
     claims = (hio.read_records(vault / "claims.json", "claims", "claim_id") or {"claims": []})["claims"]
     open_gaps = [

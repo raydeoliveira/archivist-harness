@@ -19,7 +19,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import sys
 from typing import Any, Callable, Iterable
 import unicodedata
@@ -155,7 +154,7 @@ class Gate:
         examples = {name: _EXAMPLES.get((self.step, name), FACTS[name].example) for name in missing}
         for name, value in {**self.given, **examples, **changed}.items():
             for one in value if isinstance(value, list) else [value]:
-                parts.append(_option(name) if one is True else f"{_option(name)} {shlex.quote(str(one))}")
+                parts.append(_option(name) if one is True else f"{_option(name)} {hio.quoted(str(one))}")
         return " ".join(parts)
 
     def result(self) -> dict[str, Any]:
@@ -194,7 +193,7 @@ def _look_up(gate: Gate, facts: tr.Facts, people: Iterable[str]) -> list[str]:
     """Commands that show what the vault says about these people, but never the name of somebody who may be living."""
     known = [facts.tree.people[pid] for pid in people if pid in facts.tree.people and pid not in facts.living]
     names = dict.fromkeys(person.name for person in known if person.key.words)
-    return [f"archivist search{_in_vault(gate)} {shlex.quote(name)}" for name in list(names)[:3]]
+    return [f"archivist search{_in_vault(gate)} {hio.quoted(name)}" for name in list(names)[:3]]
 
 
 # --------------------------------------------------------------------------------------
@@ -243,12 +242,12 @@ def _search(gate: Gate) -> None:
         people, pages = ", ".join(gate.given["person"]), gate.given.get("pages", "")
         if "your_task" not in gate.facts:
             question = f"Search {code}, {years[0]}-{years[1]}{', ' * bool(pages)}{pages}, for {people}"
-            owner = shlex.quote(gate.given.get("owner", "NAME"))
+            owner = hio.quoted(gate.given.get("owner", "NAME"))
             repeated = [task["task_id"] for same, task in rt.earlier_work(rt.load_tasks(gate.vault)["tasks"], question, [wanted]) if same in rt.STOPS]
             new = gate.given.get("again") or f"This time for {people}, {years[0]}-{years[1]}"
             gate.next.append(
-                f"archivist task claim{_in_vault(gate)} --owner {owner} --question {shlex.quote(question)} --resource {shlex.quote(wanted)}"
-                + (f" --after {repeated[0]} --new {shlex.quote(new)}" if repeated else "")
+                f"archivist task claim{_in_vault(gate)} --owner {owner} --question {hio.quoted(question)} --resource {hio.quoted(wanted)}"
+                + (f" --after {repeated[0]} --new {hio.quoted(new)}" if repeated else "")
             )
         gate.next.append(
             f"At the end add this row to {files.negative_logs[0][1]}, also when you covered only a part: | {date.today()} | {code} | "
@@ -424,7 +423,7 @@ def _passage(gate: Gate, span: dict[str, Any], how: str, sha: str) -> None:
     if status in pf.CLOSED:
         gate.stop(
             f"This passage is closed ({pf.CLOSED[status]}): {about}. Reading the same ink again brings no news. Look for another record that names the same people or date.",
-            f"archivist paleo settle{_in_vault(gate)} --span-id {shlex.quote(name)} --anchor-class CLASS --reading TEXT --source-ref \"THE OTHER RECORD\"",
+            f"archivist paleo settle{_in_vault(gate)} --span-id {hio.quoted(name)} --anchor-class CLASS --reading TEXT --source-ref \"THE OTHER RECORD\"",
         )
         return
     model = gate.given.get("model")
@@ -435,7 +434,7 @@ def _passage(gate: Gate, span: dict[str, Any], how: str, sha: str) -> None:
         gate.stop(
             f"A model of the same family has read this passage on another picture of the page: {about}. Another cut of one photograph is no new evidence. "
             "If this picture is really sharper, record that first.",
-            f"archivist paleo unfreeze{_in_vault(gate)} --span-id {shlex.quote(name)} --gate better_capture --new-image-sha256 {sha} --word-px-before PIXELS --word-px-now PIXELS --justification \"WHERE IT COMES FROM\"",
+            f"archivist paleo unfreeze{_in_vault(gate)} --span-id {hio.quoted(name)} --gate better_capture --new-image-sha256 {sha} --word-px-before PIXELS --word-px-now PIXELS --justification \"WHERE IT COMES FROM\"",
         )
         return
     verdict = pf.check_preflight(gate.vault, span_id=name, image_sha256=sha, model_id=model)
@@ -464,10 +463,10 @@ def _reading_commands(gate: Gate, sha: str) -> None:
     if gate.given.get("image"):
         path, vault = Path(gate.given["image"]).resolve(), gate.vault.resolve()
         if path.is_relative_to(vault):
-            gate.next.append(f"archivist crop crop{_in_vault(gate)} --master {shlex.quote(path.relative_to(vault).as_posix())} --bbox 0.1,0.2,0.9,0.4")
+            gate.next.append(f"archivist crop crop{_in_vault(gate)} --master {hio.quoted(path.relative_to(vault).as_posix())} --bbox 0.1,0.2,0.9,0.4")
     gate.next.append(
-        f"archivist paleo record-attempt{_in_vault(gate)} --span-id NAME-OF-THE-PASSAGE --source-id {shlex.quote(gate.given.get('register', 'CODE'))} "
-        f"--image-id {shlex.quote(gate.given['page'])} --image-sha256 {sha} --model-id {shlex.quote(model or 'MODEL')} --reading TEXT --technique \"3x crop\" "
+        f"archivist paleo record-attempt{_in_vault(gate)} --span-id NAME-OF-THE-PASSAGE --source-id {hio.quoted(gate.given.get('register', 'CODE'))} "
+        f"--image-id {hio.quoted(gate.given['page'])} --image-sha256 {sha} --model-id {hio.quoted(model or 'MODEL')} --reading TEXT --technique \"3x crop\" "
         "--confidence-level medium --confidence-rationale TEXT --could-also-be TEXT --knew-the-answer YES-OR-NO"
     )
 
@@ -719,14 +718,14 @@ def _write(gate: Gate) -> None:
         gate.stop("This is a tree, so do not edit it in place. Save the new version beside it and name it with --candidate. Then people, links and new errors are compared.",
                   gate.command("candidate"))
     if gate.answer == GO and gate.given.get("candidate") and old is not None:
-        new = shlex.quote(gate.given["candidate"])
+        new = hio.quoted(gate.given["candidate"])
         if path.suffix.lower() in {".ged", ".gedcom"}:
-            gate.next.append(f"archivist gedcom create-patch --before {shlex.quote(str(path))} --after {new} --out {shlex.quote(path.name + '.patch.gz')}")
+            gate.next.append(f"archivist gedcom create-patch --before {hio.quoted(str(path))} --after {new} --out {hio.quoted(path.name + '.patch.gz')}")
         gate.next.append(f"Replace the file, read it back, and compare its hash with {gate.facts['candidate_sha256']}.")
 
 
 def _lease(gate: Gate, path: Path) -> None:
-    claim = f"archivist task claim{_in_vault(gate)} --owner NAME --question TEXT --resource {shlex.quote(path.name)}"
+    claim = f"archivist task claim{_in_vault(gate)} --owner NAME --question TEXT --resource {hio.quoted(path.name)}"
     tasks = rt.load_tasks(gate.vault)["tasks"]
     task = next((t for t in tasks if t["task_id"] == gate.given["task"]), None)
     if task is None:
@@ -745,7 +744,7 @@ def _lease(gate: Gate, path: Path) -> None:
             held = f"{other.get('owner')} also holds a lease on this file: {other['task_id']}, until {other['expires_utc']}."
             if other.get("owner") == task.get("owner"):
                 gate.stop(f"{held} If both are yours, close the one that you no longer need.",
-                          f"archivist task release {other['task_id']}{_in_vault(gate)} --owner {shlex.quote(other['owner'])} --outcome OUTCOME --result TEXT")
+                          f"archivist task release {other['task_id']}{_in_vault(gate)} --owner {hio.quoted(other['owner'])} --outcome OUTCOME --result TEXT")
             else:
                 gate.stop(held)
 
@@ -817,7 +816,7 @@ def _shortened_text(gate: Gate, path: Path, new_path: Path) -> None:
         return
     if added:
         gate.note(f"The new version is shorter, but it adds {hio.count(len(added), 'name, number or date', 'names, numbers and dates')}: {', '.join(added[:3])}{', …' if len(added) > 3 else ''}. "
-                  f"If you only shortened the text, take them out. This shows all: archivist same-facts {shlex.quote(str(path))} {shlex.quote(str(new_path))}")
+                  f"If you only shortened the text, take them out. This shows all: archivist same-facts {hio.quoted(str(path))} {hio.quoted(str(new_path))}")
 
 
 def _back_to_an_old_date(gate: Gate, old: gm.Tree, new: gm.Tree, steps: list[gu.StepBack]) -> None:
@@ -857,8 +856,8 @@ def _searches_with_the_old_name(gate: Gate, old: gm.Tree, new: gm.Tree) -> None:
     for entry, pid in found[:3]:
         code, years = vl.first_code(entry.text), vl.year_range(entry.text)
         if code and years:
-            gate.next.append(f"archivist before search{_in_vault(gate)} --register {shlex.quote(code)} --years {_first_and_last(years)} --person {shlex.quote(corrected[pid][1])} "
-                             f"--again {shlex.quote(f'The name is corrected. The earlier search looked for {corrected[pid][0]}.')}")
+            gate.next.append(f"archivist before search{_in_vault(gate)} --register {hio.quoted(code)} --years {_first_and_last(years)} --person {hio.quoted(corrected[pid][1])} "
+                             f"--again {hio.quoted(f'The name is corrected. The earlier search looked for {corrected[pid][0]}.')}")
 
 
 def _compare_trees(gate: Gate, old: bytes | None, new: bytes) -> None:
@@ -901,7 +900,7 @@ def _second_look(gate: Gate, old_dates: list[str], warnings: list[str]) -> None:
         for text in warnings[:NEW_WARNINGS_SHOWN]:
             gate.ask(f"New warning, {text}")
     if len(old_dates) > SHOWN_AT_MOST or len(warnings) > NEW_WARNINGS_SHOWN:
-        gate.next.append(f"archivist gedcom stage-b-preflight --before {shlex.quote(gate.given['file'])} --after {shlex.quote(gate.given['candidate'])}")
+        gate.next.append(f"archivist gedcom stage-b-preflight --before {hio.quoted(gate.given['file'])} --after {hio.quoted(gate.given['candidate'])}")
     if (old_dates or warnings) and gate.command() not in gate.next:
         gate.next.append(gate.command())
 
@@ -975,10 +974,10 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     facts = tr.Facts(tree, gm.day_of(date.today()))
     if facts.living:
         some = ", ".join(list(facts.living)[:SHOWN_AT_MOST])
-        gate.stop(f"{hio.count(len(facts.living), 'person', 'people')} may be living: {some}. Remove them, or find their death records.", f"archivist tree-check {shlex.quote(gate.given['file'])} --only maybe-living --limit 0")
+        gate.stop(f"{hio.count(len(facts.living), 'person', 'people')} may be living: {some}. Remove them, or find their death records.", f"archivist tree-check {hio.quoted(gate.given['file'])} --only maybe-living --limit 0")
     errors = sum(finding.level == "error" for finding in tc.run_tests(facts, tr.TESTS))
     if errors:
-        gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {shlex.quote(gate.given['file'])}")
+        gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {hio.quoted(gate.given['file'])}")
     _titles(gate, tree)
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
     if private_tree := gate.given.get("made_from"):

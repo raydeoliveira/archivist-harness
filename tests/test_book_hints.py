@@ -10,6 +10,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import acts_index as ai  # noqa: E402
 import book_cards as bc  # noqa: E402
+import harness_io as hio  # noqa: E402
 import printed_commands as pc  # noqa: E402
 from test_acts import line  # noqa: E402
 from test_preflight import GateCase, png  # noqa: E402
@@ -44,7 +45,7 @@ class HintCase(GateCase):
         for note in notes:
             if found := re.search(r"archivist [a-z-]+ .*$", note):
                 self.assertEqual(pc.problem_with(found[0]), "", note)
-                self.assertIn(f"--vault {self.vault}", found[0])
+                self.assertIn(f"--vault {hio.quoted(str(self.vault))}", found[0])
         return "\n".join(notes)
 
 
@@ -172,7 +173,7 @@ class CardsBeforeSearchTests(HintCase):
         self.assertIn("No book of CNT14/3 with a card covers 1800 to 1810: CNT14/3/7 (1681-1699), CNT14/3/8 (1700-1715).", self.search("Zita Papoila", register="CNT14/3", years="1800-1810"))
 
     def test_without_a_card_the_gate_offers_to_begin_one(self) -> None:
-        self.assertIn(f"archivist book CNT14/3/7 --set years=FIRST-LAST pictures=NUMBER --vault {self.vault}", self.search("Zita Papoila"))
+        self.assertIn(f"archivist book CNT14/3/7 --set years=FIRST-LAST pictures=NUMBER --vault {hio.quoted(str(self.vault))}", self.search("Zita Papoila"))
 
     def test_a_damaged_file_is_named_and_stops_nobody(self) -> None:
         (self.vault / "books.json").write_text("{\"books\": [{\"code\": \"CNT14/3/7\", \"years\": \"long ago\"}]}", encoding="utf-8")
@@ -223,7 +224,7 @@ class PicturesBeforeSearchTests(HintCase):
             self.save(f"primaries/CNT14_3_7_m{number:04d}.png")
         text = self.search("Zita Papoila")
         self.assertIn("already saved: 4 (pictures 1 to 3, 7), for example", text)
-        self.assertIn(f"archivist held --vault {self.vault} CNT14/3/7", text)
+        self.assertIn(f"archivist held --vault {hio.quoted(str(self.vault))} CNT14/3/7", text)
 
     def test_no_saved_picture_is_no_proof_that_the_page_is_missing(self) -> None:
         text = self.search("Zita Papoila")

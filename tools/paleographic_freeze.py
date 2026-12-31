@@ -20,7 +20,6 @@ import json
 from pathlib import Path
 import re
 import secrets
-import shlex
 import sys
 from typing import Any, Iterable
 
@@ -369,7 +368,7 @@ def _refuse_a_telling_name(span: dict[str, Any], new: bool, *readings: str, knew
     if word and new:
         raise ValueError(
             f"The name of the passage holds \"{word}\", a word of the reading, so the next reader would know the answer before looking. Name only the place on the page. "
-            f"Send the same command again with --span-id {shlex.quote(neutral_name(span['source_id'], span['image_id'], span['field_scope']))}"
+            f"Send the same command again with --span-id {hio.quoted(neutral_name(span['source_id'], span['image_id'], span['field_scope']))}"
         )
     if word and not knew_the_answer:
         raise ValueError(
@@ -388,7 +387,7 @@ def _notes(vault: Path, attempt: dict[str, Any], span_id: str) -> list[str]:
     elif attempt["knew_the_answer"] == "yes":
         out.append(
             "Kept, but not counted: who knew the answer confirms nothing. For a reading that counts, prepare the request for a reader who knows nothing: "
-            f"archivist paleo blind-packet{_in_vault(vault)} --span-id {shlex.quote(span_id)} --for-family FAMILY"
+            f"archivist paleo blind-packet{_in_vault(vault)} --span-id {hio.quoted(span_id)} --for-family FAMILY"
         )
     elif attempt["knew_the_answer"] == NOT_SAID:
         out.append("You did not say whether the reader knew the expected name or year. Add --knew-the-answer yes or no next time: a reader who knew it confirms nothing.")
@@ -534,8 +533,8 @@ def record_attempt(
 def _record_command(vault: Path, span: dict[str, Any], image_sha256: str) -> str:
     """The command that logs the answer to a blind packet."""
     return (
-        f"archivist paleo record-attempt{_in_vault(vault)} --span-id {shlex.quote(span['span_id'])} --source-id {shlex.quote(str(span.get('source_id') or 'CODE'))} "
-        f"--image-id {shlex.quote(str(span.get('image_id') or 'folio'))} --image-sha256 {image_sha256} --model-id MODEL --answered-by MODEL --knew-the-answer YES-OR-NO "
+        f"archivist paleo record-attempt{_in_vault(vault)} --span-id {hio.quoted(span['span_id'])} --source-id {hio.quoted(str(span.get('source_id') or 'CODE'))} "
+        f"--image-id {hio.quoted(str(span.get('image_id') or 'folio'))} --image-sha256 {image_sha256} --model-id MODEL --answered-by MODEL --knew-the-answer YES-OR-NO "
         "--reading TEXT --technique '3x crop' --confidence-level medium --confidence-rationale TEXT --could-also-be TEXT"
     )
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 from datetime import date, timedelta
 from pathlib import Path
 import re
-import shlex
 import sys
 from typing import Any
 
@@ -17,6 +16,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import book_parts as bp  # noqa: E402
 import gedcom_model as gm  # noqa: E402
+import harness_io as hio  # noqa: E402
 import vault_lookup as vl  # noqa: E402
 
 OUTCOMES = {
@@ -101,7 +101,7 @@ def problem_with(outcome: str, result: str, task: dict[str, Any]) -> tuple[str, 
     if copied or _says(result) < SHORTEST_RESULT:
         said = "This is only the example of this program" if copied else f"\"{result.strip()}\" tells the next reader nothing" if result.strip() else "The result is empty"
         return (f"{said}. Others search this list, not your files. Say what came out, also when nothing was found: where you looked, for whom, and what is still open. "
-                f"For example: --result {shlex.quote(EXAMPLE)}", outcome if outcome in OUTCOMES else "stopped", "TEXT")
+                f"For example: --result {hio.quoted(EXAMPLE)}", outcome if outcome in OUTCOMES else "stopped", "TEXT")
     if outcome not in OUTCOMES:
         words = "\n".join(f"  {word:<8} {meaning}" for word, meaning in OUTCOMES.items())
         wrong = f"\"{outcome}\" is not one of the outcomes" if outcome else "--outcome is missing"

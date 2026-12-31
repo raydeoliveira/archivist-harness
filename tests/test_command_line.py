@@ -5,6 +5,7 @@ import os
 from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -148,9 +149,19 @@ class OptionTests(CommandCase):
 
     def test_a_missing_program_name_is_explained(self) -> None:
         with mock.patch("harness_io.shutil.which", return_value=None):
-            self.assertIn("Write instead: python3", self.run_cli("lessons", "--step", "read")[1])
+            self.assertIn("Write instead: python", self.run_cli("lessons", "--step", "read")[1])
         with mock.patch("harness_io.shutil.which", return_value="/usr/bin/archivist"):
             self.assertNotIn("Write instead", self.run_cli("lessons", "--step", "read")[1])
+
+    def test_the_command_line_of_windows_knows_only_double_quotes(self) -> None:
+        cases = {
+            r"C:\Users\Ana Rosa\vault": r'"C:\Users\Ana Rosa\vault"', "C:\\scans\\": '"C:\\scans\\\\"', 'Who is "o velho"?': r'"Who is \"o velho\"?"',
+            "CNT14/3/7": "CNT14/3/7", "": '""',
+        }
+        with mock.patch("harness_io.os.name", "nt"):
+            self.assertEqual({text: hio.quoted(text) for text in cases}, cases)
+        for text, word in cases.items():
+            self.assertEqual(shlex.split(word), [text])
 
 
 class McpToolTests(unittest.TestCase):

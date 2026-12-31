@@ -8,7 +8,6 @@ Pure Python 3 standard library only. Zero network calls. Changes nothing.
 from __future__ import annotations
 
 from pathlib import Path
-import shlex
 import sys
 from typing import Iterable
 
@@ -89,7 +88,7 @@ def _on_cards(cards: list[bc.Card], code: str, years: tuple[int, int], option: s
         if card not in asked and _same_parish(card.code, code):
             out += [f"Another book of this parish, {card.code}, also holds: {text.rstrip('.')}." for text in card.also if _in_years(text, years)]
     if not asked:
-        out.append(f"This book has no card yet. When you see its first and last page, note the years and the number of pictures: archivist book {shlex.quote(code)} --set years=FIRST-LAST pictures=NUMBER{option}")
+        out.append(f"This book has no card yet. When you see its first and last page, note the years and the number of pictures: archivist book {hio.quoted(code)} --set years=FIRST-LAST pictures=NUMBER{option}")
     return out
 
 
@@ -132,7 +131,7 @@ def _leaf_and_picture(code: str, card: bc.Card | None, page: hp.Pages, named: hp
     if not pictures or not (card is None or len(card.pairs) < bc.NEEDED_PAIRS):
         return []
     leaf = bc.Pair(0, leaves[0]).written_page if leaves and leaves[0][2] else "LEAF"
-    return [f"When you see the number of the leaf in the corner, note it on the card of the book. From {bc.NEEDED_PAIRS} such pairs on, the program works out where a leaf is: archivist book {shlex.quote(code)} --set pair={pictures[0][1]}:{leaf}{option}"]
+    return [f"When you see the number of the leaf in the corner, note it on the card of the book. From {bc.NEEDED_PAIRS} such pairs on, the program works out where a leaf is: archivist book {hio.quoted(code)} --set pair={pictures[0][1]}:{leaf}{option}"]
 
 
 # --------------------------------------------------------------------------------------
@@ -162,7 +161,7 @@ def _saved(vault: Path, code: str, card: bc.Card | None) -> list[str]:
         return []
     seen = hp.look(hp.folders_for(vault), LOOK_SECONDS)
     found = hp.find(seen, code, card)
-    ask = f"archivist held{vl.vault_option(vault)} {shlex.quote(code)}"
+    ask = f"archivist held{vl.vault_option(vault)} {hio.quoted(code)}"
     if books := found.books():
         out = [f"Pictures of {len(books)} books of {code} are already saved, for example of {next(iter(books))}. See which ones before you fetch a page: {ask}"]
     elif found.whole:
@@ -211,7 +210,7 @@ def _on_lists(vault: Path, code: str, years: tuple[int, int], people: list[str],
     """Which acts have these names, and which pages nobody has listed."""
     option, lists = vl.vault_option(vault), ai.lists_for(vault, code)
     if not lists:
-        return [f"Nobody has listed the acts of this book yet. List every act on the pages that you read, and the next question finds its act there: archivist acts new {shlex.quote(code)}{option}"]
+        return [f"Nobody has listed the acts of this book yet. List every act on the pages that you read, and the next question finds its act there: archivist acts new {hio.quoted(code)}{option}"]
     out = []
     for acts in lists:
         pictures = card.pictures.numbers if card and card.pictures and vl.same_book(acts.book, card.code) else None
@@ -265,7 +264,7 @@ def _listed(vault: Path, code: str, page: hp.Pages) -> list[str]:
     lists, option = ai.lists_for(vault, code), vl.vault_option(vault)
     lists = [acts for acts in lists if vl.same_book(acts.book, code)] or lists
     if not lists:
-        return [f"There is no list of acts for this book. List every act of this page, not only the one that you need: archivist acts new {shlex.quote(code)}{option}"]
+        return [f"There is no list of acts for this book. List every act of this page, not only the one that you need: archivist acts new {hio.quoted(code)}{option}"]
     if len(lists) > 1:
         return [f"{code} fits several lists of acts: {', '.join(acts.book for acts in lists)}. Give --register the code of one book to see whether this page is listed."]
     return [text for kind, number, _ in sorted(page) if kind == "image" for text in _on_picture(lists[0], number, option)]
@@ -280,5 +279,5 @@ def _on_picture(acts: ai.ActList, number: int, option: str) -> list[str]:
             what = f"searched only for {acts.looked_for(pages)}" if pages.state == ai.SEARCHED else f"noted as \"{pages.state}\""
             out.append(f"Picture {number} was {what}{' by ' + pages.reader if pages.reader else ''} ({acts.name}:{pages.line}).")
     if number not in acts.listed:
-        out.append(f"Nobody has listed the acts of picture {number}. While you are there, add a line for each act to {acts.name}. Then: archivist acts check {shlex.quote(acts.book)}{option}")
+        out.append(f"Nobody has listed the acts of picture {number}. While you are there, add a line for each act to {acts.name}. Then: archivist acts check {hio.quoted(acts.book)}{option}")
     return out

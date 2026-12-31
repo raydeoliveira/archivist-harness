@@ -175,7 +175,7 @@ def audit_storage(vault: Path) -> dict[str, Any]:
         sz = f.stat().st_size
         total_bytes += sz
         name_low = f.name.lower()
-        rel = str(f.relative_to(vault))
+        rel = f.relative_to(vault).as_posix()
         if f.name.endswith(".ged.before") or ".ged.before" in name_low:
             uncompressed_befores.append(rel)
         if "contact_sheet" in name_low or "screening_sheet" in name_low:

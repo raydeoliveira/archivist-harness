@@ -782,7 +782,7 @@ class WriteTests(GateCase):
 
     def test_a_second_lease_of_your_own_says_how_to_close_it(self) -> None:
         second = rt.claim_task(self.vault, owner="ana", question="Another change", resources=["canonical"])["task"]["task_id"]
-        self.says(self.write("STOP"), "ana also holds a lease", "If both are yours, close the one", f"archivist task release {second} --vault {self.vault} --owner ana --outcome OUTCOME")
+        self.says(self.write("STOP"), "ana also holds a lease", "If both are yours, close the one", f"archivist task release {second} --vault {hio.quoted(str(self.vault))} --owner ana --outcome OUTCOME")
         rt.release_task(self.vault, task_id=second, owner="ana", outcome="found", result="The birth of Rosa Papoila was right: CNT14/3/7, f. 24v.")
         self.write("GO")
 
@@ -1010,7 +1010,7 @@ class PublishTests(GateCase):
         self.says(
             result, "In this copy 6 entries no longer name their source (3 births, 3 deaths), so nobody can check them. For example birth 1700 of @P0@ Rosa Papoila; death 1760 of @P0@ Rosa Papoila; "
             "birth 1701 of @P1@ Tecla Papoila. A program that cleans titles often drops the whole source. Keep a clean one, such as archive, register and picture. The same command with --json lists them all.",
-            f"--made-from {private} --json",
+            f"--made-from {hio.quoted(str(private))} --json",
         )
         self.assertEqual(len(result["facts"]["facts_without_their_source"]), 6)
         clean = self.publish("ASK", tree("P", "+2 SOUR @S@", title="Baptisms of Vila Nova"), made_from=private)
@@ -1026,7 +1026,7 @@ class PublishTests(GateCase):
         result = self.publish("ASK", tree("P"), made_from=private)
         self.says(
             result, "In this copy 1 person has lost their parents and 1 person has lost their husband or wife, although the private tree names them. "
-            "For example @P1@ Rosa Papoila (parents: Tomé Papoila, Zulmira Cotovia); @P2@ Ivo Melro (partners: Zulmira Cotovia).", "write down why they are missing", f"--made-from {private} --json",
+            "For example @P1@ Rosa Papoila (parents: Tomé Papoila, Zulmira Cotovia); @P2@ Ivo Melro (partners: Zulmira Cotovia).", "write down why they are missing", f"--made-from {hio.quoted(str(private))} --json",
         )
         self.assertEqual(result["facts"]["relatives_left_out"], {"parents": {"@P1@": ["Tomé Papoila", "Zulmira Cotovia"]}, "partners": {"@P2@": ["Zulmira Cotovia"]}})
         whole_copy = tree("P", *(card.replace("@I", "@P") for card in bare), family("F1", "P3", "P4", "P1"), family("F2", "P2", "P4"))

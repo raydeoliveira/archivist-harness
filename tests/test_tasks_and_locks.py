@@ -474,7 +474,7 @@ class OpenEndTests(TaskCase):
     def test_a_time_that_is_over_or_cannot_be_read_is_refused(self) -> None:
         for by, said in (
             ("2020-01-03", "is over already"), ("tomorrow", "cannot be read as a time"), ("3 Jan", "cannot be read as a time"),
-            ("9999-12-31", "no time that a calendar has"), ("9999-12-31T23:59:59-12:00", "no time that a calendar has"),
+            ("9999-12-31", "no time for a plan"), ("0001-01-01T00:00:00+12:00", "no time for a plan"),
         ):
             with self.subTest(by), self.assertRaisesRegex(ValueError, said):
                 rt.expect_run(self.vault, what="Second reading of image 12", by=by)

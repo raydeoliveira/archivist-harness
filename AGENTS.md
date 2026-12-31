@@ -111,10 +111,10 @@ Read the one you need. Don't load them all.
 
 ```bash
 archivist init --vault vault --demo                          # a sample vault to try things in
-archivist search 'Silva 1824' --vault vault                  # search notes, tree and empty searches
+archivist search "Silva 1824" --vault vault                  # search notes, tree and empty searches
 archivist task status --vault vault                          # what is overdue, and who is working on what
-archivist task claim --owner ana --question 'Baptism of Rosa Papoila' --resource register:CNT14/3:m0010-m0040 --vault vault
-archivist before search --register CNT14/3 --years 1700-1710 --person 'Rosa Papoila' --vault vault
+archivist task claim --owner ana --question "Baptism of Rosa Papoila" --resource register:CNT14/3:m0010-m0040 --vault vault
+archivist before search --register CNT14/3 --years 1700-1710 --person "Rosa Papoila" --vault vault
 archivist before search --register CNT14/3 --years 1700-1710 --person @I1@ --gedcom vault/sample_tree.ged --vault vault   # and which other acts name the parents
 archivist held CNT14/3/7 m0012 --vault vault                   # is this page saved already?
 archivist book CNT14/3 --vault vault                         # what is known about a book

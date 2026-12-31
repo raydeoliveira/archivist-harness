@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import book_cards as bc  # noqa: E402
 import held_pictures as hp  # noqa: E402
+import harness_io as hio  # noqa: E402
 import init_vault as iv  # noqa: E402
 import printed_commands as pc  # noqa: E402
 from test_preflight import png  # noqa: E402
@@ -79,7 +80,7 @@ class BookTests(HeldCase):
             answer = self.held("CNT14", page, code=2)
             self.assertIn("CNT14 is not one book. This page is here from 2 books: CNT14/3/7, CNT14/4/8. Which one do you mean?", answer)
         self.assertIn("Here: picture 13 of CNT14.", self.held("CNT14", "m0013"))
-        self.assertIn("CNT14-004-0008/0012.jpg", self.held("CNT14/4", "m0012"))
+        self.assertIn(str(Path("CNT14-004-0008/0012.jpg")), self.held("CNT14/4", "m0012"))
         self.save("CNT14_m0012.jpg")
         self.assertIn("- CNT14: 1 picture: 12. The names of these files give no book", self.held("CNT14"))
 
@@ -124,7 +125,7 @@ class PageTests(HeldCase):
         large = self.save("CNT14-003-0007/0012.tif", b"II*\x00" + b"x" * 9000)
         text = self.held(BOOK, "m0012")
         self.assertIn("Here: picture 12 of CNT14/3/7.", text)
-        self.assertIn(f"Take the largest file. Before you read it: archivist before read --vault {self.vault} --register CNT14/3/7 --page m0012 --image {large}", text)
+        self.assertIn(f"Take the largest file. Before you read it: archivist before read --vault {hio.quoted(str(self.vault))} --register CNT14/3/7 --page m0012 --image {hio.quoted(str(large))}", text)
 
     def test_a_folder_that_is_no_vault_answers_without_the_next_command(self) -> None:
         """It has no list of readings, so `before read` could only stop there."""
@@ -143,7 +144,7 @@ class PageTests(HeldCase):
         self.assertIn("Of this book these pictures are here: 1.", text)
         self.assertIn(f"Looked in: {self.vault} (1 picture).", text)
         self.assertIn("picture_folders.txt", text)
-        self.assertIn(f"archivist held --vault {self.vault} CNT14/3/7 m0012 --also FOLDER", text)
+        self.assertIn(f"archivist held --vault {hio.quoted(str(self.vault))} CNT14/3/7 m0012 --also FOLDER", text)
 
     def test_a_crop_or_a_preview_is_not_the_page(self) -> None:
         self.save("crops/CNT14_3_7_m0012_line3.png", png(300, 90))
@@ -203,7 +204,7 @@ class CardTests(HeldCase):
         self.card("film=7891234+118")
         text = self.held(BOOK)
         self.assertIn("3 pictures are here: 12 to 13, 576.", text)
-        self.assertIn(f"Pictures of the next book on the film may be among them. How many has this book? archivist book CNT14/3/7 --set pictures=NUMBER --vault {self.vault}", text)
+        self.assertIn(f"Pictures of the next book on the film may be among them. How many has this book? archivist book CNT14/3/7 --set pictures=NUMBER --vault {hio.quoted(str(self.vault))}", text)
         self.card("pictures=310")
         self.assertIn("2 pictures are here: 12 to 13.", self.held(BOOK))
         self.assertIn("007891234_00130.jpg", self.held(BOOK, "m0012"))
@@ -223,7 +224,7 @@ class CardTests(HeldCase):
     def test_a_leaf_leads_to_its_picture(self) -> None:
         self.save("CNT14_3_7_m0100.jpg")
         self.card("pair=12:4r,86:41r,174:85r")
-        self.assertIn(f"By the card of the book, leaf 48r should be near picture 100: archivist held --vault {self.vault} CNT14/3/7 m0100", self.held(BOOK, "f. 48r", code=1))
+        self.assertIn(f"By the card of the book, leaf 48r should be near picture 100: archivist held --vault {hio.quoted(str(self.vault))} CNT14/3/7 m0100", self.held(BOOK, "f. 48r", code=1))
 
 
 class OtherNameTests(HeldCase):
@@ -238,6 +239,15 @@ class OtherNameTests(HeldCase):
         self.assertIn("The name gives no book at all: 1, for example", text)
         self.assertNotIn("CNT14_3_8", text)
         self.assertNotIn("007891234", text)
+
+    def test_a_day_in_a_name_is_no_film(self) -> None:
+        scans = self.vault / "scans 20261231"
+        scans.mkdir()
+        for name in ("IMG_20260103_120055.jpg", "20260103_120055.jpg", "photo.jpg", "z832169b.jpg"):
+            self.save(name, folder=scans)
+        for film in ("007891234_00012.jpg", "dgs7891234 12.jpg", "film 832169 12.jpg"):
+            self.save(film)
+        self.assertIn("The name gives no book at all: 4, for example", self.held(BOOK, "m0012", code=1))
 
     def test_the_same_picture_under_another_name(self) -> None:
         own, twin = self.save("IMG_2041.jpg", folder=self.dir), self.save("CNT14_3_7_m0012.jpg")

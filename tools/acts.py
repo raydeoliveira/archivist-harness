@@ -13,7 +13,6 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
-import shlex
 import sys
 from typing import Any
 
@@ -54,7 +53,7 @@ def new_list(vault: Path, code: str) -> str:
     return "\n".join([
         f"Made {path}. Its first lines explain the columns.",
         "Write one line for each act, page after page, also for the acts that you do not need today. The next question then finds its act there.",
-        f"Afterwards: archivist acts check {shlex.quote(code)}{vl.vault_option(vault)}",
+        f"Afterwards: archivist acts check {hio.quoted(code)}{vl.vault_option(vault)}",
         *filter(None, [hio.how_to_call()]),
     ])
 
@@ -76,7 +75,7 @@ def find_lists(vault: Path, wanted: list[str]) -> list[ai.ActList]:
         lists = [ai.ActList(files[0], str(one))] if files else [] if one.endswith(".tsv") else ai.lists_for(hio.require_vault(vault), one)
         if not lists:
             code = Path(one).stem if one.endswith(".tsv") else one
-            raise FileNotFoundError(f"There is no list of acts for {one}. Make one with: archivist acts new {shlex.quote(code)}{vl.vault_option(vault)}")
+            raise FileNotFoundError(f"There is no list of acts for {one}. Make one with: archivist acts new {hio.quoted(code)}{vl.vault_option(vault)}")
         out |= {acts.path.resolve(): acts for acts in lists}
     return list(out.values())
 
@@ -127,7 +126,7 @@ def format_report(found: dict[str, Any], limit: int, option: str) -> str:
     if not (found["wrong"] or found["look_again"]):
         lines.append("Every line can be used. That does not prove that the names are read correctly." if found["acts"] else "No act is listed yet.")
     if found["last"] and not found["pictures_of_the_book"]:
-        lines.append(f"The list ends with picture {found['last']}. How many pictures has the book? Note it once: archivist book {shlex.quote(found['register'])} --set pictures=NUMBER{option}")
+        lines.append(f"The list ends with picture {found['last']}. How many pictures has the book? Note it once: archivist book {hio.quoted(found['register'])} --set pictures=NUMBER{option}")
     return "\n".join(lines)
 
 

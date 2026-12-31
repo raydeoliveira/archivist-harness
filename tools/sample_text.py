@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
-import shlex
 import sys
 from typing import Iterable
 
@@ -101,7 +100,7 @@ def problem_with(option: str, text: str, needed: bool = True) -> str:
         return ""
     advice = "Write your own answer" if example else "Look up the real value"
     advice += "." if needed else f", or leave {name} out."
-    return f"{name} {wrong}, so nobody can check it. {advice} {f'For example: {name} {shlex.quote(example)}' if example else 'Do not guess it.'}"
+    return f"{name} {wrong}, so nobody can check it. {advice} {f'For example: {name} {hio.quoted(example)}' if example else 'Do not guess it.'}"
 
 
 def left_in(row: str) -> str:

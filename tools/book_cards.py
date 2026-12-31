@@ -17,7 +17,6 @@ from datetime import date
 import json
 from pathlib import Path
 import re
-import shlex
 import sys
 from typing import Any
 
@@ -330,7 +329,7 @@ def _values(given: list[str], code: str) -> list[tuple[str, str]]:
         field = next((field for field in FIELDS if field.rstrip("s") == name.strip().lower().rstrip("s")), "")
         if not (sign and field):
             wrong = f"\"{name.strip()}\" is no field of a card" if sign else f"\"{one}\" has no \"=\""
-            raise ValueError(f"{wrong}. Write NAME=VALUE, for example: archivist book {shlex.quote(code)} --set years=1681-1717 pictures=310\nThe fields:\n{_fields()}")
+            raise ValueError(f"{wrong}. Write NAME=VALUE, for example: archivist book {hio.quoted(code)} --set years=1681-1717 pictures=310\nThe fields:\n{_fields()}")
         out.append((field, " ".join(text.split())))
     return out
 
@@ -351,7 +350,7 @@ def _all(vault: Path, option: str) -> tuple[int, list[str], list[Card]]:
 
 
 def _one(vault: Path, code: str, page: str, option: str) -> tuple[int, list[str], list[Card]]:
-    card, quoted = card_of(vault, code), shlex.quote(code)
+    card, quoted = card_of(vault, code), hio.quoted(code)
     asked = sorted(vl.page_names(page))
     if page and len(asked) != 1:
         raise ValueError(f"\"{page}\" is not one page. Write one leaf (f. 86v), one page (p. 387) or one picture (m0174).")

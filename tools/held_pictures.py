@@ -19,7 +19,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import sys
 import time
 from typing import Any, Iterable
@@ -42,7 +41,8 @@ _PART = re.compile(r"(?<![a-z])(?:crops?|recortes?|details?|detalhes?|thumbs?|th
 _ICLOUD = re.compile(r"\.(.+)\.icloud")
 _HASH = re.compile(r"(?=.*[a-f])[0-9a-f]{12,63}|[0-9a-f]{64}", re.IGNORECASE)
 _FILM = re.compile(r"(?:film|filme|microfilm|dgs|gs)?[\s#:._-]*0*(\d{5,10})", re.IGNORECASE)
-_FILM_IN_NAME = re.compile(r"(?<!\d)\d{6,10}(?!\d)")
+_FILM_IN_NAME = re.compile(  # 007891234, but not the day and the time in IMG_20260103_120055, nor digits inside a word
+    r"(?<![^\W_])(?<!\d{8}[_-])(?:dgs|gs|filme?|microfilm)?[\s#:._-]*(?!(?:19|20)\d\d[01]\d[0-3]\d(?!\d))\d{6,10}(?!\d)", re.IGNORECASE)
 _DEEPER = re.compile(r"(?:[\W_]+(?!(?:1[3-9]|20)\d\d(?!\d))\d{1,4}(?!\d))*")  # the next numbers of a code, but no years
 _ROW = re.compile(r"(?:m|images?|pictures?)?\s*(\d{1,5})\s*(?:-|–|to)\s*m?(\d{1,5})", re.IGNORECASE)
 _ONLY_IN_CLOUD = (("st_flags", 0x40000000), ("st_file_attributes", 0x00401000))  # macOS and Windows
@@ -363,7 +363,7 @@ def book_answer(found: Found, code: str, vault: Path, card: bc.Card | None = Non
     if missing:
         lines.append(f"{f'Missing, because the book has the pictures {known}' if known else 'Missing between them'} ({len(missing)}): {ai.spans(missing)}.")
     if not known and any(held.by_film for held in found.whole):
-        lines.append(f"Pictures of the next book on the film may be among them. How many has this book? archivist book {shlex.quote(code)} --set pictures=NUMBER{vl.vault_option(vault)}")
+        lines.append(f"Pictures of the next book on the film may be among them. How many has this book? archivist book {hio.quoted(code)} --set pictures=NUMBER{vl.vault_option(vault)}")
     places = Counter(held.picture.path.parent for held in found.whole)
     lines += [f"- {place}: {hio.count(number, 'file')}" for place, number in places.most_common(SHOWN)]
     if silent := [held.picture for held in found.whole if not held.pages]:
@@ -380,7 +380,7 @@ def _series(books: dict[str, list[Held]], code: str, vault: Path) -> list[str]:
         numbers = {held.number for held in group if held.number is not None}
         lines.append(f"- {name}: {hio.count(len(numbers) or len(group), 'picture')}{': ' + ai.spans(numbers) if numbers else ''}{'. The names of these files give no book' if name == code else ''}")
     best = max((name for name in books if name != code), key=lambda name: len(books[name]))
-    return [*lines, f"For one of them: archivist held{vl.vault_option(vault)} {shlex.quote(best)}"]
+    return [*lines, f"For one of them: archivist held{vl.vault_option(vault)} {hio.quoted(best)}"]
 
 
 def _refuse_series(found: Found, page: str, group: Iterable[Held], vault: Path) -> None:
@@ -389,7 +389,7 @@ def _refuse_series(found: Found, page: str, group: Iterable[Held], vault: Path) 
         code = found.book.written
         names = sorted(name for name in books if name != code)
         shown = ", ".join(names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "")
-        raise ValueError(f"{code} is not one book. This page is here from {len(books)} books: {shown}. Which one do you mean? For example: archivist held{vl.vault_option(vault)} {shlex.quote(names[0])} {shlex.quote(page)}")
+        raise ValueError(f"{code} is not one book. This page is here from {len(books)} books: {shown}. Which one do you mean? For example: archivist held{vl.vault_option(vault)} {hio.quoted(names[0])} {hio.quoted(page)}")
 
 
 def _before_reading(picture: Picture) -> str:
@@ -406,8 +406,8 @@ def page_answer(found: Found, code: str, asked: Pages, vault: Path, card: bc.Car
     if good:
         best = max(good, key=lambda picture: picture.size)
         word = next(iter(sorted(asked)))
-        page = f"m{word[1]:04d}" if word[0] == "image" else shlex.quote(f"{'f.' if word[0] == 'leaf' else 'p.'} {word[1]}{word[2]}")
-        read = f"archivist before read{vl.vault_option(vault)} --register {shlex.quote(code)} --page {page} --image {shlex.quote(str(best.path))}"
+        page = f"m{word[1]:04d}" if word[0] == "image" else hio.quoted(f"{'f.' if word[0] == 'leaf' else 'p.'} {word[1]}{word[2]}")
+        read = f"archivist before read{vl.vault_option(vault)} --register {hio.quoted(code)} --page {page} --image {hio.quoted(str(best.path))}"
         advice = [_before_reading(best)] if _before_reading(best) else [
             *(["Take the largest file."] if len(good) > 1 else []),
             *([f"Before you read it: {read}"] if vl.is_vault(vault) else []),  # another folder has no list of readings to ask
@@ -429,7 +429,7 @@ def _by_leaf(code: str, page: bc.Page, option: str, card: bc.Card | None) -> str
     """The files are named by picture, and somebody asks for a leaf."""
     begin = "The files are named by picture, not by leaf or page."
     if pictures := card.on_pictures(page) if card else None:
-        return f"{begin} By the card of the book, {bc.page_name(page)} should be near picture {pictures[0]}: archivist held{option} {shlex.quote(code)} m{pictures[0]:04d}"
+        return f"{begin} By the card of the book, {bc.page_name(page)} should be near picture {pictures[0]}: archivist held{option} {hio.quoted(code)} m{pictures[0]:04d}"
     return f"{begin} Which picture shows it? Open two of them and count from the number in the corner."
 
 
@@ -516,7 +516,7 @@ def answer(vault: Path, code: str, page: str, also: list[str], seconds: float) -
             here, lines = book_answer(found, code, vault, card)
     lines += seen.told()
     if not here:
-        again = f"archivist held{vl.vault_option(vault)} {shlex.quote(code)}{' ' + shlex.quote(page) if page else ''} --also FOLDER"
+        again = f"archivist held{vl.vault_option(vault)} {hio.quoted(code)}{' ' + hio.quoted(page) if page else ''} --also FOLDER"
         lines.append(f"Pictures in another folder? For every time, write the folder into {vault / vl.FOLDERS_FILE}, one in each line. For this time: {again}")
     return {"here": here, "answer": lines, "looked_in": [str(folder) for folder in seen.folders], "not_read": seen.unread, "pictures_seen": len(seen.pictures)}
 

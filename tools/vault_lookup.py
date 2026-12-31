@@ -12,7 +12,6 @@ from functools import cached_property
 import json
 from pathlib import Path
 import re
-import shlex
 import sys
 import time
 from typing import Any, Callable, Iterator
@@ -47,7 +46,7 @@ def files_of_another_archive(folder: Path) -> list[str]:
 
 def vault_option(vault: Path | str) -> str:
     """What a printed command needs so that it works on the same vault, also when ARCHIVIST_VAULT names another one."""
-    return "" if str(vault) == hio.default_vault() == "vault" else f" --vault {shlex.quote(str(vault))}"
+    return "" if str(vault) == hio.default_vault() == "vault" else f" --vault {hio.quoted(str(vault))}"
 
 
 # --------------------------------------------------------------------------------------

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import acts_index as ai  # noqa: E402
+import harness_io as hio  # noqa: E402
 import init_vault as iv  # noqa: E402
 import printed_commands as pc  # noqa: E402
 from test_acts import BOOK, ListCase, line  # noqa: E402
@@ -42,7 +43,7 @@ class MatchCase(ListCase):
         self.assertEqual(got, code, text)
         for command in re.findall(r"archivist [a-z-]+ .*$", text, re.MULTILINE):
             self.assertEqual(pc.problem_with(command), "", command)
-            self.assertIn(f"--vault {self.vault}", command)
+            self.assertIn(f"--vault {hio.quoted(str(self.vault))}", command)
         return text
 
     def group(self, text: str, title: str) -> str:

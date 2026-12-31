@@ -15,7 +15,6 @@ from functools import cached_property
 from itertools import groupby
 from pathlib import Path
 import re
-import shlex
 import sys
 from typing import Iterable, Iterator
 
@@ -347,7 +346,7 @@ class ActList:
 
 def to_open(acts: ActList, act: Act, option: str) -> str:
     """The command to run before the page of an act is read."""
-    return f"archivist before read{option} --register {shlex.quote(acts.book)} --page m{act.picture:04d} --image FILE"
+    return f"archivist before read{option} --register {hio.quoted(acts.book)} --page m{act.picture:04d} --image FILE"
 
 
 def _unknown_kind(row: dict[str, str]) -> str:

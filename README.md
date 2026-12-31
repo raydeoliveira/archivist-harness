@@ -48,7 +48,7 @@ It is free, runs on your own computer, and works with Claude, ChatGPT, Gemini, C
 They are small, they run offline, and they answer in words. Your notes, pictures and tree lie in one private folder, called the vault. This is what happens when an AI helper wants to join two people because the names match:
 
 ```text
-$ archivist before link --person 'Manuel Gomes, baptized 1743' --person 'Manuel Gomes, groom 1768' --relation same-as
+$ archivist before link --person "Manuel Gomes, baptized 1743" --person "Manuel Gomes, groom 1768" --relation same-as
 STOP: before link
 - STOP: Facts are missing. Do not guess them. Look them up or ask.
 ...

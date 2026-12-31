@@ -143,12 +143,19 @@ def use_utf8_output() -> None:
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
 
 
+def quoted(text: str) -> str:
+    """The text as one word of a printed command. Single quotes mean nothing on the command line of Windows."""
+    if os.name != "nt" or re.fullmatch(r"[\w@%+=:,./-]+", text, re.ASCII):
+        return shlex.quote(text)
+    return '"' + re.sub(r'(\\*)("|\Z)', lambda found: found[1] * 2 + ('\\"' if found[2] else ""), text) + '"'
+
+
 def how_to_call() -> str:
     """All printed commands begin with `archivist`. Say how to run them from a checkout, where that command does not exist."""
     if shutil.which("archivist"):
         return ""
     python = "python" if os.name == "nt" else "python3"  # Windows has no python3
-    return f"The command archivist is not installed here. Write instead: {python} {shlex.quote(str(REPO_ROOT / 'archivist_harness' / 'cli.py'))}"
+    return f"The command archivist is not installed here. Write instead: {python} {quoted(str(REPO_ROOT / 'archivist_harness' / 'cli.py'))}"
 
 
 def count(number: int, one: str, many: str = "") -> str:
@@ -447,12 +454,28 @@ def _lock_owner(lock_path: Path) -> tuple[str, int, int]:
         return "", 0, 0
 
 
+def _pid_alive_on_windows(pid: int) -> bool | None:
+    """os.kill does not ask there, it ends the process. So ask the system whether one could wait for its end."""
+    import ctypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.argtypes, kernel.OpenProcess.restype = (ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32), ctypes.c_void_p
+    kernel.WaitForSingleObject.argtypes, kernel.WaitForSingleObject.restype = (ctypes.c_void_p, ctypes.c_uint32), ctypes.c_uint32
+    kernel.CloseHandle.argtypes = (ctypes.c_void_p,)
+    if not (handle := kernel.OpenProcess(0x00100000, False, pid)):  # the right to wait, and no other
+        return {5: True, 87: False}.get(ctypes.get_last_error())  # 5: it belongs to somebody else. 87: there is none
+    try:
+        return {0: False, 258: True}.get(kernel.WaitForSingleObject(handle, 0))  # 0: it has ended. 258: it still runs
+    finally:
+        kernel.CloseHandle(handle)
+
+
 def _pid_alive(pid: int) -> bool | None:
-    """None when this cannot be known. On Windows os.kill does not ask, it ends the process."""
+    """None when this cannot be known."""
     if pid <= 0:
         return False
     if os.name == "nt":
-        return None
+        return _pid_alive_on_windows(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
