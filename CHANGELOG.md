@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5
+
+- The marriage license files of Coimbra begin about 1776, not 1796, and the early ones go back the furthest. The guide to regional archives corrects this. It also says to search for the whole village: three files about other couples called an ancestor of ours a brother of a man whose parents we knew. So we know his parents too.
+- A wedding act that says nothing about kinship doesn't mean that there is no license file. The rule about cousins says so now.
+- After you add or join people on a website, compare its number of people before and after.
+- The guides for the Oliveira family name the parents of José Francisco Felício. The list of open lines has 289 people.
+
 ## 0.3.4
 
 - Before you add somebody on a website, open the page of the child and read which parents it shows today. A list of ours named 49 ancestors who were missing from a site. 39 of them were there, under numbers that the list didn't know. The rule "Is the person in the tree already?" and the guide to public trees say so now.

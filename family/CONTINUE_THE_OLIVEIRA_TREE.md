@@ -31,7 +31,7 @@ Send what you have to [contact@raymonddeoliveira.com](mailto:contact@raymonddeol
 
 ## The nearest open questions
 
-These are my closest ancestors whose parents I haven't found yet. The full list, with 290 people sorted by parish, is in [OPEN_LINES.md](OPEN_LINES.md). The same list as a spreadsheet: [open_lines.csv](open_lines.csv).
+These are my closest ancestors whose parents I haven't found yet. The full list, with 289 people sorted by parish, is in [OPEN_LINES.md](OPEN_LINES.md). The same list as a spreadsheet: [open_lines.csv](open_lines.csv).
 
 | Whose parents are missing | What I know | What has been tried, and what is left |
 |---|---|---|
@@ -40,7 +40,7 @@ These are my closest ancestors whose parents I haven't found yet. The full list,
 | **Bernardo Jorge Mendes** and **Isabel Mendes Loureira** | Married at Tocha on 23 March 1724. The entry is short and names no parents. He came from Carreiros (Cadima) and died on 19 June 1771. | He may be the Bernardo baptized at Cadima in March 1706. The mother's name and the hamlet in that entry are hard to read, and nothing links the two yet. A couple Domingos Jorge and Ana Jorge lived in Carreiros at that time. |
 | **Francisco António**, called "o Frade", and **Francisca Gomes** of Palhagueira (Cadima) | She died 3 January 1736, he very probably on 22 January 1744. The baptism of a granddaughter in October 1740 says that Francisca came from Sanguinheira de Cima. | He left a will. It hasn't been found. |
 | The mother of **Simoa Ribeira**, from Montemor-o-Velho | Simoa married at Cadima on 28 September 1699 and died 12 December 1743. Her father was João Francisco Liteiro. | Her own wedding doesn't name her mother. Two of her sisters' weddings name Ana Ribeira, so she is probably the mother. The surviving books of the town were read without finding Simoa's baptism. Left: Ana's burial. Seven pictures of the Cadima burial book, from 1717 and 1718 (images 229 to 233, 235 and 236), are still unread. |
-| **José Francisco Felício** of Labrengos (Covões) and **Maria Francisca** of Poutena (Vilarinho do Bairro) | Their son Ascenso was baptized 15 October 1713. | I haven't found their wedding in the books of Vilarinho do Bairro (1696 to 1747) or Covões (1652 to 1721), on the pages that can be read. |
+| **Maria Francisca** of Poutena (Vilarinho do Bairro), wife of **José Francisco Felício** | Their son Ascenso was baptized 15 October 1713. José's parents are known since 31 December 2026: Manuel Rodrigues Hirinimias and Isabel Francisca of Labrengos (Covões). Three license files of cousins who married call him a brother of António Francisco Labrengos. The trees on Ancestry and Geneanet don't show this yet. | I haven't found their wedding in the books of Vilarinho do Bairro (1696 to 1747) or Covões (1652 to 1721), on the pages that can be read. |
 | **António Fernandes**, militia ensign, of Pedralva | Married 21 December 1700, died 23 April 1749. | Three boys baptized at Couvelha in 1662, 1677 and 1682 could be him. A student at Coimbra in the 1730s, Domingos João of Pedralva, had a father of that name. His church file, if it survives, could settle it. |
 | **António João "do Regueiro"** of Torres (Vilarinho do Bairro) | Married 26 October 1689, died 30 July 1736. His father was João Manuel of Poutena. | The wedding doesn't name his mother. His baptism hasn't been found. The two boys named António who were baptized at Torres in early 1671 had other fathers. |
 | **António Jorge**, once called "delgadinho", and **Luísa Francisca**, who lived at Barris and later at Queixada da Raposa (Tocha) | Their daughter Maria Francisca married Manuel Fernandes Talhadas on 3 October 1682. Children of a couple with these names were baptized in 1666, 1675, 1680 and 1684. | Their own wedding hasn't been found. The Tocha baptisms from 1648 to 1664 are lost. The burial of their granddaughter Marcelina Francisca in 1747 says that she and her husband made a will. It hasn't been found either. |
@@ -66,7 +66,7 @@ My mother's parents, Li Ganqiao (李干樵) and Chen Huifang (陈惠芳), have b
 
 ### The files of cousins who married
 
-Cousins needed permission from the Church to marry. In the file the priest often drew the family tree of the couple and added copies of old baptisms and weddings. The files of Coimbra, from about 1796 to 1913, can now be searched on FamilySearch by the words in them. In December 2026 that brought a wedding of 1732 that two earlier searches had missed. I made about 30 searches and looked only at the first pages of the results, so much is left to find. [How to search them](../docs/REGIONAL_ARCHIVE_PLAYBOOKS.md#marriage-license-files).
+Cousins needed permission from the Church to marry. In the file the priest often drew the family tree of the couple and added copies of old baptisms and weddings. The files of Coimbra, from about 1776 to 1913, can now be searched on FamilySearch by the words in them. In December 2026 that brought the parents of José Francisco Felício, and a wedding of 1732 that two earlier searches had missed. The files before 1810 go back the furthest. I made about 35 searches and looked only at the first pages of the results, so much is left to find. [How to search them](../docs/REGIONAL_ARCHIVE_PLAYBOOKS.md#marriage-license-files).
 
 ### Gaps I met in the books
 

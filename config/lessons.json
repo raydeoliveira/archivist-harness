@@ -450,8 +450,8 @@
       "id": "kinship-needs-a-dispensation",
       "title": "Cousins needed a permission to marry",
       "rule": "Does your tree make bride and groom cousins? In a Catholic parish the wedding act should name a dispensation. If it does not, check every parent link again.",
-      "why": "A tree made one couple third cousins. Their wedding act says \"no impediment\", and the next act on the page does name a dispensation. The reason was a wrong link: two couples with the same names had become one. Eight people left the direct line. But two of eight proven cousin couples have silent acts too.",
-      "guard": "Name the common ancestor and every link up to him on both sides, each with its act. A silent wedding act is a reason to check, not a proof.",
+      "why": "A tree made one couple third cousins. Their wedding act says \"no impediment\", and the next act on the page does name a dispensation. The reason was a wrong link: two couples with the same names had become one. Eight people left the direct line. But two of eight proven cousin couples have silent acts too, and in one parish the priests left the license out of acts of 1788 to 1790 although the files survive.",
+      "guard": "Name the common ancestor and every link up to him on both sides, each with its act. A silent wedding act is a reason to check, not a proof. Look for the license file of the couple too.",
       "steps": [
         "link"
       ],
@@ -870,8 +870,8 @@
       "id": "not-loaded-is-not-empty",
       "title": "A page that hasn't loaded looks empty",
       "rule": "Don't read \"no parents\" or \"no results\" from a page until something that is always there has appeared.",
-      "why": "Ten steps of one run were skipped because a profile page hadn't finished loading and showed no relatives.",
-      "guard": "Wait for a fixed part of the page, such as the person's own name, and compare it with the person you asked for.",
+      "why": "Ten steps of one run were skipped because a profile page hadn't finished loading and showed no relatives. A page reader for an archive passed over pages that hadn't loaded and took them for blank ones.",
+      "guard": "Wait for a fixed part of the page, such as the person's own name, and compare it with the person you asked for. In a file with many pages, compare the number of pages you read with the number of pages it has.",
       "steps": [
         "search",
         "publish"
