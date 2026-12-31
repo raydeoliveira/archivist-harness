@@ -51,6 +51,12 @@ _HOLE = re.compile(
     r"(?: (?:and|or|e|ou|of|across|with|com|in|em|on|at)\b|\s*[,.;:)]|\s*$)",
     re.IGNORECASE | re.MULTILINE,
 )
+# A remark beside the place: "Vila Nova, mas moradora no Moinho" (but living at the mill). "mas de" is a farm in the south of France.
+_REMARK = re.compile(
+    r"\b(?:morador(?:a|as|es)?|mora(?:va|vam)|fo(?:i|ram)|casou|nasceu|faleceu|expost[oa]|ficha\d*|vecin[oa]s?|residentes?|demeurant|wohnhaft"
+    r"|but|living|lived|moved|went|married|unknown|probably|perhaps)\b|(?-i:\bmas (?!d))|[?=]|-{2,}|\.{3}",
+    re.IGNORECASE,
+)
 
 _BIRTH_IN_TEXT = re.compile(
     r"(?:\b(?:born|birth|bapti[sz]ed|nascid[oa]s?|nasceu|nascimento|bati[sz]ad[oa]s?|bapti[sz]ad[oa]s?|naci[oó]|nacid[oa]s?|née?)\b|\bb\.)"
@@ -96,6 +102,11 @@ def _is_phone_number(text: str, match: re.Match[str]) -> bool:
 def holes(text: str) -> list[str]:
     """Pieces of sentences from which a name was removed."""
     return [text[max(0, m.start() - 20):m.end() + 20].replace("\n", " ").strip() for m in _HOLE.finditer(text)]
+
+
+def remark_in_place(place: str) -> bool:
+    """True when the field for a place says more than the place."""
+    return bool(_REMARK.search(place))
 
 
 def births_since(text: str, year: int) -> list[str]:

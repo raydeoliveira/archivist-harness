@@ -19,6 +19,7 @@ Checks that ask earlier:
 - `before link` shows the doubts that stand in the notes of both people.
 - `before write` asks when a date goes back to one that the notes gave up, when a fact loses its source, and when another card of the same name still has the old date.
 - `before publish --made-from TREE` compares a public copy with the private tree. It counts people whose parents or partner are missing, facts without their source, doubts that the copy doesn't mention, and dates that the private notes give up.
+- `before publish` names place fields that say more than the place. A website had read *mas*, the Portuguese word for "but", as Massachusetts.
 - Text from our own examples and empty phrases are no longer accepted as facts. A comparison of nothing no longer counts as a clean result.
 - `tree-check` has 14 new tests. Four of them compare the cards of one name, and one compares each date with the notes of its own card. One wrong link no longer makes a young person count as dead.
 

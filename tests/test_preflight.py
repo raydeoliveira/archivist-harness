@@ -986,6 +986,21 @@ class PublishTests(GateCase):
         self.says(result, "postal address of the author", "@U@ ADDR")
         self.assertNotIn("Rua do Moinho", json.dumps(result))
 
+    def test_a_place_field_holds_only_the_place(self) -> None:
+        def tree(*places: str) -> bytes:
+            return whole(*self.PEOPLE, self.SOURCE, *(person(f"P{n}", "Ivo /Melro/", "M", "BIRT 1700", f"+2 PLAC {place}") for n, place in enumerate(places)))
+        for place, asked in (
+            ("Vila Nova, mas moradora no Moinho", True), ("Vila Nova. MORADORES no Moinho", True), ("Vila Nova, but living at the mill", True), ("Vila Nova (?)", True),
+            ("Vila Nova--Moinho", True), ("Vila Nova... twin of Rosa", True), ("Vila Nova, ficha137", True), ("Exposto da Misericórdia", True),
+            ("Igreja de Vila Nova, Casal do Moinho", False), ("Arles, mas de la Cure", False), ("Mas-d'Azil", False), ("Livingston, Montana", False), ("Vila-Nova-o-Velho (Moinho)", False),
+        ):
+            self.assertEqual("more than the place" in json.dumps(self.publish("ASK", tree(place))["reasons"]), asked, place)
+        result = self.publish("ASK", tree("Vila Nova", *["Vila Nova, mas morador no Moinho"] * 4))
+        self.says(result, "4 place fields say more than the place. For example @P1@ BIRT: \"Vila Nova, mas morador no Moinho\"; @P2@", "as Massachusetts", "--json lists them all")
+        self.assertEqual(len(result["facts"]["remarks_in_places"]), 4)
+        hidden = self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, person("L", "Graça /Cotovia/", "F", "BIRT 1950", "+2 PLAC Vila Nova, mas moradora no Moinho")))
+        self.assertNotIn("Moinho", json.dumps(hidden))
+
     def test_a_name_cut_out_of_a_sentence_stops_the_release(self) -> None:
         self.says(self.publish("STOP", "Wife of and daughter of across seven records.", "note.md"), "A name was cut out")
 

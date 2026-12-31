@@ -979,6 +979,7 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     if errors:
         gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {hio.quoted(gate.given['file'])}")
     _titles(gate, tree)
+    _places(gate, [record for record in records if record.xref not in facts.living])
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
     if private_tree := gate.given.get("made_from"):
         private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today)
@@ -988,6 +989,15 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
         _given_up_dates(gate, gu.shown_in(private_one, facts), facts)
     else:
         gate.note("Is this a public copy of a private tree? Name that tree with --made-from. Then parents, sources and doubts that got lost on the way are counted, and dates that the private notes give up.")
+
+
+def _places(gate: Gate, records: Iterable[gm.Node]) -> None:
+    found = [f"{record.xref} {event.tag}: \"{place}\"" for record in records for event in record.kids if pt.remark_in_place(place := event.first("PLAC"))]
+    gate.facts["remarks_in_places"] = found
+    if found:
+        gate.ask(f"{hio.count(len(found), 'place field says', 'place fields say')} more than the place. For example {'; '.join(found[:3])}. A website takes every word for a place. "
+                 "One read the Portuguese \"mas\" (but) as Massachusetts. Keep only the place in the field, and put the remark into a note."
+                 + (" The same command with --json lists them all." if len(found) > 3 else ""))
 
 
 def _lost_relatives(gate: Gate, lost: dict[str, dict[str, list[str]]], facts: tr.Facts) -> None:
