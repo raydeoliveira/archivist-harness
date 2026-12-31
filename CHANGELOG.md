@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- `archivist held` no longer reads the names of the folders above your vault. When the vault lay below a folder named `crops`, it said "Not here" for pictures that were there. Below a folder such as `disk2/1745`, it didn't mention pictures without a book in their name.
+- `tests/awkward_names.py` runs all tests in folders whose names look like register codes, years or pages. This is how we now find such mistakes.
+
 ## 0.3.0
 
 This version comes from two more weeks of research with several AI models. Much of it is about work that had been done already, and about facts that get lost on the way from a page to a public tree.

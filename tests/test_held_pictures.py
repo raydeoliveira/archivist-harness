@@ -242,6 +242,17 @@ class OtherNameTests(HeldCase):
         self.assertNotIn("CNT14_3_8", text)
         self.assertNotIn("007891234", text)
 
+    def test_the_folders_above_a_vault_say_nothing(self) -> None:
+        for above in ("tmp0_l1irqo", "disk2/1745", "crops", "film 007891234", "CNT14_3_7"):
+            self.vault = self.dir / above / "vault"
+            iv.initialize_vault(self.vault, demo=False)
+            self.save("photo of a page.jpg")
+            self.assertIn("The name gives no book at all: 1, for example", self.held(BOOK, "m0012", code=1), above)
+
+    def test_a_folder_that_somebody_named_for_one_book(self) -> None:
+        self.save("0012.jpg", folder=self.dir / "CNT14_3_7")
+        self.assertIn("Here: picture 12", self.held(BOOK, "m0012", "--also", str(self.dir / "CNT14_3_7")))
+
     def test_a_day_in_a_name_is_no_film(self) -> None:
         scans = self.vault / "scans 20261231"
         scans.mkdir()

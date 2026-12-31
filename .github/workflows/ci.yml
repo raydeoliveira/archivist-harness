@@ -28,6 +28,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run unit & MCP/CLI regression tests
         run: python3 -m unittest discover -s tests -v
+      - name: Run the tests again in folders with awkward names
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: python3 -B tests/awkward_names.py "$GITHUB_RUN_NUMBER"
       - name: Run synthetic retrieval eval benchmark
         run: python3 tools/steward.py eval
       - name: Verify unified CLI capability manifest and stdio MCP handshake

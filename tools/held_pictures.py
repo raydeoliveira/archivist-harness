@@ -56,7 +56,7 @@ _ONLY_IN_CLOUD = (("st_flags", 0x40000000), ("st_file_attributes", 0x00401000)) 
 @dataclass(frozen=True)
 class Picture:
     path: Path
-    name: str  # with the last two folders above the place where the search began, because a folder may carry the code
+    name: str  # with its folders. A folder that somebody named for its pictures may carry the code itself, a vault does not
 
     @property
     def is_part(self) -> bool:
@@ -138,7 +138,7 @@ def look(folders: Iterable[Path], seconds: float = SECONDS) -> Look:
             out.unread.append(f"{folder} (not there, or not readable)")
             continue
         out.folders.append(folder)
-        before, top = len(out.pictures), "/".join(folder.resolve().parts[-2:])
+        before, top = len(out.pictures), () if vl.is_vault(folder) else folder.resolve().parts[-2:]
         for here, inner, names in os.walk(folder, onerror=lambda error: out.unread.append(f"{error.filename} ({error.strerror})")):
             if time.monotonic() > end:
                 out.unread.append(f"{here} and what comes after it (time was up)")
@@ -148,7 +148,7 @@ def look(folders: Iterable[Path], seconds: float = SECONDS) -> Look:
             out.unread += [f"{Path(here, name)} (a link that leads nowhere)" for name in names if "." not in name and os.path.islink(os.path.join(here, name))]
             inner[:] = sorted(name for name in inner if not name.startswith(".") and name not in linked)
             for name in sorted(names):
-                _add(out, Path(here), name, "/".join([top, *Path(here).relative_to(folder).parts, ""]))
+                _add(out, Path(here), name, "/".join([*top, *Path(here).relative_to(folder).parts, ""]))
         out.counts[folder] = len(out.pictures) - before
     seen = [folder.resolve() for folder in out.folders]
     out.unread += [f"{link} (a link to another folder)" for link in links if not any(link.resolve().is_relative_to(folder) for folder in seen)]
