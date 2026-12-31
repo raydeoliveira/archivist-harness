@@ -151,11 +151,16 @@ def quoted(text: str) -> str:
 
 
 def how_to_call() -> str:
-    """All printed commands begin with `archivist`. Say how to run them from a checkout, where that command does not exist."""
-    if shutil.which("archivist"):
+    """All printed commands begin with `archivist`. Say how to run them where that command does not exist: in a checkout,
+    and after `uvx`, which keeps the program in its cache and puts it on the PATH only while it runs."""
+    if any(re.fullmatch(r"(archive|environments)-v\d+", folder) for folder in Path(sys.prefix).parts):
+        call = "uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist"
+    elif shutil.which("archivist"):
         return ""
-    python = "python" if os.name == "nt" else "python3"  # Windows has no python3
-    return f"The command archivist is not installed here. Write instead: {python} {quoted(str(REPO_ROOT / 'archivist_harness' / 'cli.py'))}"
+    else:
+        python = "python" if os.name == "nt" else "python3"  # Windows has no python3
+        call = f"{python} {quoted(str(REPO_ROOT / 'archivist_harness' / 'cli.py'))}"
+    return f"The command archivist is not installed here. Write instead: {call}"
 
 
 def count(number: int, one: str, many: str = "") -> str:

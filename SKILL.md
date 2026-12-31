@@ -5,7 +5,7 @@ description: Research a family tree with AI without inventing ancestors. Use for
 
 # Archivist Harness
 
-Rules and programs that stop the usual mistakes in family research with AI. Free, MIT license, Python 3.11 or newer, no other packages, no network calls. Version `0.3.5`.
+Rules and programs that stop the usual mistakes in family research with AI. Free, MIT license, Python 3.11 or newer, no other packages, no network calls. Version `0.3.6`.
 
 - New here, or a small model? Read `START_HERE.md`.
 - All rules for agents: `AGENTS.md`.

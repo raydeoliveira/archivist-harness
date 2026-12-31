@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.6
+
+- After `uvx`, the program printed commands that begin with `archivist`. That command doesn't exist there: `uvx` puts it in place only while it runs. The program now says what to write instead.
+- Installed with Homebrew, the program could not start: its start scripts called `python3` in a folder where Homebrew creates only `python3.12`. Fixed, also for 0.3.5. If you installed it that way, run `brew update` and `brew upgrade archivist-harness`.
+- Every way to install that the README names is now tried on clean computers: `uvx` on Linux, Windows and macOS, Homebrew, Docker, the bundle for Claude Desktop, the skill, and Claude Code. That is how we found the fault in the Homebrew version.
+- The guide to public trees says how to link a child to parents who are already there, on Ancestry, Geneanet, KleioBase and MyHeritage.
+- Count the people whom a comparison left out. Ours had passed over some 80 people whom we had added to a website by hand. 18 of them lacked newer dates. The rule "A check without warnings proves nothing" says so now.
+- A wedding act that is lost in the parish book can survive as a certified copy in the marriage license file of a descendant. A file of 1822 gave us a wedding of 1706 and the parents of an ancestor, a file of 1821 a wedding of 1718. The guide to regional archives says so now.
+- The guides for the Oliveira family name the parents of João Jorge of Carreiros and no longer say that Ancestry and Geneanet lack the parents of José Francisco Felício. The list of open lines has 290 people.
+
 ## 0.3.5
 
 - The marriage license files of Coimbra begin about 1776, not 1796, and the early ones go back the furthest. The guide to regional archives corrects this. It also says to search for the whole village: three files about other couples called an ancestor of ours a brother of a man whose parents we knew. So we know his parents too.

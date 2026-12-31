@@ -61,6 +61,16 @@ class ReleaseTests(unittest.TestCase):
         line = next(line for line in br.FORMULA.read_text(encoding="utf-8").splitlines() if "libexec.install" in line)
         self.assertEqual(set(re.findall(r'"([^"]+)"', line)), {*br.RUNTIME_DIRS, *br.RUNTIME_FILES})
 
+    def test_homebrew_calls_a_python_that_homebrew_creates(self) -> None:
+        """In the folder of python@3.12, Homebrew creates only python3.12. Up to 0.3.5 the start scripts called python3 there and failed."""
+        if not HAS_MANIFESTS:
+            self.skipTest("the source ZIP has no recipe")
+        text = br.FORMULA.read_text(encoding="utf-8")
+        needed = re.findall(r'depends_on "python@(3\.\d+)"', text)
+        self.assertEqual(len(needed), 1)
+        called = re.findall(r'Formula\["python@(3\.\d+)"\]\.opt_bin\}/(python[\d.]*)"', text)
+        self.assertEqual(called, [(needed[0], f"python{needed[0]}")] * 2)
+
     def test_docker_copies_everything_that_the_programs_read(self) -> None:
         copied = {line.split()[1] for line in (ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines() if line.startswith("COPY ")}
         self.assertEqual({*br.RUNTIME_DIRS, *br.RUNTIME_FILES} - copied, set())

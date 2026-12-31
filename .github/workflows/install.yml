@@ -38,6 +38,7 @@ jobs:
         run: |
           uvx --from "$SOURCE" archivist lessons --step search | tee lessons.txt
           grep -q "archivist before search" lessons.txt
+          grep -q "Write instead: uvx --from" lessons.txt
           uvx --from "$SOURCE" archivist traps "MMV07" > traps.txt
           grep "MMV05" traps.txt
       - name: The server, as Claude Desktop, Cursor and others start it
