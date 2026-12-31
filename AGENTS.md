@@ -122,6 +122,7 @@ archivist acts check CNT14/3 --vault vault                   # the list of acts 
 archivist acts match --gedcom vault/sample_tree.ged --vault vault   # compare all listed acts with the tree
 archivist tree-check vault/sample_tree.ged                   # probable errors, worst first
 archivist same-facts old.md new.md                           # what a shortened or translated text added
+archivist readback vault/sample_tree.ged                     # after an upload: what the website must show; add its export to compare
 archivist gedcom audit-gedcom vault/sample_tree.ged          # broken links and damaged characters
 archivist paleo summary --vault vault                        # disputed passages
 archivist steward audit --vault vault                        # health of the vault

@@ -43,7 +43,21 @@ What stands here comes from one family's research in Portugal, China and Russia,
   - *Civil weddings from 1911 on.* In the books of Leiria for 1911 to 1922 the first picture of a wedding is 2 times its number plus 3. The number noted beside a baptism ("Assento n.º") is this number.
   - *Notary books* (*tabeliães*) with dowries, wills and inventories, the estate books of monasteries (*tombos*), and the student files in Coimbra.
   - *The official gazette, 1820 to 1910.* It can be searched as full text at [DIGIGOV](https://digigov.cepese.pt/pt/pesquisa). Go slowly, it limits the number of requests.
-  - *Only on the spot:* boxes of the diocese of Coimbra, and marriage dispensations in the Vatican Apostolic Archive.
+  - *Only on the spot:* some boxes of the diocese of Coimbra, and the marriage dispensations in the Vatican Apostolic Archive.
+
+#### Marriage license files
+
+Cousins needed permission from the church court to marry. The file (*processo de dispensa*) often holds the family tree of the couple up to the common ancestors, drawn by the priest from his books and from old people. Many files also hold certified copies of baptisms and weddings, mostly on the last pages. They can lead back to 1700 and help where a book is lost.
+
+The files of Coimbra are on FamilySearch as "Processos Matrimoniais: Coimbra. Marriage Dispensation Records". The originals are PT/AUC/DIO/CDCBR-CEC/001. You need a free account. We found files of about 1796 to 1913 and almost nothing earlier.
+
+1. Use the full-text search, not the search by name. Limit it to the place Coimbra.
+2. Require every word: a plus sign before each one, and quotation marks around a name, as in `+"João Antonio" +parentes`. Good second words are *parentes*, *gráo*, *Irmãos*, *tronco* and the name of a hamlet. Use the old spelling.
+3. Open the hit and read the picture. A machine made the text. A hit is only a pointer. If you find nothing, that proves nothing.
+4. Look for the tree, then for the copies on the last pages. Write down the leaf and the date of each copy, and look the act up in the parish book.
+5. Trust the certified copy more than the priest's tree. In one file the priest had taken the wedding of another couple for that of the great-grandparents. The file of a cousin had the right one.
+
+In about two hours this gave us 14 files about direct ancestors. One had the date of a wedding of 1732 that two searches had missed. Another showed that a baptism of 1718, read as José, says João.
 
 ### Other countries in Western and Southern Europe
 
@@ -126,6 +140,8 @@ The length of a shared piece of DNA is given in centimorgans (cM).
 3. **Some places on the chromosomes mislead.** Near 15q11-q13, and across the gap in the middle of chromosome 1 (about 24 million letters), a shared piece looks longer than it is. `archivist traps "Chr 15q11-q13"` explains it.
 
 ### What the paid sites were good for
+
+**Ask first what an index covers.** Search it once by place, and compare with a place that is certainly in it. We had searched three church indexes of MyHeritage on six days, person by person. Then a search by place showed that none of our parishes is in them. The town of Buarcos had 6,225 deaths there, our parishes none.
 
 The free archives brought us the most. FamilySearch's full-text search also finds wills and deeds that nobody has indexed. Its shared Family Tree is not evidence: anybody can change it, and people get merged by name.
 

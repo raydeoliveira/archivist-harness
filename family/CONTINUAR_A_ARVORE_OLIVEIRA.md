@@ -30,7 +30,7 @@ Mande o que tiver para [contact@raymonddeoliveira.com](mailto:contact@raymonddeo
 
 ## As perguntas em aberto mais próximas
 
-São os meus antepassados mais próximos cujos pais ainda não encontrei. A lista completa, com 289 pessoas e ordenada por freguesia, está em [OPEN_LINES.md](OPEN_LINES.md) (em inglês, mas são quase só nomes e datas).
+São os meus antepassados mais próximos cujos pais ainda não encontrei. A lista completa, com 290 pessoas e ordenada por freguesia, está em [OPEN_LINES.md](OPEN_LINES.md) (em inglês, mas são quase só nomes e datas).
 
 | Faltam os pais de | O que sei | O que já se tentou e o que falta |
 |---|---|---|
@@ -54,6 +54,10 @@ São os meus antepassados mais próximos cujos pais ainda não encontrei. A list
 6. **Confirme a data** com os assentos anteriores e seguintes.
 7. **Procure um segundo registo**, de outro tipo, com os mesmos pais. Aqui os nomes repetem-se muito. Haver dois homens chamados Manuel Francisco na mesma aldeia é normal.
 8. **Mande o resultado, mesmo que não tenha encontrado nada.** Diga que páginas leu. Isso também é um resultado.
+
+### Os processos de primos que casaram
+
+Os primos precisavam de licença da Igreja para casar. No processo, o pároco desenhava muitas vezes a árvore da família dos noivos e juntava cópias de batismos e casamentos antigos. Os processos de Coimbra, de cerca de 1796 a 1913, já se podem pesquisar no FamilySearch pelas palavras do texto. Em dezembro de 2026 apareceu assim um casamento de 1732 que duas buscas anteriores não tinham encontrado. Fiz cerca de 30 pesquisas e só vi as primeiras páginas de resultados, por isso ainda há muito por ver. [Como pesquisar](../docs/REGIONAL_ARCHIVE_PLAYBOOKS.md#marriage-license-files) (em inglês).
 
 ### Falhas que encontrei nos livros
 

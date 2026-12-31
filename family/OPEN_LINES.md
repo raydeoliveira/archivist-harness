@@ -1,6 +1,6 @@
 # Where the lines stop
 
-These are 289 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
+These are 290 of my ancestors whose parents I haven't found yet, sorted by parish. They lived between about 1560 and 1780. Each row is a couple or a single person in my direct line. Everything here is also in the public trees.
 
 How to read it:
 
@@ -52,8 +52,8 @@ Books: [Cadima on Tombo.pt](https://tombo.pt/en/f/cnt03)
 | Baptista Fernandes Escuro and Isabel Antónia Fernandes |  | Baptista: born about 1614; died after 1642<br>Isabel: born about 1617; died after 1642 | Maria Fernandes |
 | Francisco Gomes and Maria Fernandes Gomes |  | Francisco: born about 1610; died before 1700<br>Maria: born before 1618; died before 1700 | Manuel Fernandes Escuro |
 | Isabel João, wife of Simão Vaz |  | born about 1620; died 11 February 1680 |  |
-| Domingos Francisco and Catarina Domingues |  | Domingos: born before 1628; died after 14 May 1628<br>Catarina: born before 1628; died after 15 April 1646 | Isabel Francisca da Cruz |
-| Manuel da Cruz and Andresa Pires | before 4 February 1620 | Manuel: born before 1620; died after 4 February 1620<br>Andresa: born before 1620; died after 4 February 1620 | Manuel da Cruz |
+| Domingos Francisco and Catarina Domingues | before 21 December 1614 | Domingos: died between 5 June 1650 and 1664<br>Catarina: died 2 March 1664 | Isabel Francisca da Cruz |
+| Manuel da Cruz and Andresa Pires | before 13 August 1606 | Manuel: born before 1606; died after 5 April 1626<br>Andresa: born before 1606; died after 5 April 1626 | Manuel da Cruz |
 | Manuel de Oliveira de Cadima and Madalena de Barros de Oliveira |  | Manuel: born about 1595; died after 25 March 1649<br>Madalena: born about 1600; died after 25 March 1649 | Manuel de Oliveira |
 | Maria Manuel |  | baptized 29 April 1595 | Simão Vaz |
 
@@ -66,7 +66,7 @@ Books: [Tocha on Tombo.pt](https://tombo.pt/en/f/cnt14)
 | João Francisco da Sebastiana (o Velho) and Polónia Marques | 9 October 1680 | João: born about 1651; died 20 July 1731<br>Polónia: born about 1655; died 14 February 1705 | João Francisco (o Moço) da Sebastiana |
 | Manoel Francisco Maricato and Natália Gonçalves (mother only) | 16 November 1692 | Manoel: born before 1678; died 21 July 1741<br>Natália: born about 1672; died 24 January 1745 | Marcelina Francisca |
 | Manuel Domingues and Josefa Rodrigues | before 1712 | Manuel: born before 1696; died before 16 December 1742<br>Josefa: born before 1698; died before 16 December 1742 | Luísa Maria |
-| Manuel Fernandes Repas and Ana Gomes |  | Manuel: born about 1672; died before 12 August 1745<br>Ana: born about 1675; died after 12 August 1745 | Manuel Fernandes Repas |
+| Manuel Fernandes Repas and Ana Gomes | before 13 June 1709 | Manuel: born about 1672; died before 13 June 1709<br>Ana: born about 1675; died 6 July 1751 | Manuel Fernandes Repas |
 | Manuel Gomes and Maria Domingues | before 1690 | Manuel: born about 1660; died before 2 March 1710<br>Maria: born about 1664; died after 2 March 1710 | Manuel Gomes Nogueira |
 | Manuel Gonçalves de Cima and Isabel Simões |  | Manuel: born before 1682; died after 6 May 1725<br>Isabel: born before 1685; died after 6 May 1725 | Maria Marques |
 | Manuel Jorge and Ana de Freitas | before 1731 | Manuel: born before 1700; died before 6 February 1730<br>Ana: born before 1700; died after 27 July 1743 | Antónia de Freitas |
@@ -75,7 +75,7 @@ Books: [Tocha on Tombo.pt](https://tombo.pt/en/f/cnt14)
 | João Fernandes Pelicho and Isabel Francisca | before 1670 | João: born before 1656<br>Isabel: born before 1658 | João Fernandes Pelicho |
 | João Gonçalves |  | born before 1656 | Natália Gonçalves |
 | Manuel Gonçalves (mother only) and Mariana Jorge (mother only) | 13 February 1662 | Manuel: born before 1646; died after 4 February 1704<br>Mariana: born before 1648; died after 4 February 1704 | Pascoal Jorge |
-| Miguel Gonçalves and Maria Francisca | before 1655 | Miguel: born before 1635<br>Maria: born before 1637 | Tomé Francisco Fatia |
+| Miguel Gonçalves and Maria Francisca | before 25 November 1637 | Miguel: born before 1622; died after 21 January 1675<br>Maria: born before 1622; died after 21 January 1675 | Tomé Francisco Fatia |
 | Domingos Fernandes Refojeiro |  | born before 1632; died 3 November 1709 | Mariana Jorge |
 | Sebastião Gonçalves |  | born before 1630 | Manuel Gonçalves |
 
@@ -95,39 +95,40 @@ Books: [Covões on Tombo.pt](https://tombo.pt/en/f/cnt06)
 | Isabel João (mother only), wife of Manuel António | 17 November 1697 | born before 1681; died before 31 August 1741 | Isabel João |
 | Manuel Gomes (mother only), husband of Ana Francisca | 8 November 1693 | born about 1665; died after 12 November 1734 | Maria Gomes |
 | Manuel Pereira (mother only), husband of Mariana Antónia | 5 November 1699 | born before 1678; died after April 1735 | Mariana Antónia |
-| Agostinho Jorge and Isabel Antónia | 18 February 1680 | Agostinho: born before 1660; died after 8 December 1707<br>Isabel: born before 1665; died after 18 February 1705 | Manuel Jorge |
-| André Francisco and Maria Antónia | before 5 May 1675 | André: born before 1647<br>Maria: born before 1675 | Manuel Francisco Diogo |
+| Agostinho Jorge and Isabel Antónia | 18 February 1680 | Agostinho: born before 1660; died 22 January 1722<br>Isabel: born before 1665; died 6 December 1720 | Manuel Jorge |
+| André Francisco and Maria Antónia | before 5 May 1675 | André: born before 1647; died 8 April 1697<br>Maria: died 1 July 1705 | Manuel Francisco Diogo |
 | António Jorge and Paula Francisca |  | António: born about 1620; died after 29 July 1685<br>Paula: born about 1625; died after 29 July 1685 | Ana Francisca |
 | António João Vendeiro |  | born before 1663; died 21 June 1699 | Isabel João |
 | Domingos Francisco |  | born before 1659; died after 1 November 1693 | Isabel Francisca |
 | Domingos João and Isabel |  | Domingos: died before 14 November 1707<br>Isabel: died before 14 November 1707 | Manoel Ferreira |
 | Isabel Francisca, wife of Manuel de Oliveira | before 5 October 1677 | born before 1662 | Manuel de Oliveira |
 | Manoel Manco, husband of Anna dos Santos | 14 February 1685 | died before 14 November 1707; the name of his father is disputed | Isabel dos Santos |
-| Manuel António (o Velho) and Margarida João | before 26 June 1667 | Manuel: born before 1650<br>Margarida: born before 1650 | Mariana Antónia |
-| Manuel António Barregudo (o Novo) and Maria Gomes |  | Manuel: born before 1656<br>Maria: born before 1658 | António Gomes |
+| Manuel António (o Velho) and Margarida João | before 26 June 1667 | Manuel: born before 1650; died 28 August 1711<br>Margarida: born before 1650; died 7 September 1712 | Mariana Antónia |
+| Manuel António Barregudo (o Novo) and Maria Gomes |  | Manuel: born before 1656; died before 26 December 1723<br>Maria: born before 1658; died 26 December 1723 | António Gomes |
 | Manuel Domingues and Maria Pires Domingues |  | Manuel: born about 1655; died after 1683<br>Maria: born about 1658; died after 1683 | João da Cruz |
 | Manuel Fernandes Carvalho and Maria Francisca | before 16 October 1672 | Manuel: born before 1658; died 28 January 1700<br>Maria: born before 1660 | Isabel Francisca |
 | Manuel Francisco and Maria Francisca | before 30 September 1668 | Manuel: born about 1637; died between 11 November 1671 and January 1686<br>Maria: born before 1656; died between 11 November 1671 and January 1686 | Manuel Francisco Heleno |
-| Manuel João and Maria Francisca (mother only) | 26 July 1682 | Manuel: born before 1665; died after 20 September 1707<br>Maria: born about 1658; died after 20 September 1707 | Maria Ferreira |
-| Manuel Mateus and Maria Tomé | 23 November 1676 | Manuel: born about 1650<br>Maria: born about 1654 | Isabel Mateus |
-| Manuel Pires and Maria Francisca | 11 May 1681 | Manuel: died after 1693<br>Maria: born before 1666; died after 1693 | Mariana Francisca |
-| Manuel Rodrigues and Maria João |  | Manuel: born about 1640; died between 1668 and 20 December 1706<br>Maria: born about 1643; died between 1668 and 20 December 1706 | Maria Rodrigues |
+| Manuel João and Maria Francisca (mother only) | 26 July 1682 | Manuel: born before 1665; died 9 November 1723<br>Maria: born about 1658; died 15 August 1725 | Maria Ferreira |
+| Manuel Mateus and Maria Tomé | 23 November 1676 | Manuel: born about 1650; died 8 December 1732<br>Maria: born about 1654; died 25 March 1729 | Isabel Mateus |
+| Manuel Pires and Maria Francisca | 11 May 1681 | Manuel: died 14 October 1731<br>Maria: born before 1666; died 12 March 1729 | Mariana Francisca |
+| Manuel Rodrigues and Maria João |  | Manuel: born about 1640; died 23 November 1702<br>Maria: born about 1643; died 8 September 1696 | Maria Rodrigues |
 | Manuel Torres |  | born before 1665; died before 8 January 1702 | Maria Gomes |
-| Matias António and Maria Ferreira |  | Matias: born about 1645; died after 19 December 1706<br>Maria: born about 1648; died after 19 December 1706 | Maria Francisca de Oliveira |
+| Matias António and Maria Ferreira |  | Matias: born about 1645; died between 19 December 1706 and 7 June 1712<br>Maria: born about 1648; died 17 July 1725 | Maria Francisca de Oliveira |
 | Miguel Fernandes and Maria Francisca |  | Miguel: born about 1650<br>Maria: born about 1655; died before 28 February 1707 | António Francisco Rosete |
-| Pedro Galvão, husband of Maria Antónia | before 10 February 1664 | born before 1645; died between 15 April 1682 and 26 April 1688 | Manuel Pereira |
-| Tomé André and Ana Francisca |  | Tomé: died before 6 February 1708<br>Ana: died before 6 February 1708 | Ana Francisca |
-| Tomé Gomes |  | born before 1655 | Manuel Gomes |
-| André Gomes and Domingas André |  | André: born before 1650<br>Domingas: born before 1650 | Anna dos Santos |
-| António Francisco Tabanes |  | born before 1642 | Maria Francisca |
+| Pedro Galvão, husband of Maria Antónia | before 10 February 1664 | born before 1645; died 10 February 1688 | Manuel Pereira |
+| Tomé André and Ana Francisca |  | Tomé: died before 20 November 1696<br>Ana: died before 6 February 1708 | Ana Francisca |
+| Tomé Gomes, husband of Maria Manuel |  | born before 1655 | Manuel Gomes |
+| André Gomes and Domingas André | before 4 September 1631 | André: died 2 January 1670<br>Domingas: born before 1631 | Anna dos Santos |
+| António Francisco Tabanes, husband of Isabel Francisca |  | born before 1642 | Maria Francisca |
 | António Jorge and Maria Migueis |  | António: born before 1628<br>Maria: born before 1630 | António Jorge |
 | António João and Ana Fernandes |  | António: born about 1582; died after 1610<br>Ana: born about 1585; died after 1610 | Maria João |
-| Francisca Simões, wife of Afonso Pires | 12 January 1625 | born about 1605; died after 1634 | Manuel Pires |
-| Francisco João and Antónia Francisca | before 13 October 1675 | Francisco: born before 1655<br>Antónia: born before 1658 | Maria Francisca |
+| Francisca Simões, wife of Afonso Pires | 22 February 1632 | born about 1605; died between 25 June 1634 and 20 April 1636 | Manuel Pires |
+| Francisco João and Antónia Francisca | before 13 October 1675 | Francisco: born before 1655<br>Antónia: born before 1658; died 17 February 1691 | Maria Francisca |
+| Manuel António and Luzia Gomes |  | Manuel: born before 1606<br>Luzia: born before 1608 | Domingos António |
 | Afonso Pires and Maria Domingues [Francisca] | before 12 May 1622 | Afonso: born about 1582; died between 1 July 1634 and 26 November 1640<br>Maria: born about 1580; died before 12 May 1622 | Afonso Pires |
 | Estêvão Francisco and Leonor João | before 1601 | Estêvão: born before 1580<br>Leonor: born before 1583 | Isabel Francisca |
 | Pedro Francisco and Leonor João |  | Pedro: born before 1580<br>Leonor: born before 1582 | Maria Francisca |
-| Francisco Fernandes and Leonor Cristóvão |  | Francisco: born about 1560; died between 18 January 1606 and 5 October 1625<br>Leonor: born about 1560; died between 18 January 1606 and 5 October 1625 | Francisco Fernandes |
+| Francisco Fernandes and Leonor Cristóvão |  | Francisco: born about 1560; died between 18 January 1606 and 5 October 1625<br>Leonor: born about 1560; died 10 April 1623 | Francisco Fernandes |
 | Gaspar Jorge and Domingas João |  | Gaspar: born about 1570; died between 5 October 1625 and 3 June 1632<br>Domingas: born about 1575; died between 3 June 1632 and 15 October 1642 | Maria Gaspar |
 
 ### Cantanhede
@@ -153,7 +154,7 @@ Books: [Ourentã on Tombo.pt](https://tombo.pt/en/f/cnt09)
 
 | Whose parents are missing | Married | Known about them | Their child in this line |
 |---|---|---|---|
-| Manuel Fernandes and Maria Francisca |  | Manuel: born about 1660; died after 3 February 1706<br>Maria: born about 1663; died after 3 February 1706 | Luís Fernandes |
+| Manuel Fernandes and Maria Francisca | before 3 June 1664 | Manuel: born before 1645; died after 3 February 1706<br>Maria: born before 1645; died after 3 February 1706 | Luís Fernandes |
 | Manuel Gonçalves Couceiro and Ana Francisca | before 25 March 1680 | Manuel: died January 1696<br>Ana: died 22 July 1716 | José Fernandes Couceiro |
 | Domingos Francisco and Isabel Francisca |  | Domingos: born about 1620<br>Isabel: born about 1624 | Domingos Francisco o Santo |
 | Lucas Lopes and Maria Francisca |  | Lucas: died before 11 April 1682<br>Maria: died before 11 April 1682 | Esperança Francisca |
@@ -205,7 +206,7 @@ Books: [Vilarinho do Bairro on Tombo.pt](https://tombo.pt/en/f/and13)
 | Madalena Francisca (mother only), wife of André dos Santos | 16 February 1678 | born about 1641; died 8 April 1706 | João dos Santos |
 | Manuel Fernandes (mother only) and Isabel Fernandes (mother only) | 26 January 1682 | Manuel: born about 1659; died before 8 October 1708<br>Isabel: born about 1662; died between 7 February 1714 and 1 December 1743 | Isabel Gonçalves |
 | Manuel João and Maria Francisca |  | Manuel: born about 1643; died after 1684<br>Maria: born about 1646; died after 1684 | Pedro de Oliveira |
-| Miguel Francisco Baixo and Isabel Francisca |  | Miguel: born before 1698; died after 25 March 1718<br>Isabel: born before 1698; died after 25 March 1718 | Bartolomeu Francisco |
+| Miguel Francisco Baixo and Isabel Francisca |  | Miguel: died 18 March 1719<br>Isabel: died 25 April 1728 | Bartolomeu Francisco |
 | Domingos |  | born before 1641 | Madalena Francisca |
 | Manuel Francisco, husband of Maria Dias | 28 August 1665 | died 26 April 1697 | Manuel Francisco Pinheiro |
 | Manuel Gomes and Maria João |  | Manuel: born before 1631; died between 3 November 1680 and July 1693<br>Maria: born before 1633; died after 3 November 1680 | Manuel Gomes Mariano |
@@ -215,7 +216,7 @@ Books: [Vilarinho do Bairro on Tombo.pt](https://tombo.pt/en/f/and13)
 | Maria Francisca (mother only), wife of Manuel João | 20 February 1667 | born before 1647; died after 18 February 1705 | Maria Francisca |
 | Maria Manuel, wife of João Manuel | before 26 February 1702 | born before 1689 | Josefa João |
 | Pedro Fernandes |  | born before 1645 | Manuel Fernandes |
-| Pedro Francisco and Maria Simões | before 2 September 1677 | Pedro: born before 1677; died after 16 August 1699<br>Maria: born before 1677; died after 2 May 1694 | Maria dos Santos |
+| Pedro Francisco, husband of Maria Simões | before 2 September 1677 | born before 1677; died after 16 August 1699 | Maria dos Santos |
 | Pedro João and Luzia Francisca |  | Pedro: died before 5 November 1708<br>Luzia: died before 5 November 1708 | João Francisco |
 | Tomé Fernandes |  | born before 1631 | Isabel Fernandes |
 | António Dias Cobreiro and Isabel |  | António: born before 1640; died after 1640<br>Isabel: born before 1640; died after 1640 | Maria Dias |
@@ -235,6 +236,7 @@ Books: [São Lourenço do Bairro on Tombo.pt](https://tombo.pt/en/f/and10)
 | Manuel Fernandes and Madalena João |  | Manuel: died 6 October 1742<br>Madalena: died 10 November 1750 | Manuel João |
 | Manuel Pires, husband of Isabel Fernandes | 16 February 1665 | died 2 May 1699 | Mariana Pires |
 | Maria Fernandes, wife of Lourenço Fernandes |  | born about 1618; died 22 September 1669 | Isabel Fernandes |
+| Jorge Vaz and Bárbara Simões | 8 April 1641 | Jorge: born before 1621<br>Bárbara: born before 1625; died 22 January 1680 | Maria Simões |
 | Silvestre Fernandes and Marta João |  | Silvestre: born about 1580; died after 1615<br>Marta: born about 1585; died after 1615 | Lourenço Fernandes |
 
 ### Ancas (Anadia)
@@ -291,5 +293,4 @@ Books: [Liceia on Tombo.pt](https://tombo.pt/en/f/mmv05)
 | Madalena Simões |  | born before 1714 | António João |
 | Manoel Francisco and Maria |  | Manoel: born before 1714<br>Maria: born before 1714 | Isabel Francisca |
 | Domingos Fernandes and Maria Domingues |  | Domingos: born before 1624<br>Maria: born before 1626 | Manuel Fernandes Talhadas |
-| Manuel António and Luzia Gomes |  | Manuel: born before 1606<br>Luzia: born before 1608 | Domingos António |
 | Matias Domingues and Maria Domingues |  | Matias: born before 1622<br>Maria: born before 1624 | Maria Domingues |

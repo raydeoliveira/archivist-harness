@@ -68,6 +68,7 @@ Rules for this step:
 | `archivist tree-check FILE.ged` | Lists probable errors in a tree, worst first: children on the wrong marriage, two cards of one person that don't agree, copied dates, impossible ages, people who may be living. |
 | `archivist quote-check` | Names the quoted words that are not on the page you typed. |
 | `archivist same-facts OLD NEW` | Names every name, number and date that a shortened or translated text added. |
+| `archivist readback FILE.ged EXPORT.ged` | After an upload: compares your file with the tree that the website gives back, and lists the people, dates, links and sources that were lost or changed. |
 | `archivist search` | Searches your notes, your tree and your empty searches, with or without accents, also in Chinese. |
 | `archivist traps` | Knows archive codes that point to the wrong book. |
 
