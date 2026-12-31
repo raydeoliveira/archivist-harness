@@ -31,7 +31,7 @@ Send what you have to [contact@raymonddeoliveira.com](mailto:contact@raymonddeol
 
 ## The nearest open questions
 
-These are my closest ancestors whose parents I haven't found yet. The full list, with 289 people sorted by parish, is in [OPEN_LINES.md](OPEN_LINES.md). The same list as a spreadsheet: [open_lines.csv](open_lines.csv).
+These are my closest ancestors whose parents I haven't found yet. The full list, with 290 people sorted by parish, is in [OPEN_LINES.md](OPEN_LINES.md). The same list as a spreadsheet: [open_lines.csv](open_lines.csv).
 
 | Whose parents are missing | What I know | What has been tried, and what is left |
 |---|---|---|
@@ -63,6 +63,10 @@ My mother's parents, Li Ganqiao (李干樵) and Chen Huifang (陈惠芳), have b
 6. **Check the date** against the entries before and after it.
 7. **Look for a second record** of another kind that names the same parents. Names repeat a lot here. Two men called Manuel Francisco in one village are normal.
 8. **Send it, also when you found nothing.** Say which pages you read. That is a result too.
+
+### The files of cousins who married
+
+Cousins needed permission from the Church to marry. In the file the priest often drew the family tree of the couple and added copies of old baptisms and weddings. The files of Coimbra, from about 1796 to 1913, can now be searched on FamilySearch by the words in them. In December 2026 that brought a wedding of 1732 that two earlier searches had missed. I made about 30 searches and looked only at the first pages of the results, so much is left to find. [How to search them](../docs/REGIONAL_ARCHIVE_PLAYBOOKS.md#marriage-license-files).
 
 ### Gaps I met in the books
 

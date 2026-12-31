@@ -950,7 +950,8 @@ def _publish(gate: Gate) -> None:
         f"{gate.given['to']}, and what changed since the last version. Wait for a clear yes for this file and this destination."
     )
     if gate.answer == ASK:
-        gate.next.append("After the yes: upload, then export the published version again and compare it with this file.")
+        gate.next.append("After the yes: upload. Then export the tree from the website and compare it with this file:")
+        gate.next.append(f"archivist readback {hio.quoted(gate.given['file'])} EXPORT")
 
 
 def _as_text(raw: bytes) -> str | None:

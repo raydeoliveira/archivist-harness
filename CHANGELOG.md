@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3
+
+- New: `archivist readback FILE.ged EXPORT.ged` compares the file that you uploaded with the tree that the website gives back. It lists lost people, dates, places, parents, partners, sources and notes, and the people whom the site hides as living. With one file it prints the numbers that the site must show. With two editions of your own tree it shows what changed. It matches people by name, dates and relatives, because record numbers change. In two editions with 7,795 and 7,843 people it named the 49 new people and the one who had gone. It hasn't been tried on a real export from a website yet. `before publish` names it as the step after the upload.
+- The guide to regional archives says how to search the marriage license files of Coimbra by the words in them. Priests drew the family trees of cousins there. The files gave us the date of a wedding of 1732 that two earlier searches had missed.
+- "When you are stuck" has three new steps, each with how often it helped: the godparents as a test, words of kinship beside other people, and candidates that you had put aside.
+- Two new rules: ask what an index covers before you search people in it, and test old candidates again after each new list. Nine rules have a new example or a better check. There are 73 now.
+- After an upload, change every link that points to the old tree before you make it private. Count the values that you read back, not the pages that you saved.
+- The guides for the Oliveira family link the newest copy on Ancestry and name the license files as a way forward. The list of open lines has 290 people and many better dates.
+
 ## 0.3.2
 
 - `before publish` reads the public notes that say who "is shown here" or "is not shown here", and compares them with the people in the file. One of our own notes spoke of a mother who is shown here, but the program had left her out of the public copy.

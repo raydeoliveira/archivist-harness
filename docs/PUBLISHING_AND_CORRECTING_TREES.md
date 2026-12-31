@@ -22,7 +22,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 
 | Site | What an upload does | What got lost or changed | Watch out for |
 |---|---|---|---|
-| **Ancestry** | Makes a **new tree with a new address** each time. | All people, couples and named parents survived. Every source attached to a *family* was lost, such as the source of a wedding. Brothers and sisters whose parents have no name lost their connection. Long source titles are cut at about 255 characters. "Calculated" became "about". | Someone without a birth or death date can be shown as living and hidden, even with a baptism of 1720 and the word "dead" in your file. In our last upload that happened to 49 of 433 such people. Open each one and mark them as deceased. It takes every word in the field for a place as a place: from "Vila Nova, mas moradora no Moinho" (but living at the mill) it made "born in Massachusetts". Notes are for you and your editors only, visitors don't see them. The old tree stays online until you make it private and hide it from search. Links and DNA results still point to it. |
+| **Ancestry** | Makes a **new tree with a new address** each time. | All people, couples and named parents survived. Every source attached to a *family* was lost, such as the source of a wedding. Brothers and sisters whose parents have no name lost their connection. Long source titles are cut at about 255 characters. "Calculated" became "about". | Someone without a birth or death date can be shown as living and hidden, even with a baptism of 1720 and the word "dead" in your file. In three uploads on one day it happened to the same 49 people each time, and not to 384 others like them. We found no reason. Open each one and mark them as deceased. It takes every word in the field for a place as a place: from "Vila Nova, mas moradora no Moinho" (but living at the mill) it made "born in Massachusetts". Notes are for you and your editors only, visitors don't see them. The old tree stays online until you make it private and hide it from search. Links and DNA results still point to it. |
 | **Geneanet** | Replaces your tree and keeps its address. | Nothing that we saw. The file we downloaded afterwards was our own, byte for byte. | Choose "replace", not "add". Switch off the option that changes capital letters, or `de Oliveira` may become `De Oliveira`. |
 | **FamilySearch, your own tree** ("User Trees") | Makes a new copy that you can edit. | One household lost its marriage and children, and the home person lost her sources. We repaired both by hand. | Open the home person and five households with sources. |
 | **FamilySearch, "Genealogies"** | Files a fixed copy. You can't edit it. | The number of search results is not the number of people. | There is no private setting. Deleting an old copy is final, and its comparison history goes with it. |
@@ -49,7 +49,7 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 3. **Make a list for each site:** person, link, old value, new value, record.
 4. **Find the person by parents, spouse and place.** Do not match by ID number. The numbers change every time a tree is exported.
 5. **Check that the site still shows the old value.** Someone may have fixed it already.
-6. **Change one person, save, reload the page and read it again.** Then do the next.
+6. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not.
 7. **Note what you did,** including what you left alone and why.
 
 ### Site warnings
@@ -71,14 +71,16 @@ Download a backup before any merge or deletion. A person should make that decisi
 
 - **Open the tree as a stranger.** Use a private window without signing in. Living people should be hidden.
 - **Look at five people:** one you just corrected, one with accents in the name, one who married twice, one with an uncertain date, and the closest one to living relatives.
-- **Compare the count** with your file. A difference has a reason. Find it.
-- **Compare everyone, if you can.** Some sites have a list of all people with their dates. A small program can put it beside your file. For 6,053 people that took four minutes.
+- **Compare the counts** with your file. `archivist readback your-tree.ged` prints what the site must show: people, births, deaths, weddings and more. A difference has a reason. Find it.
+- **Compare everyone, if you can.** Some sites list all births, all deaths or all weddings on one page, as Geneanet does. Put the list beside your file. For 7,843 people that took a few minutes.
 - **Look at who is shown as living.** Dead for 300 years and hidden is a common mistake.
 - **Read what stands beside the tree:** title, description, welcome text, captions. Old claims live on there.
-- **Put the old copy away.** Rename it "Archive" with its date, make it private and take it out of the site's search. Then change every link that still points to it. Delete it only when a person has decided so.
-- **Export it back,** if the site lets you, and compare it with your own file. Match people by name, dates, parents and spouse, never by record number. Between two of our files, built one day apart, 4,685 people had got other numbers.
+- **Change the links, then put the old copy away.** If the tree has a new address, first change every link that points to the old one: on your own page, in your guides, in the descriptions on other sites. Then rename the old copy "Archive" with its date, make it private and take it out of the site's search. We once did it the other way around, and the links in two guides led nowhere for half an hour. Delete the old copy only when a person has decided so.
+- **Export it back,** if the site lets you, and compare it with your own file: `archivist readback your-tree.ged export.ged`. It lists lost people, dates, places, parents, partners, sources and notes. It matches people by name, dates and relatives, because record numbers change. So far we tried it only on our own files and on invented changes, not on a real export from a website. Between two of our files, built one day apart, 4,685 people had got other numbers.
 
-"Uploaded" and "published correctly" are two different things. Write down which one you know.
+"Uploaded" and "published correctly" are two different things. Write down which one you know: the site, what you compared, and the number. What you checked on one site says nothing about the next one.
+
+`archivist readback old.ged new.ged` also shows what changed between two editions of your own tree. That is the list to work from on sites where you correct people one by one.
 
 ## What to write in the tree's description
 

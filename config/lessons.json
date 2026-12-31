@@ -14,14 +14,26 @@
     {
       "id": "earlier-work-first",
       "title": "Look for earlier work first",
-      "rule": "Before you search a register or read a page, look for it in the notes, the tasks and the list of empty searches. Say what you will do differently.",
-      "why": "Two agents did the same sweep one minute apart. Another proposed two books that others had finished reading a few hours before.",
+      "rule": "Before you search a register or read a page, look for it in the notes, the tasks and the list of empty searches, by record number and by name. Say what you will do differently.",
+      "why": "Two agents did the same sweep one minute apart. Another proposed two books that others had finished reading a few hours before. A list of ancestors \"without any search\" was too long, because some had been treated under their names, not their numbers.",
       "guard": "Name the earlier entry you found, or the places where you looked and found none. Then claim the register, so that the next one sees you.",
       "steps": [
         "search"
       ],
       "severity": "critical",
       "command": "archivist before search --register CODE --years FIRST-LAST --person \"NAME\""
+    },
+    {
+      "id": "test-old-candidates-again",
+      "title": "Test old candidates again",
+      "rule": "Keep every candidate that you put aside, with the reason. When a new book or index has been listed, test them again before you search anywhere else.",
+      "why": "73 people in one tree had possible parents that had been put aside, for example because a name could be read in two ways, or because nobody of that name lived in the hamlet. Then older books were listed act by act. A new look at these lists, without opening one picture, made two lines likely, each two generations further back.",
+      "guard": "The list of candidates names the person, the act and the reason for the doubt. After each new list of acts, somebody goes through it.",
+      "steps": [
+        "search",
+        "link"
+      ],
+      "severity": "normal"
     },
     {
       "id": "findings-file-first",
@@ -70,6 +82,17 @@
         "search"
       ],
       "severity": "critical"
+    },
+    {
+      "id": "ask-what-an-index-covers",
+      "title": "Ask what an index covers",
+      "rule": "Before you search people in a large index, search it once by place. Does it hold your parish and your years at all? Compare with a place that is certainly in it.",
+      "why": "Three church indexes of a large website, with 1.8 million entries, had been searched person by person on six days. Then a search by place showed that none of the family's parishes is in them: the control town gave 6,225 deaths, the parishes none. For events in those parishes, every \"not found\" had meant nothing.",
+      "guard": "Your note gives the number of entries for your parish and for the control place, and the date. If the parish has none, write \"not covered\", not \"not found\".",
+      "steps": [
+        "search"
+      ],
+      "severity": "high"
     },
     {
       "id": "list-every-act",
@@ -281,7 +304,7 @@
       "title": "A godparent is not a relative until an act says so",
       "rule": "Copy the role and the word for the kinship from the act. A godparent, a witness, the same surname or the same house is not a kinship.",
       "why": "A godfather became an uncle, and more than a dozen notes repeated it. A godmother was read as the mother. Aunts and grandparents were linked as parents.",
-      "guard": "For each kinship write down the exact word on the page. No word, no link: write \"possible\" and stop.",
+      "guard": "For each kinship write down the exact word on the page. No word, no link: write \"possible\" and stop. Several independent godparents from one family are a reason to look at that family, no more.",
       "steps": [
         "read",
         "link"
@@ -317,7 +340,7 @@
       "id": "a-label-is-a-claim",
       "title": "Open the book before you trust its label",
       "rule": "Before you use or rule out a volume, open its first and last page and compare place, kind of book and years with the label. Check a shelf code only together with its parish.",
-      "why": "A film called \"confirmations\" held baptisms. A cover said 1741 on a book of 1841. An error page of a server was saved as if it were a page of a register. Two tasks began with the wrong shelf code for their parish.",
+      "why": "A film called \"confirmations\" held baptisms. A cover said 1741 on a book of 1841. An error page of a server was saved as if it were a page of a register. Two tasks began with the wrong shelf code for their parish. An index said widow where the act says single.",
       "guard": "Your note gives the place, the kind of book and the years that you saw on the first and the last page.",
       "steps": [
         "search",
@@ -450,9 +473,9 @@
     {
       "id": "record-numbers-change",
       "title": "Record numbers belong to one file only",
-      "rule": "Never match people between two files, or a file and a website, by record number. Match by name, dates, parents and spouse. Write the name beside every number, so that a wrong number shows.",
-      "why": "Between two exports made one day apart, 4,685 people had got other numbers. On a website the number of a 17th-century wife belonged to a man of the 19th century, and he was attached to the family in her place. Twenty labels in one set of notes carried the number of somebody else.",
-      "guard": "Before you attach or change somebody, read the name, the dates and the relatives on the page. If one does not fit, stop.",
+      "rule": "Never match people between two files, two editions, or a file and a website by record number. Match by name, dates, parents and spouse. Write the name beside every number, so that a wrong number shows.",
+      "why": "Between two exports made one day apart, 4,685 people had got other numbers. On a website the number of a 17th-century wife belonged to a man of the 19th century, and he was attached to the family in her place. Twenty labels in one set of notes carried the number of somebody else. Two editions of one public file, compared by number, seemed to differ in hundreds of people. Six had changed.",
+      "guard": "Before you attach or change somebody, read the name, the dates and the relatives on the page. If one does not fit, stop. To compare two files, use archivist readback OLD NEW.",
       "steps": [
         "link",
         "write",
@@ -548,12 +571,13 @@
       "id": "uploaded-is-not-published",
       "title": "An upload is finished only after you compare it",
       "rule": "After an upload, compare people, parents, dates, notes and sources on the website with your file, and look at who is shown as living. Until then write \"pending\".",
-      "why": "Almost every website changed the file. One dropped all sources attached to a family. One cut notes at 500 characters while its report said that nothing was shortened. One showed 86 people of the 1600s to 1800s as living and hid them, because they had only a baptism. The totals were right.",
-      "guard": "Your list of published trees has only three states: pending, blocked with the reason, or verified with date, address and hash. The list of living people on the site is empty or explained.",
+      "why": "Almost every website changed the file. One dropped all sources attached to a family. One cut notes at 500 characters while its report said that nothing was shortened. One showed 86 people of the 1600s to 1800s as living and hid them, because they had only a baptism. The totals were right. One log said \"read back on both sites\" when only one had been compared.",
+      "guard": "Your list of published trees has only three states: pending, blocked with the reason, or verified with date, address and hash. \"Verified\" names the site, what was compared and the number. The list of living people on the site is empty or explained.",
       "steps": [
         "publish"
       ],
-      "severity": "critical"
+      "severity": "critical",
+      "command": "archivist readback FILE EXPORT"
     },
     {
       "id": "a-warning-is-a-question",
@@ -622,7 +646,7 @@
       "title": "A note does not correct a date",
       "rule": "When a record shows that a date or a link is wrong, change it in the same step, or put it on hold. A sentence in a note or a source title corrects nothing: charts, copies and websites show the date, not the note.",
       "why": "A search proved that the register has no baptism on the day that the tree gave for a direct ancestor. The result went into the title of a source, the date stayed, and the next public editions showed it. On two couples the note gave the day from the register, and the wedding still had another one.",
-      "guard": "After every empty search and every \"not this day, but that day\", open the card and look at the date that a chart would show. The note can also be about somebody else: read the whole family before you change anything. If a later look confirmed the old date, write that into the note.",
+      "guard": "After every empty search and every \"not this day, but that day\", open the card and look at the date that a chart would show. The note can also be about somebody else: read the whole family before you change anything. If a later look confirmed the old date, write that into the note. The reverse happens too: when you add a date or a relative, look for a sentence in the notes that says there is none.",
       "steps": [
         "write",
         "publish"
@@ -787,8 +811,8 @@
       "id": "withdrawn-claims-live-on",
       "title": "An old claim lives on beside the tree",
       "rule": "When you withdraw a claim or upload a new edition, read every text around the tree: description, welcome text, biographies, picture titles, name fields, links on other sites.",
-      "why": "A claim of officer rank and old arms was withdrawn in a research tree in November. Seven weeks later about 190 biographies and nine picture pages on two websites still said it. A tree was replaced, but the welcome text on every page still gave the old date, the old number of people and withdrawn claims.",
-      "guard": "Write down the old wording when you withdraw it, and search for it. Date, number of people and links in every text fit the new edition.",
+      "why": "A claim of officer rank and old arms was withdrawn in a research tree in November. Seven weeks later about 190 biographies and nine picture pages on two websites still said it. A tree was replaced, but the welcome text on every page still gave the old date, the old number of people and withdrawn claims. Another time an old tree was made private before its links were changed, and two public guides pointed to nothing.",
+      "guard": "Write down the old wording when you withdraw it, and search for it. Date, number of people and links in every text fit the new edition. When the address changes, change every link first. Make the old tree private last.",
       "steps": [
         "write",
         "publish"
@@ -823,8 +847,8 @@
       "id": "look-before-you-repeat",
       "title": "Read the form before you send it, and the page afterwards",
       "rule": "Read a form back before you send it, and load the page again afterwards. When a save hangs or ends in an error, look at the record before you repeat. The change has often gone through.",
-      "why": "Three removals, one link and two added people were logged as errors, but the site had saved them. Repeating an \"add\" would have put the same person into the tree twice. Typing into a form lost the last letter of a name twice, and a \"saved\" message came although the page showed the old value.",
-      "guard": "Your log has the value you wanted, the value in the field before sending, and the value on the page loaded again.",
+      "why": "Three removals, one link and two added people were logged as errors, but the site had saved them. Repeating an \"add\" would have put the same person into the tree twice. Typing into a form lost the last letter of a name twice, and a \"saved\" message came although the page showed the old value. One long run ended without an error and with \"checked\" on every line, but 17 values had been left out.",
+      "guard": "Your log has the value you wanted, the value in the field before sending, and the value on the page loaded again. At the end count the values that you read back, not the pages that you saved.",
       "steps": [
         "write",
         "publish"
@@ -836,7 +860,7 @@
       "title": "Compare waiting corrections with the newest tree",
       "rule": "When the tree changes while corrections for a website are waiting, compare the whole list with the new tree, and each item with the page as it is now, before you go on.",
       "why": "A tree changed five times in one day while more than a thousand corrections waited. One couple had been renamed on a site in the morning and was wrong again by noon.",
-      "guard": "Keep the tree's hash with the list. If the hash is different, check every item again.",
+      "guard": "Keep the tree's hash with the list. If the hash is different, check every item again. Do the values that are now known to be wrong first, and the additions later.",
       "steps": [
         "publish"
       ],
