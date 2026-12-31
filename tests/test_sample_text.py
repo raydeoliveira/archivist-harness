@@ -10,6 +10,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import acts  # noqa: E402
 import book_cards as bc  # noqa: E402
+import harness_io as hio  # noqa: E402
 import held_pictures as hp  # noqa: E402
 import preflight as gate  # noqa: E402
 import printed_commands as pc  # noqa: E402
@@ -50,7 +51,7 @@ class SampleTextTests(unittest.TestCase):
                     self.assertEqual(sx.problem_with(option, text), "")
 
     def test_the_message_shows_a_filled_in_example(self) -> None:
-        self.assertIn("For example: --evidence 'act=Baptism of 3 May 1700, CNT14/3/7, f. 24v, image 12'", sx.problem_with("evidence", "act=CITATION 1"))
+        self.assertIn(f"For example: --evidence {hio.quoted('act=Baptism of 3 May 1700, CNT14/3/7, f. 24v, image 12')}", sx.problem_with("evidence", "act=CITATION 1"))
         self.assertIn("For example: --years 1700-1710", sx.problem_with("years", "FIRST-LAST"))
         self.assertIn("Do not guess it", sx.problem_with("expected_sha256", "HASH"))
         self.assertIn("or leave --again out. For example:", sx.problem_with("again", "n/a", needed=False))

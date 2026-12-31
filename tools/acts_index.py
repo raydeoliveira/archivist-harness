@@ -11,7 +11,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
-from functools import cached_property
+from functools import cached_property, lru_cache
 from itertools import groupby
 from pathlib import Path
 import re
@@ -55,21 +55,30 @@ _BOOK = re.compile(r"#\s*Acts of\s+(\S.*)", re.IGNORECASE)
 _PICTURE_WORD = r"(?:(?:m|img|image|imagem|picture|scan)[\s._-]*)?"
 _PICTURE = re.compile(rf"{_PICTURE_WORD}0*(\d{{1,5}})(?:\s*(?:-|–|to)\s*{_PICTURE_WORD}0*(\d{{1,5}}))?", re.IGNORECASE)
 _NUMBERS_ONLY = re.compile(r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}")
+_HALF_READ = re.compile(r"\d\?(?!$)|(?<!\d{4})\?$")  # 2? MAY 1701, 1701-05-2? and 170?, but not 1701?
 _MORE_THAN_A_NAME = re.compile(r"\d|\b(?:filh[oa]s? (?:de|d[oa]s?)|(?:son|daughter|child|widow|widower|wife|husband) of|vi[uú]v[oa]|casad[oa]|mulher de)\b", re.IGNORECASE)
+_HIS_WIFE = r"\b(?:sua|su|his)\s+(?:(?:pr|seg|ter|first|second|third)\S*\s+)?(?:m[ou]lh|mujer\b|m\W?h?er\b|wife\b)"  # sua molher, sua segunda m.er
+_NAMES_A_WIFE = re.compile(rf"[^,;(]*{_HIS_WIFE}", re.IGNORECASE)  # behind a comma it is only a note
 
 _CAPITAL = r"[^\W\d_a-zß-öø-ÿ][\w.]*"
-WRITTEN_NAME = re.compile(rf"(?<!\w){_CAPITAL}(?:\s+(?:d[aeo]s?\s+)?{_CAPITAL})+")  # two words or more in a sentence
-_WIDOWED = re.compile(r"\b(?:widow|vi[uú]v|viud|(?:dead|late|first|former|earlier) (?:wife|husband))", re.IGNORECASE)
+_NAME = rf"(?<!\w){_CAPITAL}(?:\s+(?:d[aeo]s?\s+)?{_CAPITAL})+"
+WRITTEN_NAME = re.compile(_NAME)  # two words or more in a sentence
+_WIDOW = r"v[ei]+[uú]+[uv]?"  # viúvo, viuuo, veuvo
+_WIDOWED = re.compile(rf"\b(?:widow|{_WIDOW}[oa]\b|viud|(?:dead|late|first|former|earlier) (?:wife|husband))", re.IGNORECASE)
+_LATE = re.compile(
+    rf"\b(?i:(?P<he>widower|{_WIDOW}o)|widow|{_WIDOW}a)\b[^;,()]{{0,40}}?\b(?i:of|de|da|do|com)\s+(?:[a-zß-öø-ÿ.]+\s+){{0,4}}?(?P<of>{_NAME})"
+    rf"|\b(?i:dead|late|first|former|earlier) (?i:(?P<his>wife)|husband)(?: was|:)? (?P<late>{_NAME})"
+)
 
 EXAMPLE = ("12", "left", "1", "3 MAY 1701", "baptism", "CHILD", "", "FATHER", "MOTHER", "", "", "VILLAGE", "yes", "YOUR NAME", "godmother NAME")
 HEADER = f"""# Acts of {{book}}
 # One line for each act, also when you can read only a part of it. One tab between two columns, also when a column stays empty.
-# An act belongs to the page where it begins. Write names as they stand there, and [..] for letters that you cannot read.
-# picture: the number in the name of the picture file. side: left or right. act: 1 is the first act that begins on this side.
+# An act belongs to the page where it begins. Write names as they stand there. [..] is for letters that you cannot read, and for somebody whom the page mentions without a name.
+# picture: the number in the name of the picture file. side: left or right. act: 1 is the first act that begins on this side, 0 the end of an act that began before. date: 3 MAY 1701, or only MAY 1701 when the day is a guess.
 # kind: {', '.join(KINDS)}. For whole pictures (12 or 12-14) write there: searched only for NAME, not readable, closed, no acts.
-# person: the child, the groom or the dead person. partner: the bride, or the husband or wife of the dead person.
-# father and mother: the parents of person. partner_father and partner_mother: the parents of partner. place: where they live.
-# sure: yes, or no when a name or the date is a guess. reader: who read the page. remark: godparents, "widow of NAME", what is odd.
+# person: the child, the groom or the dead person. Twins get two lines with the same act number. partner: the bride, or the husband or wife of the dead person.
+# father and mother: the parents of person. partner_father and partner_mother: the parents of partner. place: where they live, his / hers when these are two places.
+# sure: yes, or no when a name or the date is a guess. reader: who read the page. remark: "widower of NAME", "widow of NAME", godparents, a guessed figure of the date, what is odd.
 # Example: {chr(9).join(EXAMPLE)}
 {chr(9).join(COLUMNS)}
 """
@@ -94,18 +103,28 @@ def _cell(text: str) -> str:
     return "" if text == "-" else text
 
 
+_GUESSED = re.compile(r"\[\s*(\w+)[\s?]*\]|\[[\s?]*\?\s*\]|\?")
+_GAP = re.compile(r"\S*(?:\[[\s.]*\]|\.\.|…)\S*")
+_LINE_END = re.compile(r"(?<=\w)[-|](?=[a-zß-öø-ÿ])")
+_NOT_THE_NAME = re.compile(rf"[,;].*|(?<=\w)\s+(?:(?:e|y|and)\s+)?{_HIS_WIFE}.*|^\W*{_HIS_WIFE}\S*|^\W*(?:outr[oa]|h?[uũ][mn]?[aã]?)\s+", re.IGNORECASE | re.DOTALL)  # "outro Manoel": another man of this name
+
+
+@lru_cache(maxsize=65536)
 def written(name: str) -> gm.NameKey:
-    """The comparison form of a name from a page. Ma[no]el counts as Manoel."""
-    return gm.name_key(re.sub(r"\[(\w*)\]", r"\1", name).replace("/", " "))
+    """The comparison form of a name from a page. Ma[no]el, Ma-noel and Ma|noel count as Manoel. A word with a gap, such as Pap[..]la, cannot be compared."""
+    whole = _LINE_END.sub("", _GUESSED.sub(r"\1", name)).replace("/", " ")
+    words = _GAP.sub("*", _NOT_THE_NAME.sub("", whole)).split()
+    rest = " ".join(word for word in words if word != "*")
+    return gm.name_key(f"/{rest}/" if words[:1] == ["*"] else rest)
 
 
-def _without_ending(word: str) -> str:
+def without_ending(word: str) -> str:
     return word[:-1] if len(word) > 3 and word[-1] in "ao" else word
 
 
 def surnames_meet(a: Iterable[str], b: Iterable[str]) -> bool:
     """One surname in common. Cardoso and Cardosa are one, and a small slip of the reader does not matter."""
-    return any(gm.alike(x, y) or _without_ending(x) == _without_ending(y) for x in a for y in b)
+    return any(gm.alike(x, y) or without_ending(x) == without_ending(y) for x in a for y in b)
 
 
 # --------------------------------------------------------------------------------------
@@ -119,7 +138,7 @@ class Act:
     line: int
     picture: int
     side: str
-    number: int
+    number: int | None  # 0: the end of an act that began on an earlier page
     kind: str
     word: str  # the kind as the list calls it: a birth of the civil register is no baptism
     date: gm.DateValue
@@ -144,6 +163,11 @@ class Act:
         """The remark tells of a dead husband or wife."""
         return bool(_WIDOWED.search(self.remark))
 
+    @property
+    def late(self) -> list[tuple[str, str]]:
+        """The dead wife of the groom and the dead husband of the bride: ("person", NAME) for "widower of NAME", ("partner", NAME) for "widow of NAME"."""
+        return [("person" if found["he"] or found["his"] else "partner", found["of"] or found["late"]) for found in _LATE.finditer(self.remark)]
+
     def mentions(self, people: Iterable[gm.NameKey]) -> bool:
         """The remark names one of these people."""
         return any(gm.same_first_name(person, other) and surnames_meet(person.rest, other.rest) for other in map(written, self.mentioned) for person in people)
@@ -162,11 +186,11 @@ class Act:
 
     @property
     def where(self) -> str:
-        return self.side_of_picture + (f", act {self.number}" if self.number else "")
+        return self.side_of_picture + (f", act {self.number}" if self.number else ", an act that began before" if self.number == 0 else "")
 
     @property
     def order(self) -> tuple[int, bool, int]:
-        return self.picture, self.side == "right", self.number or self.line
+        return self.picture, self.side == "right", self.line if self.number is None else self.number
 
     def parents_of(self, role: str) -> str:
         return " and ".join(self.names[parent] for parent in PARENTS.get(role, ()) if self.names[parent])
@@ -231,7 +255,7 @@ class ActList:
     def _row(self, line: int, columns: list[str], text: str) -> None:
         fields = [_cell(part) for part in text.split("\t")]
         if len(fields) == 1:
-            self._bad(line, "holds no tab. Put one tab between two columns, not spaces and not the two letters \\t")
+            self._bad(line, "holds no tab. Put one tab between two columns, not spaces, not | and not the two letters \\t")
         elif any(fields[len(columns):]):
             self._bad(line, f"has {len(fields)} columns, but there are only {len(columns)} names of columns. A tab too many?")
         else:
@@ -265,9 +289,11 @@ class ActList:
     def _act(self, line: int, row: dict[str, str], kind: str, picture: int) -> None:
         for role in _NEEDED[kind]:
             if not row[role]:
-                self._bad(line, f"this {kind} names nobody in the column {role}. Write [..] when the name cannot be read")
+                self._bad(line, f"this {kind} names nobody in the column {role}. Write [..] when the name cannot be read or is not given")
         for role in NAMES:
-            if _MORE_THAN_A_NAME.search(row[role]):
+            if _NAMES_A_WIFE.match(row[role]):
+                self._bad(line, f"the column {role} says \"his wife\". She has her own column. Write only her name there, or [..] when the page gives none")
+            elif _MORE_THAN_A_NAME.search(row[role]):
                 self._bad(line, f"the column {role} holds more than a name. Parents have their own columns, and \"widow of\" goes into the remark")
         side, sure = _SIDES.get(_plain(row["side"])), _plain(row["sure"])
         if side is None:
@@ -278,12 +304,12 @@ class ActList:
         if row["act"] and not number:
             self._bad(line, f"the act \"{row['act']}\" is no number. Count the acts that begin on this side: 1, 2, 3")
         elif not number:
-            self.doubts.append((line, "the column act is empty. Which act on this side is it? Count from the top: 1, 2, 3"))
+            self.doubts.append((line, "the column act is empty. Which act on this side is it? Count from the top: 1, 2, 3. The end of an act that began before is 0"))
         if kind == "baptism" and not (row["father"] or row["mother"] or row["remark"]):
             self.doubts.append((line, "this baptism names no parents. If the page names none, write that into the remark: father unknown, or foundling"))
         said = _plain(row["kind"])
         self.acts.append(Act(
-            line, picture, side or "", int(number[1]) if number else 0, kind, said if said in _SHOWN_AS_WRITTEN else kind, self._date(line, row["date"]),
+            line, picture, side or "", int(number[1]) if number else None, kind, said if said in _SHOWN_AS_WRITTEN else kind, self._date(line, row["date"]),
             {role: row[role] for role in NAMES}, row["place"], sure in _YES, row["reader"], row["remark"],
         ))
 
@@ -291,6 +317,8 @@ class ActList:
         value = gm.parse_date(raw)
         if not raw:
             self.doubts.append((line, "has no date. Write what you can read, at least the year: 1701, or ABT 1701 when it is a guess"))
+        elif _HALF_READ.search(raw):
+            self._bad(line, f"the date {raw} has a figure that is only guessed. Write what is sure, MAY 1701 or 1701, and the guess into the remark")
         elif value.problem == "no-such-day":
             self._bad(line, f"the date {raw} does not exist in the calendar. Read the day and the month again")
         elif not value.known:
@@ -365,25 +393,35 @@ def check(acts: ActList) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
     return sorted(wrong), sorted([*acts.doubts, *_skipped(acts.acts), *_two_readers(acts.acts), *_same_act(acts.acts), *_out_of_order(acts.acts)])
 
 
+def _twins(a: Act, b: Act) -> bool:
+    """Two children of the same parents in one act. Each has a line, and both lines have the number of the act."""
+    return a.kind == b.kind != "wedding" and a.date == b.date and a.names["person"] != b.names["person"] and a.parents_of("person") == b.parents_of("person") != ""
+
+
 def _same_place(acts: list[Act]) -> Iterator[tuple[int, str]]:
     seen: dict[tuple, Act] = {}
     for act in acts:
         first = seen.setdefault((act.picture, act.side, act.number, _plain(act.reader)), act)
-        if first is not act and act.number:
+        if first is not act and act.number and not _twins(first, act):
             yield act.line, f"{act.where} stands in line {first.line} already. Give each act of a side its own number"
 
 
+def _apart(a: Act, b: Act) -> list[str]:
+    """The columns in which two readers of one act do not agree: the day, or a first name."""
+    apart = ["date"] if a.date.low > b.date.high or a.date.high < b.date.low else []
+    return apart + [role for role in NAMES if role in a.keys and role in b.keys and gm.same_first_name(a.keys[role], b.keys[role]) is False]
+
+
 def _two_readers(acts: list[Act]) -> Iterator[tuple[int, str]]:
-    """Two readers of one act who do not agree on the day or on a first name."""
-    seen: dict[tuple, Act] = {}
-    for act in acts:
-        first = seen.setdefault((act.picture, act.side, act.number), act)
-        if first is act or not act.number or _plain(first.reader) == _plain(act.reader):
-            continue
-        apart = ["date"] if act.date.low > first.date.high or act.date.high < first.date.low else []
-        apart += [role for role in NAMES if role in act.keys and role in first.keys and gm.same_first_name(act.keys[role], first.keys[role]) is False]
-        if apart:
-            yield act.line, f"two readers do not agree on this act ({', '.join(apart)}). Compare it with line {first.line}, and read the page once more"
+    """Two readers of one act who do not agree."""
+    seen: dict[tuple, list[Act]] = defaultdict(list)
+    for act in (act for act in acts if act.number):
+        place = seen[act.picture, act.side, act.number]
+        found = [(len(apart), other.line, apart) for other in place if _plain(other.reader) != _plain(act.reader) for apart in [_apart(act, other)]]
+        place.append(act)
+        if found and min(found)[0]:
+            _, line, apart = min(found)
+            yield act.line, f"two readers do not agree on this act ({', '.join(apart)}). Compare it with line {line}, and read the page once more"
 
 
 def _skipped(acts: list[Act]) -> Iterator[tuple[int, str]]:

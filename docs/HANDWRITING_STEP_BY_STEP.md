@@ -19,8 +19,8 @@ What most often settled a dispute was not a better look at the word. It was the 
 ## The 15 steps
 
 1. **Look it up.** Has somebody read this page before? Search your notes by image number, leaf number and file hash (a fingerprint of the picture file). *Stop if the page is marked as closed.* Report the reading that is on record.
-2. **Open the full page at reading size.** Write down the book, the image number, the leaf and the side, as you see them on the page. *Stop if this isn't the page that was cited.* Open the images next to it.
-3. **List every act on the page:** its order, the name in the margin, the kind of act, the date. *Stop if the act you want isn't there.* Write "not on this image". Don't describe another act in its place. The list of the book is the place for all of them (`archivist acts new CODE`).
+2. **Open the full page at reading size.** Write down the book, the image number, the leaf and the side, as you see them on the page. *Stop if this isn't the page that was cited.* Open the images next to it. If you save a picture, name it by book and image, such as `CNT14_3_7_m0012.jpg`. Then `archivist held` finds it again.
+3. **List every act on the page:** its order, the name in the margin, the kind of act, the date. *Stop if the act you want isn't there.* Write "not on this image". Don't describe another act in its place. [The list of the book](#the-list-of-a-book) is the place for all of them.
 4. **Write the time frame.** Note the first and last year of the book. Then find a dated act at least three leaves before yours and one at least three leaves after. *Stop if you can't find both.* Mark your date "not checked against its neighbors".
 5. **Make the crop.** Take the whole act, from the last line of the act above to the first line of the act below, with both margins. Use a plain gray picture at about three times the size. *Stop if a line or an edge is cut off.* Make the crop larger.
 6. **Copy the text line by line.** Keep the line ends, the short forms, the crossed-out words and the word *digo* ("I mean"). Put unsure letters in [brackets]. *Stop at every word you can't point to.* Write [unreadable]. Never fill it in from memory.
@@ -52,6 +52,38 @@ TREE         agrees | differs in ... | can't compare
 STATUS       open | agreed, not settled | settled by (other act / page order / sharper image): reference
 WOULD DECIDE ...
 ```
+
+### The list of a book
+
+`archivist acts new CODE` makes the empty list of a book, a table with tabs between its columns. Each act gets one line, written while the page is open. The first lines of the file explain the columns. Two filled lines, shown here with `|` instead of tabs:
+
+```text
+picture | side | act | date | kind | person | partner | father | mother | partner_father | partner_mother | place | sure | reader | remark
+12 | left | 1 | 3 MAY 1701 | baptism | Zita | | Bras Melro | Roza Papoila | | | Vila Nova | yes | ana | godmother Ines Cotovia
+12 | left | 2 | 9 MAY 1701 | wedding | Thome Lagarto | Ines Cotovia | Rui Lagarto | Eva Melro | Bras Cotovia | [..] | Vila Nova / Moinho | yes | ana | widower of Maria Pisco
+```
+
+These cases came up again and again when we listed whole books:
+
+| On the page | In the list |
+|---|---|
+| Groom and bride come from two villages | both in `place`, his first: `Vila Nova / Moinho` |
+| A widower or a widow marries | the parents stay empty if the page names none. `remark`: `widower of NAME` or `widow of NAME` |
+| A figure of the date is only a guess | `date`: what is sure, `MAY 1701`. `remark`: the guess |
+| The act began on the page before | it belongs to that page. If nobody has listed that page, write it here as act `0` |
+| Twins in one act | two lines with the same act number |
+| A child or a mother is mentioned without a name | `[..]`, and in `remark` "no name given" |
+| A trade or a farm behind the name | behind a comma: `Rui Melro, miller`. The comparison leaves it out |
+| Dead parents, witnesses, a dispensation | `remark`. It helps a reader. The program compares only a dead husband or wife |
+| A cover, an empty page, or one that you may not open | one line with the picture, the kind `no acts` or `closed`, and your name |
+
+Then `archivist acts check CODE` names the lines that a search would miss. `archivist acts match --gedcom TREE` compares the list with a family tree. We tried it on 3,870 acts of real books and a large tree, and compared samples of the answers with the tree and the list by hand:
+
+- **Probable:** 77 of 80 were right, and 3 could not be decided. Still open the page first, because the list itself can be misread.
+- **Possible:** 37 of 55 were right, 4 were wrong, and 14 could not be decided. Look for one more fact, such as the village.
+- **Nobody found** is no proof. For a test we took the wedding dates of 312 couples out of the tree. Then 19 of them were not found and 8 were taken for another couple, mostly couples with two very common names and no other fact. So search the tree by hand before you add somebody.
+- A burial that names only the dead person is rarely matched.
+- If the tree has a couple twice, the answer says so. Look at that first.
 
 ## Words that look alike
 

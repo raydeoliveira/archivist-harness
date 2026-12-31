@@ -44,6 +44,7 @@ _FILM = re.compile(r"(?:film|filme|microfilm|dgs|gs)?[\s#:._-]*0*(\d{5,10})", re
 _FILM_IN_NAME = re.compile(  # 007891234, but not the day and the time in IMG_20260103_120055, nor digits inside a word
     r"(?<![^\W_])(?<!\d{8}[_-])(?:dgs|gs|filme?|microfilm)?[\s#:._-]*(?!(?:19|20)\d\d[01]\d[0-3]\d(?!\d))\d{6,10}(?!\d)", re.IGNORECASE)
 _DEEPER = re.compile(r"(?:[\W_]+(?!(?:1[3-9]|20)\d\d(?!\d))\d{1,4}(?!\d))*")  # the next numbers of a code, but no years
+_BOOK_CODE = re.compile(r"(?<![A-Z0-9])[A-Z]{2,6}\d{1,3}[\W_]+(?!(?:1[3-9]|20)\d\d(?!\d))\d{1,7}[\W_]+\d{1,7}(?!\d)")  # CNT14/3/7, but not wave6_2026-11-08
 _ROW = re.compile(r"(?:m|images?|pictures?)?\s*(\d{1,5})\s*(?:-|–|to)\s*m?(\d{1,5})", re.IGNORECASE)
 _ONLY_IN_CLOUD = (("st_flags", 0x40000000), ("st_file_attributes", 0x00401000))  # macOS and Windows
 
@@ -198,7 +199,7 @@ class Book:
             return _pages_in(re.sub(r"\d+", lambda number: " " if number[0] in asked else number[0], stem)) if self.register.named_in(name) else None
         found = list(self.pattern.finditer(stem))
         if not found:
-            return _pages_in(stem) if self.pattern.search(plain) else None
+            return _pages_in(stem) if self.pattern.search(_book_part(plain) if self.register.codes else plain) else None
         return _pages_in(stem[found[-1].end():]) or _pages_in(stem[:found[-1].start()])
 
     @property
@@ -209,7 +210,7 @@ class Book:
     def one_of(self, name: str) -> str:
         """Which book of the series a file belongs to: CNT14/3/7 for CNT14-003-0007_m0012.jpg, or the series itself."""
         plain = gm.strip_accents(name).upper()
-        folder, stem = plain.rpartition("/")[0], _stem(plain)
+        folder, stem = _book_part(plain), _stem(plain)
         found = list(self.pattern.finditer(stem)) if self.pattern else []
         text = stem[found[-1].end():] if found else next((folder[m.end():].split("/")[0] for m in self.pattern.finditer(folder)), "") if self.pattern else ""
         lead = _DEEPER.match(text)[0]
@@ -220,7 +221,16 @@ class Book:
 
     def may_be(self, name: str) -> bool:
         """The file names only the series of this book: CNT14 for CNT14/3/7."""
-        return bool(self.register.codes) and self.register.named_in(name)
+        return bool(self.register.codes) and self.register.named_in(_book_part(gm.strip_accents(name).upper()))
+
+
+def _book_part(name: str) -> str:
+    """The part of a path that tells the book: the name of the file, else the nearest folder with a code. A folder "CNT14_3_7 and others" holds pages of other books too."""
+    *folders, file = name.split("/")
+    own = _BOOK_CODE.search(_stem(file))
+    if own and re.search(r"\d", _stem(file)[own.end():]):  # in CNT14-3_0012 the last number may be the picture
+        return file
+    return next((folder for folder in reversed(folders) if _BOOK_CODE.search(folder)), name)
 
 
 def _stem(name: str) -> str:
@@ -335,14 +345,16 @@ def _example(files: list[Picture]) -> str:
     return f"{len(files)}, for example {files[0].path}"
 
 
-def _others(found: Found, page: bool) -> list[str]:
+def _others(found: Found, page: bool, asked: Pages = frozenset()) -> list[str]:
     """Files that may hold the page although their names do not say so."""
     out = []
     if found.closed:
         out.append(f"Not opened, and may hold more pages: {'; '.join(str(one.path) for one in found.closed[:SHOWN])}.")
     if found.series:
         out.append(f"The name gives only the series, not the book: {_example(found.series)}.")
-    if page and found.unnamed:
+    if fitting := [one for one in found.unnamed if vl.same_page(asked, _pages_in(_stem(one.name)))]:
+        out.append(f"The name gives no book, but it has this number: {_example(fitting)}. Open it and see which book it is.")
+    elif page and found.unnamed:
         out.append(f"The name gives no book at all: {_example(found.unnamed)}. The page may be one of them.")
     return out
 
@@ -422,7 +434,7 @@ def page_answer(found: Found, code: str, asked: Pages, vault: Path, card: bc.Car
             out.append(_by_leaf(code, sorted(asked)[0], vl.vault_option(vault), card))
     else:
         out.append("No picture of this book has its name.")
-    return False, out + _others(found, True)
+    return False, out + _others(found, True, asked)
 
 
 def _by_leaf(code: str, page: bc.Page, option: str, card: bc.Card | None) -> str:

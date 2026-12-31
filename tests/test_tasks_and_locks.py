@@ -78,7 +78,7 @@ class LeaseTests(TaskCase):
             rt.checkpoint_task(self.vault, **task, coverage="see above", outcome="nothing", next_check="continue")
         code, text = self.run_tool("release", task["task_id"], "--token", task["token"], "--result", "n/a")
         self.assertEqual(code, 2)
-        self.assertIn("For example: --result 'Images 1-140 read", text)
+        self.assertRegex(text, "For example: --result [\"']Images 1-140 read")
         rt.checkpoint_task(self.vault, **task, coverage="images 1-60", outcome="nothing", next_check="continue")
         rt.release_task(self.vault, **task, outcome="nothing", result="Nobody called Papoila on images 1-60.")
 

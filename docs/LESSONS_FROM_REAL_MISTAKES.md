@@ -215,7 +215,7 @@ The cheap steps come first. In our logs a baptism (of the person, a brother, a s
 4. **The baptisms of all the children.** In the parishes we worked in almost all of them name the four grandparents from about 1770 on, and some parishes began around 1730.
 5. **The baptism of everyone with that name.** Then the burials of children.
 6. **The burials,** also of the husband or wife.
-7. **The whole small book, page by page.** Sort the families by parents and hamlet, not by surname. Write one line for every act (`archivist acts new CODE`). Then `archivist acts match --gedcom TREE` compares them all with the tree.
+7. **The whole small book, page by page.** Sort the families by parents and hamlet, not by surname. Write one line for every act (`archivist acts new CODE`). Then `archivist acts match --gedcom TREE` compares them all with the tree ([how often it was right](HANDWRITING_STEP_BY_STEP.md#the-list-of-a-book)).
 8. **The next parish.** The hamlet may have belonged to it.
 9. **Nicknames, trades and godparents,** as a way to the next record.
 10. **Marriage licenses, wills, land and notary books.** They are slow, but some are older than the church books. Read the document, not the catalog's summary.

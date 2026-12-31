@@ -91,6 +91,8 @@ class BookTests(HeldCase):
             self.assertIn("1 picture is here: 318.", self.held(film), film)
         self.assertIn("Here: picture 318 of 7891234.", self.held("7891234", "318"))
         self.held("7891230", code=1)
+        self.save("007891240/CNT14_3_7/00005.jpg")
+        self.assertIn("1 picture is here: 5.", self.held("7891240"))
 
     def test_words_of_the_name(self) -> None:
         self.save("Sample Parish/marriages 1820-1830/m0041.jpg")
@@ -164,7 +166,7 @@ class PageTests(HeldCase):
     def test_leaves_and_pictures_are_two_kinds_of_names(self) -> None:
         self.save("CNT14_3_7_f024r.jpg")
         self.assertIn("Here: leaf 24r of CNT14/3/7.", self.held(BOOK, "f. 24r"))
-        self.assertIn("--page 'f. 24r'", self.held(BOOK, "f. 24r"))
+        self.assertIn(f"--page {hio.quoted('f. 24r')}", self.held(BOOK, "f. 24r"))
         self.held(BOOK, "f. 24v", code=1)
         self.held(BOOK, "m0024", code=1)
         self.save("CNT14_3_7_m0003.jpg")
@@ -248,6 +250,23 @@ class OtherNameTests(HeldCase):
         for film in ("007891234_00012.jpg", "dgs7891234 12.jpg", "film 832169 12.jpg"):
             self.save(film)
         self.assertIn("The name gives no book at all: 4, for example", self.held(BOOK, "m0012", code=1))
+
+    def test_a_folder_named_after_one_book_can_hold_pages_of_others(self) -> None:
+        folder = "Moinho_CNT14_3_7_and_more"
+        others = [self.save(f"{folder}/{name}", JPEG * 9) for name in ("CNT15-002-0001_m0012.jpg", "CNT14_3_8_0012.jpg", "CNT14-003-0009/m0012.jpg")]
+        text = self.held(BOOK, "m0012", code=1)
+        for other in others:
+            self.assertNotIn(str(other), text)
+        for name in ("m0012.jpg", "wave6_2026-11-08/m0013.jpg", "CNT14/scan0014.jpg", "CNT14-3_0015.jpg"):
+            self.save(f"{folder}/{name}")
+        self.assertIn(": 4 pictures are here: 12 to 15.", self.held(BOOK))
+        self.assertIn("- CNT14/3/9: 1 picture: 12\n", self.held("CNT14"))
+
+    def test_a_file_with_the_number_but_without_a_book_is_named_first(self) -> None:
+        self.save("moinho_weddings_0011.jpg")
+        fitting = self.save("moinho_weddings_0012.jpg")
+        self.assertIn(f"The name gives no book, but it has this number: 1, for example {fitting}. Open it and see which book it is.", self.held(BOOK, "m0012", code=1))
+        self.assertIn("The name gives no book at all: 2, for example", self.held(BOOK, "m0013", code=1))
 
     def test_the_same_picture_under_another_name(self) -> None:
         own, twin = self.save("IMG_2041.jpg", folder=self.dir), self.save("CNT14_3_7_m0012.jpg")

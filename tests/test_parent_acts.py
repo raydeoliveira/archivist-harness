@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import acts_index as ai  # noqa: E402
+import harness_io as hio  # noqa: E402
 import printed_commands as pc  # noqa: E402
 from test_acts import line  # noqa: E402
 from test_preflight import GateCase, whole  # noqa: E402
@@ -136,7 +137,7 @@ class NameTests(ParentCase):
         self.assertIn("Not in this tree: @I99@.", self.notes(JOANA, who="@I99@", expected="STOP"))
         self.assertIn("--person NAME", self.answer["next"][0])
         self.assertIn("In this tree @I1@ is Joana Papoila, and you wrote Rui Papoila. One of the two is wrong", self.notes(JOANA, who="Rui Papoila @I1@", expected="STOP"))
-        self.assertIn("--person 'Rui Papoila'", self.answer["next"][0])
+        self.assertIn(f"--person {hio.quoted('Rui Papoila')}", self.answer["next"][0])
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ AI models read old handwriting, compare hundreds of entries and write in languag
 | --- | --- | --- |
 | Read public archive sites (Tombo.pt, DigitArq, the Coimbra archive, FamilySearch, Yandex, Pamyat Naroda) | Yes, at the pace of a person | Sign in where needed, and tick "I am not a robot". Look at the passages that stay open. |
 | Find impossible dates in a tree, and cards of one person that do not agree | Yes, with `archivist tree-check` | Decide which side of the conflict is wrong. Almost half of the wrong parents in our tree broke no rule that a program can see. |
+| Compare the list of a whole book with a tree | It gives hints, with `archivist acts match` | Open the page of each hint. "Nobody found" is no proof: people with very common names are missed. |
 | Say that a tree is right | No | Read the entries. In one real import all our tests together flagged 322 of 566 parent links that were later corrected. |
 | Read faded or damaged ink | One reading by each of two strong models, then stop | Look for another record, or ask the archive for a better picture. |
 | Decide that two records are one person | It can prepare the case | Approve it, above all when only name and date agree. |

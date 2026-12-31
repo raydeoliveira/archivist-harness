@@ -121,6 +121,26 @@ class NameTests(unittest.TestCase):
             with self.subTest(old=old):
                 self.assertEqual(gm.name_key(old).full, gm.name_key(modern).full)
 
+    def test_letters_that_old_hands_used_for_each_other(self) -> None:
+        """I for J, V for U, an H that nobody hears, and the short forms of the parish books."""
+        for old, modern in (
+            ("Ioam Melro", "João Melro"), ("Rui Iorze", "Rui Jorge"), ("Vrsula Guomes", "Úrsula Gomes"), ("Uicente Uelho", "Vicente Velho"), ("Hyeronima da Crux", "Jerónima da Cruz"),
+            ("Lianor Melro", "Leonor Melro"), ("Xpão Melro", "Cristóvão Melro"), ("Thareza Melro", "Teresa Melro"), ("Rui D.es", "Rui Domingues"), ("Jgnacio Montr.o", "Inácio Monteiro"), ("Brites Oliur.a", "Beatriz Oliveira"),
+            ("Simã M.des", "Simão Mendes"), ("Sebastiã de Saã", "Sebastião de Sá"), ("Jusefhe da Conc.am", "José da Conceição"), ("Franc.a Carv.a", "Francisca Carvalha"), ("Bertholameu Rod.s", "Bartolomeu Rodrigues"),
+            ("D.or Ant.o Papoila", "António Papoila"), ("Capp.am Hyer.o Papoila", "Jerónimo Papoila"), ("Simo\u0303es Papoila", "Simões Papoila"),
+            ("Pasqual Dasilua", "Pascoal da Silva"), ("Marsalina Fonsequa", "Marcelina Fonseca"), ("Zita Doliur.a", "Zita de Oliveira"), ("Rui Gles", "Rui Gonçalves"), ("Ivo Coresma", "Ivo Quaresma"),
+        ):
+            with self.subTest(old=old):
+                self.assertEqual(gm.name_key(old).full, gm.name_key(modern).full)
+        for one, other in (("Ana Vidal", "Ana Vital"), ("Ivo Melro", "Joel Melro"), ("Urbano Pisco", "Vitorino Pisco"), ("Leandro Pisco", "Leonor Pisco")):
+            self.assertNotEqual(gm.name_key(one).full, gm.name_key(other).full, one)
+
+    def test_words_that_sound_the_same_are_alike(self) -> None:
+        for one, other in (("felepa", "filipa"), ("bentura", "ventura"), ("conseisao", "conceicao"), ("geronima", "jeronima"), ("lourenco", "lourenso"), (gm.fold_word("Loyza"), gm.fold_word("Luísa"))):
+            self.assertTrue(gm.alike(one, other), one)
+        for one, other in (("maria", "marta"), ("domingo", "domingas"), ("rosa", "roca"), ("ventoinha", "ventura")):
+            self.assertFalse(gm.alike(one, other), one)
+
     def test_what_tells_namesakes_apart_is_kept(self) -> None:
         self.assertEqual(gm.name_key("Tomé Papoila, o moço").marks, {"moco"})
         self.assertEqual(gm.name_key("Tomé 2.º /Papoila/").marks, {"2"})

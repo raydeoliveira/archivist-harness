@@ -86,10 +86,11 @@ Tells apart:      a husband, wife, parent or hamlet that a namesake does not hav
 Asked before by:  task or note, and what is new this time
 ```
 
-**The list of a page** (one line for each act)
+**The list of a page** (one line for each act; [what to write in odd cases](docs/HANDWRITING_STEP_BY_STEP.md#the-list-of-a-book))
 
 ```text
-image | side | place on the page | date | kind of act | names as written | sure? | read by
+picture | side | act | date | kind | person | partner | father | mother | partner_father | partner_mother | place | sure | reader | remark
+12 | left | 1 | 3 MAY 1701 | baptism | Zita | | Bras Melro | Roza Papoila | | | Vila Nova | yes | ana | godmother Ines Cotovia
 ```
 
 **A reading**

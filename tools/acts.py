@@ -53,6 +53,7 @@ def new_list(vault: Path, code: str) -> str:
     return "\n".join([
         f"Made {path}. Its first lines explain the columns.",
         "Write one line for each act, page after page, also for the acts that you do not need today. The next question then finds its act there.",
+        'What to write for twins, two villages or a second marriage: archivist playbook handwriting_steps --section "The list of a book"',
         f"Afterwards: archivist acts check {hio.quoted(code)}{vl.vault_option(vault)}",
         *filter(None, [hio.how_to_call()]),
     ])
@@ -137,7 +138,7 @@ def format_report(found: dict[str, Any], limit: int, option: str) -> str:
 GROUPS = {
     am.PROBABLE: "Probable",
     am.POSSIBLE: "Possible. Look for one more fact that fits, such as the village or the parents",
-    am.NOBODY: "Not in the tree: no couple and no child with these parents",
+    am.NOBODY: "Nobody found: no couple of the tree fits, and no child with these parents. Search the tree by hand before you add somebody, because the program misses people with very common names",
 }
 
 

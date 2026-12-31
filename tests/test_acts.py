@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import acts  # noqa: E402
 import acts_index as ai  # noqa: E402
 import book_cards as bc  # noqa: E402
+import gedcom_model as gm  # noqa: E402
 import init_vault as iv  # noqa: E402
 import vault_lookup as vl  # noqa: E402
 
@@ -135,6 +136,9 @@ class CheckTests(ListCase):
             line(day="soon"): "cannot be understood. Write it like 3 MAY 1701",
             line(day="3/5/1701"): "can be read in two ways",
             line(day="3 MAY 2701"): "cannot be right for a register",
+            line(day="2? MAY 1701"): "has a figure that is only guessed. Write what is sure, MAY 1701 or 1701, and the guess into the remark",
+            line(day="1701-05-2?"): "has a figure that is only guessed",
+            line(day="170?"): "has a figure that is only guessed",
             line(side="up"): "Write left or right",
             line(act="top"): "Count the acts that begin on this side",
             line(picture="f. 12"): "Write the number in the name of the picture file",
@@ -142,6 +146,8 @@ class CheckTests(ListCase):
             line(person=""): "names nobody in the column person",
             line(kind="wedding", person="Rui Melro", father="", mother=""): "names nobody in the column partner",
             line(person="Zita, filha de Bras Melro"): "the column person holds more than a name",
+            line(father="Bras Melro e sua molher Roza Papoila", mother=""): 'the column father says "his wife". She has her own column',
+            line(mother="'sua m.er'"): 'the column mother says "his wife"',
             line(kind="party"): "the kind is not known. Write baptism, wedding",
             line(sure="maybe"): "the column sure must say yes or no",
             line(reader=""): "the column reader is empty",
@@ -156,8 +162,13 @@ class CheckTests(ListCase):
                 self.assertIn("Wrong. Correct these lines", text)
                 self.assertRegex(text, rf"- Line 11: .*{told.replace('.', '[.]')}")
 
+    def test_a_note_behind_a_comma_is_no_mistake(self) -> None:
+        for mother in ("Roza Papoila, sua segunda molher", "Roza Papoila (sua segunda molher)", "Roza da S.ua Melro", "Roza Sua Melro"):
+            with self.subTest(mother):
+                self.assertNotIn("Wrong", self.check(line(mother=mother)))
+
     def test_dates_that_say_less_are_no_mistake(self) -> None:
-        for day in ("1701", "MAY 1701", "ABT 1701", "3 de maio de 1701", "13/05/1701", "1701-05-03"):
+        for day in ("1701", "MAY 1701", "ABT 1701", "1701?", "3 de maio de 1701", "13/05/1701", "1701-05-03"):
             with self.subTest(day):
                 self.assertNotIn("Wrong", self.check(line(day=day)))
 
@@ -178,6 +189,21 @@ class CheckTests(ListCase):
     def test_the_same_place_twice_by_one_reader_is_a_mistake(self) -> None:
         text = self.check(line(), line(day="8 MAY 1701", person="Ivo", father="Tome Lagarto"), code=1)
         self.assertIn("Line 12: picture 12, left, act 1 stands in line 11 already", text)
+
+    def test_two_children_of_one_act_have_its_number(self) -> None:
+        self.assertIn("Every line can be used.", self.check(line(), line(person="Ivo"), line(act="2", day="8 MAY 1701", person="Ana", father="Tome Lagarto")))
+        text = self.check(line(), line(person="Ivo", father="Tome Lagarto"), code=1)
+        self.assertIn("Line 12: picture 12, left, act 1 stands in line 11 already", text)
+
+    def test_two_readers_of_twins_are_compared_child_by_child(self) -> None:
+        self.assertNotIn("do not agree", self.check(line(), line(person="Ivo"), line(reader="berta"), line(person="Ivo", reader="berta")))
+        self.assertIn("Line 14: two readers do not agree on this act (person)", self.check(line(), line(person="Ivo"), line(reader="berta"), line(person="Rui", reader="berta")))
+
+    def test_the_end_of_an_act_that_began_before_has_the_number_0(self) -> None:
+        text = self.check(line("13", act="0"), line("13", act="1", day="8 MAY 1701", person="Ivo"))
+        self.assertIn("Every line can be used.", text)
+        found = ai.ActList(self.list_of(line("13", act="1", person="Ivo"), line("13", act="0"), line("13", act="")))
+        self.assertEqual([act.where for act in sorted(found.acts, key=lambda act: act.order)], ["picture 13, left, an act that began before", "picture 13, left, act 1", "picture 13, left"])
 
     def test_one_wrong_year_gives_one_warning(self) -> None:
         days = ["3 MAY 1701", "9 JUN 1701", "7 JUL 1791", "4 AUG 1701", "1 SEP 1701"]
@@ -277,6 +303,34 @@ class ActTests(ListCase):
             "picture 13: wedding of Rui (parents: Bras Melro and Rosa Papoila) and Ana Cotovia (parents: Ines), 1750, not sure (page_index/list.tsv:12)",
         )
         self.assertIn("birth of Zita", found.acts[2].shown())
+
+    def test_a_name_is_compared_without_the_marks_of_the_reader(self) -> None:
+        for raw, name in (
+            ("Ma[no]el Papoila", "Manoel Papoila"), ("Manoel [?] Papoila", "Manoel Papoila"), ("Mano[el?] Papoi[la]", "Manoel Papoila"),
+            ("Mano[el ?] Papoila [ ? ]", "Manoel Papoila"), ("Mano-el Papoi|la", "Manoel Papoila"),
+            ("Manoel Pap[..]la", "Manoel"), ("Manoel [...] Papoila", "Manoel Papoila"), ("outro Manoel Papoila", "Manoel Papoila"),
+            ("Manoel Papoila, ferreiro, do Moinho", "Manoel Papoila"), ("Manoel Papoila; ja defunto", "Manoel Papoila"),
+            ("Manoel Papoila e sua molher Ana Melro", "Manoel Papoila"), ("sua primeira m.er Ana Melro", "Ana Melro"),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(ai.written(raw), gm.name_key(name))
+
+    def test_a_first_word_with_a_gap_is_no_first_name(self) -> None:
+        for raw in ("[..] Papoila", "[...]el Papoila", "Ma.. Papoila"):
+            self.assertEqual((ai.written(raw).first, ai.written(raw).rest), ("", ("papoila",)), raw)
+        for raw in ("[..]", "huma crianca", "outra", "sua molher"):
+            self.assertFalse(ai.written(raw).usable, raw)
+
+    def test_the_remark_names_the_dead_husband_or_wife(self) -> None:
+        for remark, late in (
+            ("widower of Ines Ventoinha", [("person", "Ines Ventoinha")]),
+            ("viuvo que ficou de Ines da Ventoinha; ella viuva de Bras Melro", [("person", "Ines da Ventoinha"), ("partner", "Bras Melro")]),
+            ("his first wife: Ines Ventoinha", [("person", "Ines Ventoinha")]), ("late husband Bras Melro", [("partner", "Bras Melro")]),
+            ("widow (of the smith), witness Bras Melro", []), ("witnesses Bras Melro and Ines Ventoinha", []), ("widower", []),
+        ):
+            with self.subTest(remark=remark):
+                found = self.one(line(kind="wedding", person="Rui Cotovia", partner="Ana Pisco", father="", mother="", remark=remark))
+                self.assertEqual(found.acts[0].late, late)
 
     def test_names_of_the_last_110_years_stay_out(self) -> None:
         year = date.today().year

@@ -226,55 +226,58 @@ def _bare(text: str) -> str:
 _ABBREVIATIONS = {
     "antonio": "ant anto antt antto antonyo",
     "antonia": "anta antta",
-    "maria": "ma mara mra",
+    "maria": "ma mara mra marja",
     "manuel": "mel mnel manl manel mael manoel",
-    "joao": "j.o joam jono johao",
-    "jose": "j.e je joze jozeph joseph jph jos josef",
-    "francisco": "fro frco fran.co franco. fco franc fransisco",
-    "francisca": "frca fran.ca fca fransisca",
+    "joao": "j.o joam jono johao joa joan jeam",
+    "jose": "j.e je joze jozeph joseph jph jos josef josefe jusef jusepe juse jusep jusefe",
+    "francisco": "fro frco fran.co franco. fco franc fransisco franc.o",
+    "francisca": "frca fran.ca fca fransisca franc.a",
     "domingos": "d.os domos dgos domgos",
     "domingas": "d.as domas dgas domgas",
     "pedro": "p.o p.ro pero",
-    "sebastiao": "seb sebam sebao sebastiam",
-    "goncalo": "g.lo g.co gco glo gonco",
-    "jeronimo": "jmo jeromo jermo hieronimo hiermo",
+    "sebastiao": "seb sebam sebao sebastiam sbam sbao",
+    "goncalo": "g.lo g.co gco glo gonco g.o",
+    "jeronimo": "jmo jeromo jermo hieronimo hiermo jero jrmro",
     "jeronima": "jma jeroma jerma hieronima hierma",
     "lourenco": "l.co lourco loureco lourenso",
     "miguel": "mgel migl mig.el",
-    "margarida": "margda mgda marga",
-    "madalena": "magdalena madanela",
-    "catarina": "c.na cata catna catherina catharina caterina",
+    "margarida": "margda mgda marga marda",
+    "madalena": "magdalena madanela magdanela madaglena madala mag.da",
+    "catarina": "c.na cata catna catherina catharina caterina cn.a chatarina chaterina",
     "isabel": "izel isel iz.el ysabel izabel isabela",
     "bernardo": "berndo bernado",
     "bernarda": "bernda",
     "barbara": "barb.a barbora",
     "custodio": "custo",
     "custodia": "custa",
-    "agostinho": "agost.o agto",
+    "agostinho": "agost.o agto ago",
     "alexandre": "alexe",
-    "afonso": "affo af.o",
+    "afonso": "affo af.o a.o",
     "andre": "and.e",
     "vicente": "vte victe",
     "joaquim": "joaqm joachim",
-    "joaquina": "joaqna",
-    "pascoal": "paschoal",
-    "pascoa": "paschoa",
-    "teresa": "tha thera thereza",
-    "brigida": "brizida brisida brisda",
+    "joaquina": "joaqna joachina",
+    "pascoal": "paschoal pasqual",
+    "pascoa": "paschoa pasqua",
+    "teresa": "tha thera thereza taresa tareja",
+    "brigida": "brizida brisida brisda briseda",
     "ines": "ignes ignez",
+    "bartolomeu": "bertolameu bertolameo bartolameu bartolameo bartolomeo",
+    "ursula": "ursela ursola",
+    "marcelina": "marsalina marcalina",
     "josefa": "josepha jozepha",
     "filipe": "felipe phelipe philippe felippe",
     "manuela": "manoela",
-    "caetano": "caietano caitano",
-    "caetana": "caietana caitana",
+    "caetano": "caietano caitano caet.o",
+    "caetana": "caietana caitana caet.a",
     "engracia": "ingracia emgracia",
     "belchior": "melchior",
     "gregorio": "grigorio",
     "diogo": "dgo",
     "mateus": "matheos",
-    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez",
-    "goncalves": "glz gllz glez gonz gonsz glvz gonces gonsalves gonzalves",
-    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs",
+    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez frez fres frs",
+    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves",
+    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs rods rodrs",
     "alves": "alz alvz alvs alvares alvrz alvarez alvez",
     "martins": "miz mrz martz mriz martinz",
     "pires": "piz pirz pz",
@@ -283,36 +286,59 @@ _ABBREVIATIONS = {
     "lopes": "lopz lpz",
     "gomes": "gomz goz gmz",
     "marques": "marqz marqs mqs",
-    "simoes": "simz simois simoens simoins smz",
-    "domingues": "domingz dmz dgz dom.es",
-    "dias": "diz",
+    "simoes": "simz simois simoens simoins smz simonis simoniis",
+    "domingues": "domingz dmz dgz dom.es d.es d.ez d.oz dominges",
+    "dias": "diz dis",
     "nunes": "nunz",
-    "mendes": "mendz",
+    "mendes": "mendz mdes",
     "antunes": "antz antunz",
     "henriques": "hrz henrz henriqz anriques",
     "esteves": "estez estevz est.es",
     "cardoso": "cardz card.o",
     "carvalho": "carvo carvlho",
-    "oliveira": "olivra oliva. oliv.a olvra oliv.ra",
-    "ferreira": "ferra frra ferr.a",
-    "silva": "s.a sva",
+    "carvalha": "carva",
+    "conceicao": "concam concao",
+    "oliveira": "olivra oliva. oliv.a olvra oliv.ra olra doliveira doliura",
+    "ferreira": "ferra frra ferr.a fr.a f.ra",
+    "silva": "s.a sva dasilva",
     "santos": "stos",
+    "santo": "sto",
     "ribeiro": "ribro",
     "ribeira": "ribra",
-    "teixeira": "teixra txra",
+    "teixeira": "teixra txra teixa texra",
     "almeida": "almda",
     "nogueira": "nogra",
     "loureiro": "lour.o lourro",
-    "fonseca": "fonsca",
+    "fonseca": "fonsca fonca",
+    "quaresma": "coresma",
     "figueiredo": "figdo",
+    "leonor": "lianor lionor leanor",
+    "beatriz": "brites britis briatis",
+    "cristovao": "xpao xpovao xptovao",
+    "gaspar": "g.ar gpar gasp.ar",
+    "cecilia": "sisilia sesilia cisilia cicilia cesilia",
+    "inacio": "inasio",
+    "apolonia": "polonia pelonia",
+    "filipa": "felipa",
+    "estevao": "stevao",
+    "nicolau": "nicolao niculao",
+    "batista": "bapta bauta bautista",
+    "jorge": "jorze jorse jorgue jorije gorge george",
+    "monteiro": "montro",
+    "monteira": "montra",
+    "cruz": "crux",
+    "sa": "saa",
+    "moco": "moso",
+    "velho": "v.o",
 }
 _EXPAND = {form: modern for modern, forms in _ABBREVIATIONS.items() for form in forms.split()}
 
 _SPELLING = tuple(
     (re.compile(pattern), repl)
     for pattern, repl in (
-        (r"ph", "f"), (r"th", "t"), (r"chr", "cr"), (r"y", "i"), (r"z", "s"), (r"mp(?=[tc])", "n"),
-        (r"([bcdfgklmnprst])\1", r"\1"), (r"(?<=[aeiourl])u(?=[aeio])", "v"), (r"gn", "n"), (r"[cp]t", "t"), (r"am$", "ao"),
+        (r"[pf]h", "f"), (r"th", "t"), (r"chr", "cr"), (r"y", "i"), (r"z", "s"), (r"mp(?=[tc])", "n"),
+        (r"^h", ""), (r"^i(?=[aeou]..)", "j"), (r"j(?=[^aeiou])", "i"), (r"^u(?=[aeiou])", "v"), (r"^v(?=[^aeiou])", "u"), (r"gu(?=[ao])", "g"), (r"qu(?=[ao])", "c"),
+        (r"([bcdfgklmnprst])\1", r"\1"), (r"(?:(?<=[aeiour])|(?<=.l))u(?=[aeio])", "v"), (r"gn", "n"), (r"[cp]t", "t"), (r"am$", "ao"),
         (r"(?<=[ao])ens$", "es"), (r"aes$", "ais"), (r"ea$", "eia"),
     )
 )
@@ -334,10 +360,10 @@ def _respell(word: str) -> str:
 @lru_cache(maxsize=65536)
 def fold_word(word: str) -> str:
     """One word in its comparison form: `M.el`, `Manoel` and `Manuel` give the same text."""
-    low = strip_accents(word).lower()
+    low = strip_accents(re.sub("(?<=.[^a])ã$", "ão", word.lower()))  # Simã is Simão, but Saã is Sá
     plain = low.replace(".", "")
     respelled = _respell(plain)
-    for form in (low, low.rstrip("."), plain, respelled):
+    for form in (low, low.rstrip("."), plain, plain.replace("u", "v"), respelled):
         if form in _EXPAND:
             return _respell(_EXPAND[form])
     return respelled
@@ -351,7 +377,7 @@ def _words(text: str) -> frozenset[str]:
 PARTICLES = _words("de da do das dos d e a o as os del della di la le y von van")
 TITLES = _words(
     "padre pe frei fr dom dona doutor dr dra alferes capitao cap sargento licenciado ldo bacharel reverendo revdo "
-    "senhor senhora sr sra snr mr mrs miss"
+    "senhor senhora sr sra snr mr mrs miss dor capam cappam captam cpam sargto lecenciado"
 )
 GENERATION_MARKS = _words("moco velho novo junior jr filho senior")
 UNKNOWN_NAME_WORDS = _words("unknown desconhecido desconhecida incognito incognita ignorado ignorada nn unnamed")
@@ -396,6 +422,7 @@ class NameKey:
 
 
 def _fold_words(text: str) -> list[str]:
+    text = unicodedata.normalize("NFC", text)  # some programs write ã as two signs
     text = re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
     text = re.sub(r"\b[dD]'", " ", text)
     return [fold_word(w) for w in _WORD.findall(text)]
@@ -429,9 +456,18 @@ def same_first_name(a: NameKey, b: NameKey) -> bool | None:
     return _found_in(a.first, (*b.words, *b.aside)) or _found_in(b.first, (*a.words, *a.aside))
 
 
+_SOUND = str.maketrans("eocb", "iusv")
+
+
+@lru_cache(maxsize=65536)
+def _sound(word: str) -> str:
+    """Letters that old hands used for each other become one: Felepa and Filipa, Conseisao and Conceicao, Bentura and Ventura."""
+    return re.sub(r"g(?=i)", "j", word.translate(_SOUND)).replace("ss", "s")
+
+
 @lru_cache(maxsize=65536)
 def alike(a: str, b: str) -> bool:
-    return a == b or (min(len(a), len(b)) >= 5 and SequenceMatcher(None, a, b).ratio() >= 0.85)
+    return a == b or (min(len(a), len(b)) >= 5 and (_sound(a) == _sound(b) or SequenceMatcher(None, a, b).ratio() >= 0.85))
 
 
 def _found_in(word: str, others: tuple[str, ...]) -> bool:

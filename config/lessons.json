@@ -76,7 +76,7 @@
       "title": "List every act on the page, not only yours",
       "rule": "List every act on a page you open, in one shared list per book, not only the name you want. Then let a program compare the list with the whole tree. Its hits are hints: check each one.",
       "why": "358 of 649 tasks with exact pages named a page that an earlier task had named, mostly for another person. When five books had been listed act by act (3,664 acts), comparing the list with the tree changed 334 records and added 37 direct ancestors. A second program run over all lists found two burials and one probably wrong father that everybody had missed.",
-      "guard": "For every picture you opened there is at least one line in the list of the book, or the words \"not readable\" or \"closed\". Each line gives picture, side, place on the page, date, kind of act and the names as written. A line helps to find the act; it is not a proof.",
+      "guard": "For every picture you opened there is at least one line in the list of the book, or the words \"not readable\" or \"closed\". Each line gives picture, side, place on the page, date, kind of act and the names as written. A line helps to find the act; it is not a proof. \"Nobody found\" is no proof either: search the tree by hand before you add a person.",
       "steps": [
         "search",
         "read"

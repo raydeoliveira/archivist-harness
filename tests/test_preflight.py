@@ -22,6 +22,7 @@ import paleographic_freeze as pf  # noqa: E402
 import preflight as gate  # noqa: E402
 import printed_commands as pc  # noqa: E402
 import research_tasks as rt  # noqa: E402
+import sample_text as sx  # noqa: E402
 from test_tree_check import family, gedcom, person  # noqa: E402
 
 
@@ -240,7 +241,7 @@ class SearchTests(GateCase):
         self.send_back(self.search("STOP"))
         for reason in ("WHAT IS DIFFERENT THIS TIME", "same as above", "not applicable"):
             result = self.search("STOP", again=reason)
-            self.says(result, "For example: --again 'Full size this time", "--again 'WHAT IS DIFFERENT THIS TIME'")
+            self.says(result, *(f"{begin}--again {hio.quoted(text)}" for begin, text in (("For example: ", sx.EXAMPLES["again"]), ("", "WHAT IS DIFFERENT THIS TIME"))))
             self.send_back(result)
         self.says(self.search("STOP", again="full size"), "too short")
         self.search("GO", again="now at full size, images 1-140")
@@ -322,7 +323,7 @@ class SearchTests(GateCase):
         rt.claim_task(self.vault, owner="ana", question="Weddings", resources=["register:PT/AUC/PAR/CNT14/3/7:m0041-m0060"])
         self.says(self.search("GO", pages="m0010-m0040"), "Another part of this register is reserved now", "of ana")
         self.says(self.search("STOP", pages="m0060-m0070"), "Somebody works on this register now")
-        self.says(self.search("STOP"), "If you know the pictures of these years", "'Rosa Papoila' --pages FIRST-LAST")
+        self.says(self.search("STOP"), "If you know the pictures of these years", f"{hio.quoted('Rosa Papoila')} --pages FIRST-LAST")
         rt.claim_task(self.vault, owner="rui", question="Weddings", resources=["register:CNT14/3/8:1700-1710"])
         self.search("GO", register="CNT14/3/8", years="1711-1720", pages="m0100-m0140")
         self.search("STOP", register="CNT14/3/8", years="1710-1720")
@@ -529,7 +530,7 @@ class LinkTests(GateCase):
                 result = self.link("STOP", *evidence, namesakes=namesakes)
                 self.says(result, "For example: --")
                 self.send_back(result)
-        self.says(self.link("STOP", self.ACT, "hamlet=n/a"), f"--evidence '{self.ACT}' --evidence hamlet=CITATION")
+        self.says(self.link("STOP", self.ACT, "hamlet=n/a"), f"--evidence {hio.quoted(self.ACT)} --evidence hamlet=CITATION")
         self.link("GO", self.ACT, self.HAMLET, namesakes=self.WHO)
 
     def tree(self, *records: str) -> str:

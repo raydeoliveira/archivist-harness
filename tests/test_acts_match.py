@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import acts_index as ai  # noqa: E402
+import acts_match as am  # noqa: E402
 import harness_io as hio  # noqa: E402
 import init_vault as iv  # noqa: E402
 import printed_commands as pc  # noqa: E402
@@ -99,8 +100,23 @@ class HintTests(MatchCase):
         self.assertIn("The husband is @I3@ Ivo Melro, child of @I1@ Brás Melro and @I2@ Rosa Papoila (@F1@). The tree has no marriage of this child.", self.group(text, "Probable (1)"))
 
     def test_the_wedding_of_a_child_with_another_marriage(self) -> None:
-        text = self.match(wedding("Rui Lagarto", "Zita Melro", partner_father="Bras Melro", partner_mother="Rosa Papoila"))
+        text = self.match(wedding("Rui Dourado", "Zita Melro", partner_father="Bras Melro", partner_mother="Rosa Papoila"))
         self.assertIn("The wife is @I4@ Zita Melro, child of @I1@ Brás Melro and @I2@ Rosa Papoila (@F1@). The tree has another marriage, with @I5@ Tomé Lagarto.", text)
+
+    def test_another_first_name_is_a_question_when_all_the_rest_agrees(self) -> None:
+        text = self.match(wedding("Rui Lagarto", "Zita Melro", partner_father="Bras Melro", partner_mother="Rosa Papoila"))
+        self.assertIn("The wedding of @I4@ Zita Melro and @I5@ Tomé Lagarto (@F2@). The act calls the husband Rui Lagarto. Was a first name misread, or is it another marriage?", text)
+        tree = (*TREE[:-2], family("F2", "I5", "I4", wedding="11 NOV 1722"), TREE[-1])
+        text = self.match(wedding("Rui Dourado", "Zita Melro", partner_father="Bras Melro", partner_mother="Rosa Papoila"), tree=tree)
+        self.assertIn("The act calls the husband Rui Dourado. Was a first name misread", self.group(text, "Probable (1)"))
+        text = self.match(wedding("Thome Lagarto", "Ana Melro", partner_father="Bras Melro", partner_mother="Rosa Papoila"), tree=tree)
+        self.assertIn("The act calls the wife Ana Melro. Was a first name misread", self.group(text, "Probable (1)"))
+
+    def test_two_sisters_who_married_on_one_day_are_two_weddings(self) -> None:
+        tree = (*TREE[:-2], family("F2", "I5", "I4", wedding="11 NOV 1722"), TREE[-1])
+        text = self.match(wedding("Rui Dourado", "Ana Melro", partner_father="Bras Melro", partner_mother="Rosa Papoila"), wedding("Thome Pisco", "Ines Melro", act="2", partner_father="Bras Melro", partner_mother="Rosa Papoila"), tree=tree)
+        self.assertEqual(self.group(text, "Probable (2)").count("The wife is a child, not in the tree yet, of @I1@ Brás Melro and @I2@ Rosa Papoila (@F1@)."), 2)
+        self.assertNotIn("misread, or", text)
 
     def test_a_later_wedding_is_known_by_the_dead_wife_or_husband(self) -> None:
         text = self.match(
@@ -108,8 +124,23 @@ class HintTests(MatchCase):
             wedding("Ivo Dourado", "Rosa Papoila", "9 JUN 1715", act="2", partner_father="Tome Papoila", partner_mother="Ana Lagarto", remark="she is the widow of Braz Melro"),
         )
         found = self.group(text, "Probable (2)")
-        self.assertIn("A later wedding: the remark says \"widower of Ignes Ventoinha\", and the tree has the couple @I6@ Rui Cotovia and @I7@ Inês Ventoinha (@F3@). The tree has no other marriage of this person.", found)
+        self.assertIn("A later wedding: the act names Ignes Ventoinha as the dead wife of Rui Cotovia, and the tree has the couple @I6@ Rui Cotovia and @I7@ Inês Ventoinha (@F3@). The tree has no other marriage of this person.", found)
         self.assertIn("the tree has the couple @I2@ Rosa Papoila and @I1@ Brás Melro (@F1@). The tree has no other marriage of this person. The tree has no parents of @I2@ Rosa Papoila. The act names Tome Papoila and Ana Lagarto.", found)
+
+    def test_both_halves_of_a_couple_are_shown_and_the_weaker_one_is_marked(self) -> None:
+        more = (person("I8", "Tomé /Lagarto/", "M"), person("I9", "Ana /Pisco/", "F"), family("F8", "I8", "I9"))
+        text = self.match(wedding("Ivo Melro", "Luisa Lagarta", father="Bras Melro", mother="Rosa Papoila", partner_father="Thome Lagarto", partner_mother="Anna Pisca"), tree=(*TREE, *more))
+        self.assertIn("The tree has no marriage of this child. Less sure: The wife is a child, not in the tree yet, of @I8@ (possibly living) and @I9@ (possibly living) (@F8@).", self.group(text, "Probable (1)"))
+
+    def test_a_name_that_nobody_could_read_does_not_hide_the_other_half(self) -> None:
+        text = self.match(wedding("Ivo Melro", "[..] Ventoinha", father="Bras Melro", mother="Rosa Papoila"), burial("huma criança", father="Bras Melro", mother="Rosa Papoila", day="9 JUN 1702", act="2"))
+        self.assertIn("The husband is @I3@ Ivo Melro, child of @I1@ Brás Melro and @I2@ Rosa Papoila (@F1@).", self.group(text, "Probable (1)"))
+        self.assertIn("A child of @I1@ Brás Melro and @I2@ Rosa Papoila (@F1@). The list has no name of the child that can be compared.", self.group(text, "Possible"))
+
+    def test_the_name_of_the_father_behind_a_first_name_is_no_second_child(self) -> None:
+        tree = (*TREE[:7], person("I8", "Tomé /Melro/", "M"), family("F1", "I1", "I2", "I3", "I8", wedding="1695"))
+        text = self.match(wedding("Rui Thome", "Luisa Ventoinha", father="Bras Melro", mother="Rosa Papoila"), tree=tree)
+        self.assertIn("The husband is a child, not in the tree yet, of @I1@ Brás Melro and @I2@ Rosa Papoila (@F1@).", text)
 
     def test_a_burial_with_the_husband_or_the_wife(self) -> None:
         text = self.match(burial("Rosa Papoila", partner="Bras Melro"))
@@ -133,6 +164,10 @@ class HintTests(MatchCase):
         found = self.group(text, "Possible")
         self.assertIn("@I3@ Ivo Melro, born 2 FEB 1698; @I8@ Ivo Melro, born 1 MAR 1701. Which of them is it?", found)
 
+    def test_a_second_first_name_makes_no_other_child_of_this_name(self) -> None:
+        tree = (*TREE[:3], person("I4", "Zita Ana /Melro/", "F"), *TREE[4:])
+        self.assertNotIn("another child of this name", self.match(line(person="Ana", day="7 JUL 1703"), tree=tree))
+
     def test_a_missing_mother_is_named(self) -> None:
         tree = (person("I1", "Brás /Melro/", "M", "BIRT 1670"), person("I4", "Zita /Melro/", "F", "BIRT 1 MAY 1701"), family("F1", "I1", "", "I4"))
         text = self.match(line(), tree=tree)
@@ -150,12 +185,18 @@ class NoHintTests(MatchCase):
         text = self.match(*lines, tree=tree)
         self.assertNotIn("Probable", text)
         self.assertNotIn("Possible", text)
-        return self.group(text, f"Not in the tree: no couple and no child with these parents ({len(lines)})")
+        found = self.group(text, "Nobody found: no couple of the tree fits, and no child with these parents.")
+        self.assertTrue(found.splitlines()[0].endswith(f"({len(lines)}):"), found)
+        return found
 
     def test_one_equal_name_is_no_hint(self) -> None:
         text = self.nobody(line(mother="Ana Pisco"), wedding("Rui Cotovia", "Ana Pisco", "9 JUN 1700", act="2"))
         self.assertIn("Only one name of the act fits: @I1@ Brás Melro.", text)
         self.assertIn("Only one name of the act fits: @I6@ Rui Cotovia.", text)
+
+    def test_domingos_and_domingas_are_two_people(self) -> None:
+        tree = (person("I1", "Domingas /Melro/", "F", "BIRT 1670"), person("I2", "Rosa /Papoila/", "F"), family("F1", "I1", "I2", wedding="1695"))
+        self.nobody(line(father="Domingos Melro"), tree=tree)
 
     def test_a_witness_is_no_dead_wife_and_a_dead_wife_is_dead(self) -> None:
         self.nobody(wedding("Rui Cotovia", "Ana Pisco", "9 JUN 1700", remark="witness Ines Ventoinha"), wedding("Rui Cotovia", "Ana Pisco", "9 JUN 1702", act="2", remark="widower of Zita Dourado"))
@@ -177,6 +218,134 @@ class NoHintTests(MatchCase):
         self.nobody(line(father="Unknown Melro", mother="Ana Pisco"), tree=tree)
 
 
+class PointTests(MatchCase):
+    """What speaks for a hint and what against it."""
+
+    CROWD = tuple(person(f"I{n}", f"{'Rosa' if n % 2 else 'Manuel'} /Silva/", "FM"[n % 2 == 0]) for n in range(100, 300))
+    SILVA = (person("I1", "Manuel /Silva/", "M", "BIRT 1670"), person("I2", "Rosa /Silva/", "F"), family("F1", "I1", "I2", wedding="1695"))
+
+    def hint(self, act: str, *others: str, tree: tuple = TREE) -> am.Hint:
+        """The hint for the first of these acts."""
+        found = am.match(am.Matcher(gedcom(*tree)), [ai.ActList(self.list_of(act, *others))])
+        return next(one.hint for one in found if one.act.line == 11)
+
+    def test_frequent_names_are_no_hint_and_rare_ones_are(self) -> None:
+        act = {"person": "Ana", "father": "Manoel da Sylva", "mother": "Roza da Sylva"}
+        self.assertEqual(self.hint(line(**act), tree=self.SILVA).level, am.PROBABLE)
+        self.assertEqual(self.hint(line(**act), tree=(*self.SILVA, *self.CROWD)).level, am.NOBODY)
+        self.assertEqual(self.hint(line(person="Ana"), tree=(*TREE, *self.CROWD)).level, am.PROBABLE)
+
+    def test_a_name_of_many_acts_is_frequent_also_when_the_tree_has_it_once(self) -> None:
+        act = line(person="Ana", father="Manoel da Sylva", mother="Roza da Sylva")
+        others = [burial("Manoel da Sylva" if n % 2 else "Rosa da Silva", picture=str(n)) for n in range(20, 220)]
+        self.assertEqual(self.hint(act, *others, tree=self.SILVA).level, am.NOBODY)
+
+    def test_what_counts_against_a_couple(self) -> None:
+        """Another surname, another by-name, other parents, an unusual age and another day: each takes points away."""
+        tree = (person("I8", "Gil /Melro/", "M"), person("I9", "Eva /Pisco/", "F"), family("F8", "I8", "I9", "I1"), *TREE)
+        good = self.hint(burial("Bras Melro", partner="Rosa Papoila", father="Gil Melro", mother="Eva Pisca"), tree=tree).score
+        for worse in (
+            {"person": "Bras Dourado"}, {"father": "Rui Melro"}, {"father": "Rui Melro", "mother": "Ana Dourada"}, {"day": "9 JUN 1768"}, {"partner": "Rosa Dourado"}, {"partner": "Ana Rosa Papoila"},
+        ):
+            with self.subTest(worse):
+                act = {"person": "Bras Melro", "partner": "Rosa Papoila", "father": "Gil Melro", "mother": "Eva Pisca"} | worse
+                self.assertLess(self.hint(burial(**act), tree=tree).score, good)
+        trade = tuple(one.replace("Brás /Melro/", "Brás /Melro Carpinteiro/") for one in tree)
+        same, other = (self.hint(burial("Bras Melro Moleiro", partner="Rosa Papoila"), tree=one).score for one in (tree, trade))
+        self.assertLess(other + 0.5, same)
+        unsure, sure = (self.hint(burial("Bras Melro", partner="Rosa Papoila", father=father), tree=tree).score for father in ("Rui[?] Melro", "Rui Melro"))
+        self.assertLess(sure, unsure)
+
+    def test_more_agrees_by_chance_in_a_large_tree(self) -> None:
+        small, large = (self.hint(line(person="Ana"), tree=(*TREE, *(family(f"F{n}", "", "") for n in range(100, families)))).score for families in (600, 9000))
+        self.assertLess(large + 0.8, small)
+
+    def test_one_person_who_agrees_is_not_yet_the_couple(self) -> None:
+        """The act names another wife with a frequent first name: the husband is known by his parents, but the wedding is another one."""
+        tree = (person("I8", "Gil /Melro/", "M"), person("I9", "Eva /Pisco/", "F"), family("F8", "I8", "I9", "I1"), *TREE, *self.CROWD)
+        text = self.hint(wedding("Bras Melro", "Rosa Dourado", father="Gil Melro", mother="Eva Pisca", day="11 NOV 1696"), tree=tree).text
+        self.assertIn("The husband is @I1@ Brás Melro, child of @I8@ Gil Melro and @I9@ Eva Pisco (@F8@). The tree has another marriage, with @I2@ Rosa Papoila.", text)
+        text = self.hint(wedding("Bras Melro", "Rosa Papoila", father="Gil Melro", mother="Eva Pisca", day="11 NOV 1695"), tree=tree).text
+        self.assertIn("The wedding of @I1@ Brás Melro and @I2@ Rosa Papoila (@F1@). The tree has only 1695 for the wedding.", text)
+
+    def test_a_first_name_that_nobody_could_read_is_not_another_name(self) -> None:
+        tree = (*TREE, person("I8", "Gil /Lagarto/", "M"), family("F8", "I8", "", "I5"), *(person(f"I{n}", "Ana /Lagarto/", "F") for n in range(20, 28)))
+        other, unread = (self.hint(wedding(groom, "Zita Melro", father="Gil", partner_father="Bras Melro", partner_mother="Rosa Papoila"), tree=tree) for groom in ("Rui Lagarto", "[..] Lagarto"))
+        self.assertEqual((other.level, unread.level), (am.POSSIBLE, am.PROBABLE))
+        self.assertIn("The wedding of @I4@ Zita Melro and @I5@ Tomé Lagarto (@F2@). The list has no first name of the husband. Look for it on the page.", unread.text)
+
+    UNDATED = (
+        person("I1", "Brás /Melro/", "M"), person("I2", "Rosa /Papoila/", "F"), person("I4", "Zita /Melro/", "F"), person("I5", "Tomé /Lagarto/", "M"),
+        family("F1", "I1", "I2", "I4"), family("F2", "I5", "I4", wedding="11 NOV 1722"),
+    )
+
+    def test_the_wedding_of_another_child_tells_the_time_of_a_couple_without_dates(self) -> None:
+        hints = [self.hint(wedding("Ivo Melro", "Luisa Pisco", day, father="Bras Melro", mother="Rosa Papoila"), tree=self.UNDATED) for day in ("9 JUN 1725", "9 JUN 1740", "9 JUN 1760", "9 JUN 1790")]
+        self.assertEqual([hint.level for hint in hints], [am.PROBABLE, am.PROBABLE, am.POSSIBLE, am.NOBODY])
+        self.assertEqual(sorted(hints, key=lambda hint: -hint.score), hints)
+        self.assertGreater(hints[0].score, hints[1].score)
+        for day, level in (("9 JUN 1700", am.PROBABLE), ("9 JUN 1740", am.POSSIBLE), ("9 JUN 1790", am.NOBODY), ("9 JUN 1625", am.NOBODY)):
+            self.assertEqual(self.hint(line(person="Ana", day=day), tree=self.UNDATED).level, level, day)
+        for day, level in (("9 JUN 1695", am.PROBABLE), ("9 JUN 1719", am.POSSIBLE), ("9 JUN 1725", am.NOBODY)):
+            self.assertEqual(self.hint(wedding("Bras Melro", "Rosa Papoila", day), tree=self.UNDATED).level, level, day)
+
+    def test_brothers_and_sisters_often_married_on_one_day(self) -> None:
+        def tree(surname: str) -> tuple:
+            crowd = tuple(person(f"I{n}", f"{'Rosa' if n % 2 else 'Manuel'} /Silva/", "FM"[n % 2 == 0]) for n in range(100, 115))
+            return (person("I1", f"Manuel /{surname}/", "M"), person("I2", "Rosa /Silva/", "F"), *self.UNDATED[2:], *crowd)
+
+        def hint(day: str, surname: str = "Silva") -> am.Hint:
+            return self.hint(wedding("Ivo Silva", "Luisa Pisco", day, father="Manoel da Sylva", mother="Roza da Sylva"), tree=tree(surname))
+
+        same, other = hint("11 NOV 1722"), hint("9 JUN 1735")
+        self.assertEqual((same.level, other.level), (am.PROBABLE, am.POSSIBLE))
+        self.assertIn("The husband is a child, not in the tree yet, of @I1@ Manuel Silva and @I2@ Rosa Silva (@F1@). On the same day @I4@ Zita Melro married, another child of this couple.", same.text)
+        self.assertNotIn("On the same day", other.text)
+        self.assertEqual(hint("11 NOV 1722", surname="Dourado").level, am.NOBODY)
+
+    def test_before_and_after_are_not_open_for_ever(self) -> None:
+        for told, near, far in (("BIRT BEF 1700", "9 JUN 1720", "9 JUN 1580"), ("BIRT AFT 1700", "9 JUN 1730", "9 JUN 1890"), ("DEAT AFT 1640", "9 JUN 1660", "9 JUN 1850")):
+            tree = (person("I1", "Brás /Melro/", "M", told), person("I2", "Rosa /Papoila/", "F"), family("F1", "I1", "I2"))
+            for day, level in ((near, am.PROBABLE), (far, am.NOBODY)):
+                self.assertEqual(self.hint(line(person="Ana", day=day), tree=tree).level, level, f"{told}, {day}")
+
+    def test_the_very_day_counts_more_than_the_spelling_of_the_names(self) -> None:
+        for bride in ("Ines Ventoinha", "Ines Dourado"):
+            hint = self.hint(wedding("Rui Cotovia", bride, "9 JUN 1690"))
+            self.assertIn(hint.level, (am.KNOWN, am.PROBABLE), bride)
+        self.assertEqual(self.hint(wedding("Rui Cotovia", "Ines Dourado", "9 JUN 1699")).level, am.POSSIBLE)
+
+    def test_a_wedding_with_quite_another_day_in_the_tree_is_never_probable(self) -> None:
+        tree = (person("I8", "Gil /Cotovia/", "M", "BIRT 1620"), person("I9", "Eva /Pisco/", "F"), family("F8", "I8", "I9", "I6"), *TREE)
+        near, far = (self.hint(wedding("Rui Cotovia", "Ines Ventoinha", day, father="Gil", mother="Eva"), tree=tree) for day in ("9 JUN 1691", "3 MAY 1699"))
+        self.assertEqual((near.level, far.level), (am.PROBABLE, am.POSSIBLE))
+        self.assertIn("The tree has 9 JUN 1690 for the wedding. Is it another couple with these names?", far.text)
+        self.assertLess(far.score, near.score)
+
+    def test_a_date_on_hold_rules_nobody_out(self) -> None:
+        def tree(*born: str) -> tuple:
+            return (person("I1", "Brás /Melro/", "M", *born), *TREE[1:-3], family("F1", "I1", "I2", wedding="1695"))
+        self.assertEqual(self.hint(line(person="Ana"), tree=tree("BIRT 4 JAN 1700")).level, am.NOBODY)
+        self.assertEqual(self.hint(line(person="Ana"), tree=tree("+1 BIRT", "+2 _DISPUTED_DATE 4 JAN 1700")).level, am.PROBABLE)
+
+    def test_among_equal_couples_the_one_with_such_a_child_goes_first(self) -> None:
+        more = (person("I8", "Brás /Melro/", "M", "BIRT 1668"), person("I9", "Rosa /Papoila/", "F"), person("I10", "Luísa /Melro/", "F"), family("F0", "I8", "I9", wedding="1694"), family("F9", "I8", "I9", "I10", wedding="1694"))
+        self.assertIn("@I10@ Luísa Melro, child of @I8@ Brás Melro and @I9@ Rosa Papoila (@F9@).", self.hint(line(person="Luiza"), tree=(*TREE, *more)).text)
+
+    def test_a_child_with_a_rare_name_says_more_than_one_with_a_frequent_name(self) -> None:
+        crowd = (*self.CROWD, *(person(f"I{n}", "Ana /Dourado/", "F") for n in range(300, 400)))
+
+        def score(name: str, *more: str, act: str = "") -> float:
+            tree = (person("I1", "Brás /Melro/", "M"), person("I2", "Rosa /Papoila/", "F"), person("I4", f"{name} /Melro/", "F"), family("F1", "I1", "I2", "I4", wedding="1695"), *more, *crowd)
+            return self.hint(act or wedding("Rui Pisco", name, partner_father="Bras Melro", partner_mother="Rosa Papoila"), tree=tree).score
+
+        frequent, rare, married = score("Ana"), score("Zita"), score("Zita", person("I5", "Tomé /Lagarto/", "M"), family("F2", "I5", "I4"))
+        self.assertAlmostEqual(frequent, married, delta=0.01)
+        self.assertGreater(rare, frequent + 1)
+        baptism = line(person="Zita")
+        self.assertAlmostEqual(score("Zita", act=baptism), score("Zita", person("I5", "Tomé /Lagarto/", "M"), family("F2", "I5", "I4"), act=baptism), delta=0.01)
+
+
 class DoubtTests(MatchCase):
     def test_two_couples_of_the_same_names_are_both_named(self) -> None:
         more = (person("I8", "Brás /Melro/", "M", "BIRT 1668"), person("I9", "Rosa /Papoila/", "F"), family("F8", "I8", "I9", wedding="1694"))
@@ -184,8 +353,24 @@ class DoubtTests(MatchCase):
         self.assertIn("These fit as well: @I8@ Brás Melro and @I9@ Rosa Papoila (@F8@).", self.group(text, "Possible"))
         self.assertNotIn("Probable", text)
 
+    def test_a_couple_that_the_tree_holds_twice_is_no_second_couple(self) -> None:
+        """One exact day in both shows it: of the wedding, of a birth, or of a child with the same name."""
+        def copy(*child: str, wedding: str = "1695", born: str = "1670") -> tuple:
+            return (person("I8", "Brás /Melro/", "M", f"BIRT {born}"), person("I9", "Rosa /Papoila/", "F"), *child, family("F8", "I8", "I9", *(["I10"] if child else []), wedding=wedding))
+
+        first = (*TREE[:-3], family("F1", "I1", "I2", "I3", "I4", wedding="8 MAY 1695"), *TREE[-2:])
+        for more in (copy(wedding="8 MAY 1695"), copy(born="4 JAN 1670"), copy(person("I10", "Ivo /Melro/", "M", "BAPM 2 FEB 1698"))):
+            text = self.match(line(person="Ana"), tree=(*first, *more))
+            self.assertIn("The tree may have this couple twice, also as @I8@ Brás Melro and @I9@ Rosa Papoila (@F8@).", self.group(text, "Probable (1)"))
+            self.assertNotIn("fit as well", text)
+        for more in (copy(wedding="9 MAY 1695"), copy(born="ABT 1670"), copy(person("I10", "Rui /Melro/", "M", "BIRT 2 FEB 1698"))):
+            self.assertIn("These fit as well: @I8@ Brás Melro", self.group(self.match(line(person="Ana"), tree=(*first, *more)), "Possible"))
+        self.assertIn("These fit as well", self.match(line(person="Ana"), tree=(*TREE, *copy())))
+        two_wives = (person("I9", "Rosa /Papoila/", "F"), family("F8", "I1", "I9", wedding="1699"))
+        self.assertIn("These fit as well: @I1@ Brás Melro and @I9@ Rosa Papoila (@F8@).", self.group(self.match(line(person="Ana"), tree=(*first, *two_wives)), "Possible"))
+
     def test_a_reading_that_is_not_sure_is_only_possible(self) -> None:
-        text = self.match(line(sure="no"), line(act="2", mother="Rosa Pap[oila]"), line(act="3", person="Ana", remark="godmother Ines [..]"))
+        text = self.match(line(sure="no", person="Eva"), line(act="2", person="Gil", mother="Rosa Pap[oila]"), line(act="3", person="Ana", remark="godmother Ines [..]"))
         self.assertIn("(2)", self.group(text, "Possible").splitlines()[0])
         self.assertIn("act 3: baptism of Ana", self.group(text, "Probable (1)"))
 
@@ -198,6 +383,13 @@ class DoubtTests(MatchCase):
         self.assertIn("Only the name and the years fit: @I6@ Rui Cotovia.", self.group(self.match(burial("Rui Cotovia", "1 MAY 1720")), "Possible"))
         many = tuple(person(f"I{n}", "Rui /Cotovia/", "M", "BIRT 1660") for n in range(20, 24))
         self.assertEqual(self.group(self.match(burial("Rui Cotovia", "1 MAY 1720"), tree=(*TREE, *many)), "Possible"), "")
+        self.known(burial("Rui Cotovia", "1 MAY 1720"), tree=(*TREE, *many, person("I30", "Rui /Cotovia/", "M", "BIRT 1660", "BURI 1 MAY 1720")))
+
+    def test_the_village_helps_when_a_burial_names_nobody_else(self) -> None:
+        rui = person("I6", "Rui /Cotovia/", "M", "BIRT ABT 1660", "+1 RESI\n2 PLAC Moinho Velho, Portugal")
+        tree = (*TREE[:5], rui, *TREE[6:-1], *(family(f"F{n}", "", "") for n in range(100, 9000)))
+        self.assertIn("Only the name, the village and the years fit: @I6@ Rui Cotovia.", self.group(self.match(burial("Rui Cotovia", "1 MAY 1720", place="Moinho Velho"), tree=tree), "Possible"))
+        self.assertEqual(self.group(self.match(burial("Rui Cotovia", "1 MAY 1720", place="Outra Banda"), tree=tree), "Possible"), "")
 
     def test_the_place_decides_between_very_common_names(self) -> None:
         """Forty people with one surname: the surname says little, and the village has to help."""

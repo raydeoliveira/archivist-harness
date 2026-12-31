@@ -30,7 +30,7 @@ Use this skill when you look for ancestors, read an old church book, compare two
    uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist before search --help
    ```
    0 means go on, 2 means stop, 3 means ask a person. If it asks for a fact, look the fact up. Words in capitals in a printed command are gaps: fill in the real value. If `archivist` is not installed, put `uvx --from git+https://github.com/raydeoliveira/archivist-harness` in front of every command here.
-4. **Read the page** with the 15 steps in [HANDWRITING_STEP_BY_STEP.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/HANDWRITING_STEP_BY_STEP.md). List every act on it: `archivist acts new CODE` makes the list of a book, and `archivist acts match --gedcom TREE` compares it with the tree.
+4. **Read the page** with the 15 steps in [HANDWRITING_STEP_BY_STEP.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/HANDWRITING_STEP_BY_STEP.md). List every act on it: `archivist acts new CODE` makes the list of a book, and `archivist acts match --gedcom TREE` compares it with the tree. A hint is no proof, and "nobody found" is none either.
 5. **Compare people, not names,** with the table in [LESSONS_FROM_REAL_MISTAKES.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/LESSONS_FROM_REAL_MISTAKES.md).
 6. **Write a proposal.** Do not change the tree unless you were asked to.
 7. **Report** what you found, what speaks against it, and what you did not check. Leave no heading empty. If you reserved pages, close the task: `archivist task release`.
