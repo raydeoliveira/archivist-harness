@@ -16,7 +16,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 6. **Impossible dates.** `archivist tree-check your-tree.ged` finds children older than their mothers, brothers with the same birthday, one person on two cards with other parents, and more. Each result is a question, not a verdict. [Checking a tree for mistakes](CHECKING_A_TREE.md) says how often each test was right.
 7. **A person says yes.** Not an AI model. The person looks at the list of source titles, five random people, and the number of people in the file.
 
-`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It never answers "go". That is on purpose.
+`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It names public notes that speak of somebody "who is shown here" when the file shows nobody of that name. It never answers "go". That is on purpose.
 
 ## What each site does with your file
 

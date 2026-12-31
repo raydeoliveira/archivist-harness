@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- `before publish` reads the public notes that say who "is shown here" or "is not shown here", and compares them with the people in the file. One of our own notes spoke of a mother who is shown here, but the program had left her out of the public copy.
+- Five rules have a new example or a better check. An act can name the wrong mother: a wedding act very probably named the wife of a younger man of the same name. And a program that stands still in a cloud folder may be waiting for a file that hasn't been downloaded.
+- The guides for the Oliveira family link the new copy on Ancestry. The list of open lines has 289 people.
+
 ## 0.3.1
 
 - `archivist held` no longer reads the names of the folders above your vault. When the vault lay below a folder named `crops`, it said "Not here" for pictures that were there. Below a folder such as `disk2/1745`, it didn't mention pictures without a book in their name.

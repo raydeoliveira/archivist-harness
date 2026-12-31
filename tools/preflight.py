@@ -980,6 +980,7 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
         gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {hio.quoted(gate.given['file'])}")
     _titles(gate, tree)
     _places(gate, [record for record in records if record.xref not in facts.living])
+    _shown_here(gate, pc.notes_that_do_not_fit(facts))
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
     if private_tree := gate.given.get("made_from"):
         private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today)
@@ -997,6 +998,15 @@ def _places(gate: Gate, records: Iterable[gm.Node]) -> None:
     if found:
         gate.ask(f"{hio.count(len(found), 'place field says', 'place fields say')} more than the place. For example {'; '.join(found[:3])}. A website takes every word for a place. "
                  "One read the Portuguese \"mas\" (but) as Massachusetts. Keep only the place in the field, and put the remark into a note."
+                 + (" The same command with --json lists them all." if len(found) > 3 else ""))
+
+
+def _shown_here(gate: Gate, found: dict[str, str]) -> None:
+    gate.facts["notes_that_do_not_fit"] = found
+    if found:
+        some = "; ".join(f"{xref}: \"{sentence}\"" for xref, sentence in list(found.items())[:3])
+        gate.ask(f"{hio.count(len(found), 'note says', 'notes say')} who is or isn't shown here, and this file shows something else. For example {some} "
+                 "Write what this file shows. A note written for the private tree is often wrong in the copy."
                  + (" The same command with --json lists them all." if len(found) > 3 else ""))
 
 

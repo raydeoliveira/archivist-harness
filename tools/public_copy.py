@@ -2,19 +2,29 @@
 """Compares a public copy with the private tree it was made from: who is the same person, and who has lost parents or partners on the way.
 
 A program that leaves out everybody without a date also leaves out the parents whom a wedding act names. Every total looks right afterwards.
-`archivist before publish --made-from` uses it. Pure Python 3 standard library only. Zero network calls.
+It also finds public notes that speak of somebody "who is shown here" although the copy leaves that person out, and the other way round.
+`archivist before publish` uses it. Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
 
 from collections import Counter, defaultdict
 from pathlib import Path
+import re
 import sys
 from typing import Iterable
 
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
+import harness_io as hio  # noqa: E402
 import tree_rules as tr  # noqa: E402
+
+_KIN = {"father": "father", "mother": "mother", "parents": "parents?", "husband": "husband", "wife": "wife", "children": "child(?:ren)?|sons?|daughters?"}
+_ANY_KIN = "|".join(_KIN.values())
+_NAME = r"(?!(?:The|This|That|So|But|And|His|Her|Their|An?|If|Only)\b)[A-ZÀ-ÖØ-Þ][\w'’-]+(?:(?: (?:de|d[aeo]s?|e))* [A-ZÀ-ÖØ-Þ][\w'’-]+)+"
+_HERE = r"(?:shown|listed|linked) (?:here|in this (?:tree|copy)|on this (?:card|page))\b"
+_SHOWN = re.compile(rf"(?:\b({_NAME}),? |(?<!\b[Nn]o )\b(?i:({_ANY_KIN})) )(?:who )?(?:(?:is|are) )?{_HERE}")
+_NOT_SHOWN = re.compile(rf"\b(?:((?i:no) (?i:{_ANY_KIN})|(?i:none|nobody)) (?:(?:is|are) )?|(?:is|are)(?: not|n[’']t) ){_HERE}")
 
 
 def same_people(private: gm.Tree, copy: gm.Tree) -> dict[str, list[str]]:
@@ -55,3 +65,62 @@ def relatives_left_out(private: tr.Facts, copy: tr.Facts) -> dict[str, dict[str,
 
 def _couple(facts: tr.Facts, families: Iterable[gm.Family], but: str) -> list[str]:
     return list(dict.fromkeys(p for family in families for p in family.spouses if p != but and p in facts.tree.people))
+
+
+def notes_that_do_not_fit(facts: tr.Facts) -> dict[str, str]:
+    """ID -> a sentence that says who is, or is not, "shown here", although the file shows something else."""
+    out = {}
+    for owner in (*facts.tree.people.values(), *facts.tree.families.values()):
+        texts = [text for text in owner.texts if re.search(_HERE, text)]
+        if texts and not any(pid in facts.living for pid in ((owner.id,) if isinstance(owner, gm.Person) else owner.spouses)):
+            kin = _kin(facts, owner)
+            if wrong := next(filter(None, (_wrong_sentence(facts, kin, text) for text in texts)), ""):
+                out[owner.id] = wrong
+    return out
+
+
+def _kin(facts: tr.Facts, owner: gm.Person | gm.Family) -> dict[str, list[str]]:
+    """The relatives on a card, by the words of _KIN. In a note on a couple, "the father" is the husband."""
+    if isinstance(owner, gm.Family):
+        above = [p for pid in owner.spouses for p in _couple(facts, facts.homes[pid], pid)]
+        return {"father": owner.husbands, "mother": owner.wives, "parents": above, "husband": owner.husbands, "wife": owner.wives, "children": owner.children, "self": owner.spouses}
+    homes, marriages = facts.homes[owner.id], facts.marriages[owner.id]
+    partners = _couple(facts, marriages, owner.id)
+    return {
+        "father": [p for family in homes for p in family.husbands], "mother": [p for family in homes for p in family.wives], "parents": _couple(facts, homes, owner.id),
+        "husband": partners, "wife": partners, "children": [c for family in marriages for c in family.children], "self": [owner.id],
+    }
+
+
+def _wrong_sentence(facts: tr.Facts, kin: dict[str, list[str]], text: str) -> str:
+    for match in sorted([*_SHOWN.finditer(text), *_NOT_SHOWN.finditer(text)], key=re.Match.start):
+        sentence = _sentence(text, match)
+        if sentence.startswith("About "):  # "About Tomé Papoila: his parents are not shown here" speaks of another card
+            continue
+        if match.re is _SHOWN:
+            wrong = not (_named(facts, match[1], [p for group in kin.values() for p in group]) if match[1] else kin[_kind(match[2])])
+        else:
+            before = text[max(0, match.start() - 300):match.end()]
+            words = re.findall(rf"\b(?i:{_ANY_KIN})\b", before)
+            there = kin[_kind(words[-1])] if words else []
+            names = [] if match[1] else re.findall(_NAME, before)
+            wrong = any(_named(facts, name, there) for name in names) if names else bool(there)
+        if wrong:
+            return sentence
+    return ""
+
+
+def _kind(word: str) -> str:
+    return next(kind for kind, words in _KIN.items() if re.fullmatch(words, word, re.IGNORECASE))
+
+
+def _named(facts: tr.Facts, name: str, people: Iterable[str]) -> bool:
+    """Is one of these people called so? "Rosa Melro" is also Rosa Maria Melro."""
+    key = gm.name_key(name)
+    others = [facts.tree.people[pid].key for pid in people if pid in facts.tree.people]
+    return any(gm.same_first_name(key, other) and {*key.rest} & {*other.rest} for other in others)
+
+
+def _sentence(text: str, match: re.Match[str]) -> str:
+    start = max(text.rfind(end, 0, match.start()) for end in (". ", "\n", "; ")) + 1
+    return hio.clean_excerpt(text[start:match.end() + 60], 200, "")

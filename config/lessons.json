@@ -353,8 +353,8 @@
       "id": "mother-of-each-child",
       "title": "A parent may have married twice",
       "rule": "Take the mother and the father of each child from that child's own baptism. Never pass the parents of one child on to its brothers and sisters.",
-      "why": "In one tree about 80 parent links were wrong. In 50 of them the child stood with the other wife or husband of a parent who had married twice.",
-      "guard": "Each child has its own act as a source. Look for a second wedding and for words such as widower or half-brother before you link. A right father beside a wrong mother is what this mistake looks like.",
+      "why": "In one tree about 80 parent links were wrong. In 50 of them the child stood with the other wife or husband of a parent who had married twice. An act can be wrong too: a wedding act very probably named the wife of a younger man of the same name as the bride's mother. That wife still had a child 41 years after the bride was baptized.",
+      "guard": "Each child has its own act as a source. Look for a second wedding and for words such as widower or half-brother before you link. A right father beside a wrong mother is what this mistake looks like. More than 27 years between the first and the last child of one mother: read both baptisms.",
       "steps": [
         "link"
       ],
@@ -478,7 +478,7 @@
       "title": "A short read is a failed read",
       "rule": "Compare the bytes you read with the size on disk. If they differ, wait and read again. Never write such a file back, and never call it empty.",
       "why": "A cloud folder can hand over an empty or cut-off file without any error. An agent wrote one back: three shared files were lost, and nobody saw it for four days.",
-      "guard": "Read through the tools of this harness: they compare the sizes and stop. A hash of nothing is also a hash, so a matching hash alone proves nothing.",
+      "guard": "Read through the tools of this harness: they compare the sizes and stop. A hash of nothing is also a hash, so a matching hash alone proves nothing. If a program stands still in such a folder, it may be waiting for a file that is only in the cloud. Don't start it a second time: make the folder available offline first.",
       "steps": [
         "write"
       ],
@@ -659,8 +659,8 @@
       "id": "say-the-doubt-in-public",
       "title": "A doubt must stand in the public text too",
       "rule": "If a link is only a candidate, leave it out of the public tree or say so in a note on the person. Your private notes do not go along, and some sites hide every note from visitors.",
-      "why": "The public copy is made without the private notes. A link that the private tree calls \"candidate only\" then looks proven to every reader. And a list of 17 new parents \"without objection\" shrank to 6 when somebody read the notes in the tree itself: the doubts had been written there all the time.",
-      "guard": "Before you call a link ready, read the notes on both people for \"on hold\", \"disputed\", \"candidate\" and \"not proved\". In the public copy the note, the citation or the title says the same in plain words.",
+      "why": "The public copy is made without the private notes. A link that the private tree calls \"candidate only\" then looks proven to every reader. And a list of 17 new parents \"without objection\" shrank to 6 when somebody read the notes in the tree itself: the doubts had been written there all the time. One public note spoke of a mother \"who is shown here\", but the program had left her out of the copy.",
+      "guard": "Before you call a link ready, read the notes on both people for \"on hold\", \"disputed\", \"candidate\" and \"not proved\". In the public copy the note, the citation or the title says the same in plain words. Compare each note that says \"shown here\" with the public card itself.",
       "steps": [
         "link",
         "write",
@@ -687,7 +687,7 @@
       "title": "Write fewer sentences and check each one",
       "rule": "Put every sentence you wrote next to the record and delete the ones you cannot point to. If one sentence goes on many people, check it for each. Use \"proved\", \"excluded\" and \"complete\" only if the record shows it.",
       "why": "Ten rounds of review of one large clean-up found 97 errors. About four in five were false or outdated sentences in notes and reports, not wrong links. A sentence that was right for two people had been copied to 24 relatives and was wrong for 22 of them.",
-      "guard": "Each statement names its source, or says that it is open. Numbers come from a count, not from memory. For a text used more than once, a program lists all people who carry it.",
+      "guard": "Each statement names its source, or says that it is open. Numbers come from a count and times from a log, not from memory. For a text used more than once, a program lists all people who carry it.",
       "steps": [
         "write",
         "handoff"
@@ -812,7 +812,7 @@
       "title": "Slow down when a site says \"too many requests\"",
       "rule": "Pause everything you run on that site, go on more slowly, and do the most important corrections first. Never switch to another address to get around the limit.",
       "why": "One site refused five times in a morning. Each run had its own clock, so together they were too fast. A pause of ten minutes was too short, because the allowance came back slowly.",
-      "guard": "All runs share one pace and one pause. Write down when a refusal came and after how many requests.",
+      "guard": "All runs share one pace and one pause, and only one run at a time uses a browser tab. Write down when a refusal came and after how many requests.",
       "steps": [
         "search",
         "publish"
