@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4
+
+- Before you add somebody on a website, open the page of the child and read which parents it shows today. A list of ours named 49 ancestors who were missing from a site. 39 of them were there, under numbers that the list didn't know. The rule "Is the person in the tree already?" and the guide to public trees say so now.
+- MyHeritage's form for adding a parent has no field for the wedding. The guide says where to enter it.
+
 ## 0.3.3
 
 - New: `archivist readback FILE.ged EXPORT.ged` compares the file that you uploaded with the tree that the website gives back. It lists lost people, dates, places, parents, partners, sources and notes, and the people whom the site hides as living. With one file it prints the numbers that the site must show. With two editions of your own tree it shows what changed. It matches people by name, dates and relatives, because record numbers change. In two editions with 7,795 and 7,843 people it named the 49 new people and the one who had gone. It hasn't been tried on a real export from a website yet. `before publish` names it as the step after the upload.

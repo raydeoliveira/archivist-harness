@@ -27,7 +27,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 | **FamilySearch, your own tree** ("User Trees") | Makes a new copy that you can edit. | One household lost its marriage and children, and the home person lost her sources. We repaired both by hand. | Open the home person and five households with sources. |
 | **FamilySearch, "Genealogies"** | Files a fixed copy. You can't edit it. | The number of search results is not the number of people. | There is no private setting. Deleting an old copy is final, and its comparison history goes with it. |
 | **FamilySearch, the shared Family Tree** | Nothing. You don't upload here. | | Everyone in the world edits the same person. Change it only with the record in hand, and never merge two people because their names match. |
-| **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. Many edits in a short time get you locked out for a while. We waited a few seconds between edits. |
+| **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. Many edits in a short time get you locked out for a while. We waited a few seconds between edits. The form that adds a parent has no field for the wedding. Enter the wedding afterwards, on the page of one of the two. |
 | **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you add a child by hand, link it to one parent, then add the other parent as that one's partner. Linking both parents to the child gave us two families and a "stepmother". |
 | **Kinroll** | Makes a new tree. | Notes were cut at 500 characters, although the import report said that nothing had been shortened. | The site disappeared from the internet a few weeks later. |
 | **23andMe** | Holds a link to your tree, not the tree. | | When Ancestry gives you a new address, this link is out of date. |
@@ -49,8 +49,9 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 3. **Make a list for each site:** person, link, old value, new value, record.
 4. **Find the person by parents, spouse and place.** Do not match by ID number. The numbers change every time a tree is exported.
 5. **Check that the site still shows the old value.** Someone may have fixed it already.
-6. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not.
-7. **Note what you did,** including what you left alone and why.
+6. **Check that a missing person is really missing.** Open the page of the child and read which parents it shows today. A list of ours named 49 ancestors who were not on a site. 39 of them were there. We had added most of them by hand a week before, and the list didn't know their numbers. Write the number of every person you add into your list.
+7. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not.
+8. **Note what you did,** including what you left alone and why.
 
 ### Site warnings
 
