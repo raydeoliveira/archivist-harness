@@ -631,9 +631,9 @@
     {
       "id": "already-in-the-tree",
       "title": "Is the person in the tree already?",
-      "rule": "Before you add a person, list the children of both parents and look for the same first name within two years, whatever the surname is.",
-      "why": "A child was added from a new page although it stood in the tree under a longer name. One baptism had been given to eight people with different parents.",
-      "guard": "One act proves one event of one person. After adding, list the children by date once more.",
+      "rule": "Before you add a person, list the children of both parents and look for the same first name within two years, whatever the surname is. On a website, look at the page as it is today, not at your list.",
+      "why": "A child was added from a new page although it stood in the tree under a longer name. One baptism had been given to eight people with different parents. And a list named 49 ancestors who were missing from a website. 39 of them were there. We had added most of them by hand a week before, and the list didn't know the numbers that the site had given them.",
+      "guard": "One act proves one event of one person. After adding, list the children by date once more. On a website, open the child first and read which parents it shows. Write the number of every person you add into the list that you compare with later.",
       "steps": [
         "link",
         "write"
