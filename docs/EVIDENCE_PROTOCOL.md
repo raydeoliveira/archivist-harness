@@ -15,6 +15,8 @@ Never put these six things into one sentence or one field.
 | **5. Relationship** | The words on the page that state it, and whether they are said directly, reported, or your own conclusion. | Turning a godfather, or a hint from another tree, into a parent. |
 | **6. Conclusion** | One of the words in section 2, and the next record that could prove it wrong. | Showing a jump into the 1500s with the same certainty as a birth certificate of 1890. |
 
+`archivist before link` asks for these facts. With `--gedcom` it also [tries the link in a copy of your tree](CHECKING_A_TREE.md#before-you-add-a-link-or-join-two-records) and says what no longer fits.
+
 Two examples of the layers getting mixed are in [Lessons from real mistakes](LESSONS_FROM_REAL_MISTAKES.md): a village that the reader expected and the page does not name, and quotations made of phrases that such entries usually have.
 
 ## 2. Words for how sure you are

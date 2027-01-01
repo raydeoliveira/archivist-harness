@@ -364,12 +364,12 @@
       "title": "The same name is not the same person",
       "rule": "Name and date never join two people. You need two more facts that agree: husband or wife, both parents, hamlet, by-name. Stop at the first fact that contradicts. Never merge automatically.",
       "why": "In one parish 42 of 100 couples shared both names with another couple within 30 years; inside one hamlet it was 4 to 9 of 100. In one summer two women with the same name each had a son with the same name, nine weeks apart.",
-      "guard": "List everybody with that name, 30 years either way, and write why each one is not the person. If name and date are all you have, write \"possible\" and stop.",
+      "guard": "List everybody with that name, 30 years either way, and write why each one is not the person. If name and date are all you have, write \"possible\" and stop. With --gedcom the command tries the link in a copy of your tree and says what no longer fits. Before you join two records, compare their parents, partners and children too.",
       "steps": [
         "link"
       ],
       "severity": "critical",
-      "command": "archivist before link --person A --person B --relation child-of --evidence act=CITATION --evidence hamlet=CITATION --namesakes \"WHO ELSE, AND WHY NOT\""
+      "command": "archivist before link --gedcom TREE --person A --person B --relation child-of --evidence act=CITATION --evidence hamlet=CITATION --namesakes \"WHO ELSE, AND WHY NOT\""
     },
     {
       "id": "copies-are-one-witness",
@@ -567,6 +567,18 @@
       "command": "archivist tree-check FILE --only maybe-living --limit 0"
     },
     {
+      "id": "name-the-place-not-the-secret",
+      "title": "Say where a secret stands, never repeat it",
+      "rule": "When you find something private, such as a telephone number or the name of somebody who may be living, say what kind it is and where it stands. Never copy it into an answer, a report, a file name or a search.",
+      "why": "Our own check before publishing printed the telephone numbers and the names that it was meant to keep back, so that the reader could find the place. Answers get copied into reports and chats. And what an AI model reads or writes goes to the company behind the model.",
+      "guard": "Give the record number, the line and the kind, and nothing else. Before you hand a report on, search it for the names and words that must stay private. Look at its tables and at its file name too. The command does this when you give it your own tree, but it can't find first names alone or misspelled names.",
+      "steps": [
+        "handoff"
+      ],
+      "severity": "critical",
+      "command": "archivist before publish --file FILE --to SITE --made-from FILE"
+    },
+    {
       "id": "count-what-the-copy-lost",
       "title": "Make a public copy, and count what it lost",
       "rule": "Make the public tree as a copy by program, never by cleaning the research tree. Then count what the copy lost: people, parents, partners, sources, notes. Explain every loss.",
@@ -631,7 +643,7 @@
       "title": "A check without warnings proves nothing",
       "rule": "Write \"none of these kinds of conflict found\", name the kinds, and say how many people the check left out. Never write \"verified\" or \"no errors\" because a program is silent.",
       "why": "One tree had no conflict left in its checks. The reading that followed corrected 373 dates and 276 parent links. Nearly half of the wrong parents break no rule that a program can see. And a comparison of a website with our tree found nothing more to correct. It had passed over some 80 people whom we had added there by hand, because the list didn't know their numbers. 18 of them lacked dates that we had found since, and six couples lacked their wedding. A new program passed 770 tests, and a reader who tried to break it found 49 faults.",
-      "guard": "Say what the check cannot see. Look at how many records it compared: \"nothing was compared\" is not \"nothing is wrong\". On a website, subtract the people compared from all people there, and look at the rest one by one. Compare each person with the attached text and the acts before you call a branch checked. Try it with a list that fits completely, and with one in which every line is wrong.",
+      "guard": "Say what the check cannot see. Ask whether it could read the file at all, and look at how many records it compared: \"nothing was compared\" is not \"nothing is wrong\". On a website, subtract the people compared from all people there, and look at the rest one by one. Compare each person with the attached text and the acts before you call a branch checked. Try it with a list that fits completely, and with one in which every line is wrong.",
       "steps": [
         "write",
         "publish",
@@ -861,7 +873,7 @@
       "title": "An old claim lives on beside the tree",
       "rule": "When you withdraw a claim or upload a new edition, read every text around the tree: description, welcome text, biographies, picture titles, name fields, links on other sites.",
       "why": "A claim of officer rank and old arms was withdrawn in a research tree in November. Seven weeks later about 190 biographies and nine picture pages on two websites still said it. A tree was replaced, but the welcome text on every page still gave the old date, the old number of people and withdrawn claims. Another time an old tree was made private before its links were changed, and two public guides pointed to nothing.",
-      "guard": "Write down the old wording when you withdraw it, and search for it. Date, number of people and links in every text fit the new edition. When the address changes, change every link first. Make the old tree private last.",
+      "guard": "Write down the old wording when you withdraw it, and search for it. Date, number of people and links in every text fit the new edition. When the address changes, change every link first. Make the old tree private last. A date that your tree has given up still stands on websites where you correct people one by one. Empty it there too, with the place and the limits that came from it, even if nobody knows the right date.",
       "steps": [
         "write",
         "publish"

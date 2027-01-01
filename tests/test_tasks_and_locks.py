@@ -337,6 +337,13 @@ class FindingsFileTests(TaskCase):
         code, text = self.run_printed(str(refused.exception))
         self.assertEqual((code, json.loads(text)["handoff"]), (0, "stage_a/rosa.md"))
 
+    def test_tags_in_a_findings_file_hide_nothing_and_cost_no_time(self) -> None:
+        self.assertEqual(results.unfinished_lines("# Rosa\n\n<script>\nStatus: in progress\n</script>\n"), ['line 4 still says "in progress": Status: in progress'])
+        began = time.monotonic()
+        for part in ("<!-- ", "<script>", "<style>", "<a "):
+            self.assertEqual(results.unfinished_lines(f"# Rosa\n\n{part * 60_000}\nStatus: in progress\n"), ['line 4 still says "in progress": Status: in progress'])
+        self.assertLess(time.monotonic() - began, 20)
+
     def test_a_finished_file_passes(self) -> None:
         file = self.vault / "stage_a" / "rosa.md"
         for text in (

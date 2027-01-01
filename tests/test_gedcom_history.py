@@ -70,6 +70,16 @@ class ReplaceTests(TreeCase):
         self.assertIn("@A@ (possibly living)", json.dumps(result))
         self.assertNotIn("Ana", json.dumps(result))
 
+    def test_a_death_in_the_new_version_takes_the_cover_away(self) -> None:
+        """Ana may be living in the old version. The new one says when she died, so a message about her can name her."""
+        rui = person("R", "Rui /Ventoinha/", "M", "BIRT 1953", "DEAT 1990")
+        before = whole(person("A", "Ana /Ventoinha/", "F", "BIRT 1950"), rui)
+        for death, named in ((("DEAT 3 MAY 1989",), True), ((), False)):
+            result = self.replace(before, whole(person("A", "Ana /Ventoinha/", "F", "BIRT 1950", *death), rui, family("F", "", "A", "R")))[1]
+            self.assertIn("@A@", result["changes"]["new_probable_errors"][0])
+            self.assertEqual("Ana Ventoinha" in json.dumps(result), named)
+        self.assertEqual(self.replace(before, whole(rui), "--allow-removed", "1")[0], 0, "somebody living can be taken out")
+
     def test_a_removal_on_purpose_needs_the_number(self) -> None:
         self.assertEqual(self.replace(village(50), village(48), "--allow-removed", "1")[0], 2)
         code, result = self.replace(village(50), village(48), "--allow-removed", "2", "--patch-out", str(self.dir / "undo.gz"))
@@ -270,13 +280,16 @@ class AuditTests(TreeCase):
         old = THIS_YEAR - 120
         tree = whole(
             person("A", "Zulmira /Papoila/", "F", f"BIRT {old}"), person("H", "Tomé /Ventoinha/", "M", "BIRT AFT 1700"), person("C", "Rui /Ventoinha/", "M", "BIRT 1725"),
-            person("X", "Ivo /Melro/", "M", "BIRT AFT 1700", "DEAT 1790"), family("F", "H", "", "C"),
+            person("X", "Ivo /Melro/", "M", "BIRT AFT 1700", "DEAT 1790"), person("Y", "Eva /Melro/", "F", "+1 DEAT Y"), family("F", "H", "", "C"),
         )
         self.assertEqual(self.audit(tree, "--public-check")[1]["privacy_hits"], [])
         code, result = self.audit(tree, "--public-check", "--living-cutoff", str(old))
         self.assertEqual(code, 2)
         self.assertIn("1 person may be living", result["privacy_hits"][0])
         self.assertIn("@A@", result["privacy_hits"][0])
+        for born, code in ((f"1 JAN {old}", 2), (f"31 DEC {old - 1}", 0)):
+            with self.subTest(born):
+                self.assertEqual(self.audit(whole(person("A", "Zulmira /Papoila/", "F", f"BIRT {born}")), "--public-check", "--living-cutoff", str(old))[0], code)
 
     def test_addresses_and_telephone_numbers(self) -> None:
         for text in ("+351 912 345 678", "00351 912 345 678", "(555) 123-4567", "ana@example.org", "/Users/ana/tree.ged"):
@@ -339,6 +352,15 @@ class AuditTests(TreeCase):
         self.assertIn("cut off", self.audit(village(3).replace(b"0 TRLR", b""))[1]["file_faults"][0])
         self.assertEqual(self.audit(village(3).replace(b"\n", b"\r"))[1]["file_faults"], [])
         self.assertIn("no person", self.audit(gedcom())[1]["file_faults"][0])
+
+    def test_two_files_joined_to_one_leave_a_mark_inside(self) -> None:
+        """Without a word about the mark, the check named missing people and somebody who was their own ancestor."""
+        tree = gedcom(person("A", "Rosa /Papoila/", "F", "+1 FAMS @F@"), person("B", "Gil /Papoila/", "M", "+1 FAMC @F@"), family("F", "", "A", "B"))
+        mark = "\ufeff".encode()
+        for raw, faults in ((tree, 0), (mark + tree, 0), (tree.replace(b"0 @B@", mark + b"0 @B@"), 1)):
+            result = self.audit(raw)[1]
+            self.assertEqual((len(result["file_faults"]), result["broken_pointers"], result["reciprocity_errors"], result["cycles"]), (faults, [], [], []))
+        self.assertIn(f"stands in line {tree[:tree.index(b'0 @B@')].count(bytes([10])) + 1}. Somebody joined two files.", result["file_faults"][0])
 
 
 class UndoTests(TreeCase):

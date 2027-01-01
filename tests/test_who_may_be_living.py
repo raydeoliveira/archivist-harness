@@ -254,10 +254,12 @@ class ExampleTests(unittest.TestCase):
         """Some programs write "Living" into the place of a death that never was. A burial can be ticked like a death, and a day of next year is a slip."""
         for lines in (
                 ("+1 DEAT", "+2 PLAC Living"), ("+1 DEAT", "+2 DATE Living", "+2 PLAC ?"), ("+1 DEAT", "+2 PLAC unknown"), ("+1 DEAT", "+2 NOTE desconhecido"), ("+1 DEAT", "+2 CAUS -"),
+                ("+1 DEAT Y",), ("+1 DEAT Y", "+2 PLAC unknown"), ("+1 DEAT Y", "+2 NOTE -", "+2 DATE Living"),
                 ("+1 BURI Y",), ("+1 CREM Y",), ("BURI AFT 2020",), ("PROB AFT 1990",), ("DEAT 3 MAY 2090",), ("BURI 2031",)):
             self.assertIn("@A@", self.lia("BIRT 1950", *lines), lines)
         for lines in (
                 ("+1 DEAT", "+2 PLAC Vila Nova"), ("+1 DEAT Y", "+2 SOUR Deaths, book 3, f. 4"), ("+1 DEAT Y", "+2 CAUS fever"), ("+1 DEAT Y", "+2 NOTE Drowned near the mill."),
+                ("+1 DEAT Y", "+2 PLAC unknown", "+3 NOTE Her grave stands near the mill."),
                 ("+1 BURI", "+2 PLAC New cemetery of Vila Nova"), ("BURI 1999",), ("PROB 1999",), ("CREM BEF 1999",)):
             self.assertEqual(self.lia("BIRT 1950", *lines), {}, lines)
 

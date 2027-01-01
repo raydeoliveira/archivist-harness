@@ -623,7 +623,8 @@ def _new_findings(facts: tr.Facts, before: list[tr.Finding], linked: gm.Tree, fi
     after.unnamed = facts.unnamed
 
     def key(finding: tr.Finding) -> str:
-        return tc.finding_key(replace(finding, people=[first if pid == joined else pid for pid in finding.people]))
+        people, others = ([first if pid == joined else pid for pid in ids] for ids in (finding.people, finding.others))
+        return tc.finding_key(tc.without_private_dates(after, replace(finding, people=people, others=others)))
 
     known = {key(finding) for finding in before}
     new = [finding for finding in tc.run_tests(after, _LINK_TESTS, every_comparison=False) if key(finding) not in known]

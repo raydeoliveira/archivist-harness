@@ -214,6 +214,8 @@ def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
     """Faults of the file itself: cut off, cut letters, broken or one-sided links, loops, and faults in single lines."""
     cut_letters = _cut_letters(raw_bytes)
     text = raw_bytes.decode("utf-8", errors="replace") if raw_bytes[:2] not in (b"\xff\xfe", b"\xfe\xff") else gm.decode_gedcom(raw_bytes)[0]
+    mark = text.find("\ufeff", 1)  # the first letter of a file may be one
+    text, joined = text.replace("\ufeff", ""), text[:mark].count("\n") + 1 if mark > 0 else 0
     indis: dict[str, dict[str, Any]] = {}
     fams: dict[str, dict[str, Any]] = {}
     sours: set[str] = set()
@@ -289,6 +291,8 @@ def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
         faults.append("There is no person in this file.")
     if not re.search(r"(?:^|\r)0 TRLR", text, re.MULTILINE):
         faults.append("The last line \"0 TRLR\" is missing. The file is cut off.")
+    if joined:
+        faults.append(f"A byte order mark, which belongs at the beginning of a file, stands in line {joined}. Somebody joined two files. Some programs lose the record behind it, so take it out.")
     if cut_letters:
         faults.append(f"A CONC line cuts a letter in two in {len(cut_letters)} places, for example in {', '.join(list(dict.fromkeys(cut_letters))[:5])}. Join the lines.")
     return {

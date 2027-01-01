@@ -51,6 +51,7 @@ LONGEST_GENERATION = 45
 KIN_STEPS = 4
 LAST_DISPENSATIONS = 1917
 LATE_BAPTISM_DAYS = 60
+WEDDINGS_APART = 400  # days between two weddings of one person. In one real tree the shortest time was 532
 COPIED_BAPTISMS, WAITED_LONGER = 5, 10  # so many with both on one day, and so many who waited more than a day, before the file says anything about copies
 LOOSE_LIMIT_DAYS = 731  # a year that was rounded outward must not come back as too loose
 GROWN_UP = 12
@@ -887,7 +888,7 @@ def spouse_deaths(facts: Facts) -> Iterator[Finding]:
             for first in unions[:i]:
                 if first.partner == second.partner or not first.begin.high < second.begin.low:
                     continue
-                yield from _remarriage(facts, pid, first, second)
+                yield from [*_remarriage(facts, pid, first, second)] or _two_weddings(facts, pid, first, second)
 
 
 def _divorce_possible(day: int) -> bool:
@@ -918,6 +919,21 @@ def _remarriage(facts: Facts, pid: str, first: _Union, second: _Union) -> Iterat
         "remarried-too-early", "advice" if _divorce_possible(second.begin.low) else "review", 34, [pid, first.partner, second.partner], families,
         f"{facts.show(pid)} was with {facts.show(second.partner)} by the {by}, but the earlier spouse "
         f"{facts.show(first.partner)} {facts.when(first.partner, gone.text)}.", [gone.text, second.begin.raw], [second.child],
+    )
+
+
+def _two_weddings(facts: Facts, pid: str, first: _Union, second: _Union) -> Iterator[Finding]:
+    """Two weddings in little more than a year, and nobody knows of a death between them. Widowers were quick, but rarely that quick."""
+    gone, days = facts.died(first.partner), second.begin.low - first.begin.low
+    may_lie_between = gone and gone.low <= second.begin.high and first.begin.low <= gone.high < gm.OPEN_HIGH  # also "BEF" the second wedding, never "AFT" alone
+    if first.child or second.child or not all(u.begin.exact and u.begin.sure for u in (first, second)) or days > WEDDINGS_APART or {pid, first.partner, second.partner} & facts.living.keys():
+        return
+    if may_lie_between or any(e.tag == "DIV" for e in first.family.events):
+        return
+    yield Finding(
+        "remarried-too-early", "review", 62, [pid, first.partner, second.partner], [first.family.id, second.family.id],
+        f"{facts.show(pid)} married {facts.show(first.partner)} on {first.begin.raw} and {facts.show(second.partner)} only {hio.count(days, 'day')} later, and no death stands between the two. "
+        "Often these are two people of one name, or one wedding with two records. Read both acts.", [first.begin.raw, second.begin.raw],
     )
 
 
@@ -2841,7 +2857,7 @@ TESTS: dict[str, Test] = {
         named_relatives, "The text and the link disagree: a wrong spouse, a second marriage that is missing, or a source of a namesake.",
         f"{_ACT} that the note quotes and check for a second marriage."),
     "remarried-too-early": Test(
-        spouse_deaths, "Where divorce was not possible, a second marriage proves that the first spouse was dead.",
+        spouse_deaths, "Where divorce was not possible, a second marriage proves that the first spouse was dead. Two weddings in little more than a year are rarely those of one person.",
         "Read the second marriage: it names the dead spouse. Then look for the earlier burial."),
     "odd-name": Test(
         odd_name, "Numbers, doubled words and empty names come from typing or import and hide a person from searches. A person called \"Unknown\" gets merged with other unknown people.",

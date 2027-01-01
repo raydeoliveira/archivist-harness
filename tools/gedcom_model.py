@@ -796,18 +796,19 @@ class Tree:
 
 def join_people(tree: Tree, kept: str, other: str) -> None:
     """Make one record of two, to try out what it brings. The most exact dates stand first, because many tests read only the first one."""
+    both = {kept, other}
+    by_birth = {family.id for family in tree.families.values() if both & {*family.children} and both & {*tree.natural_children(family)}}
     mine, theirs = tree.people[kept], tree.people.pop(other)
     mine.sex, mine.cited, mine.associated = mine.sex or theirs.sex, (*mine.cited, *theirs.cited), mine.associated or theirs.associated
-    for name in ("names", "events", "famc", "fams", "texts", "sources", "other_dates", "fields", "other_names"):
+    for name in ("names", "events", "fams", "texts", "sources", "other_dates", "fields", "other_names"):
         getattr(mine, name).extend(getattr(theirs, name))
+    mine.famc = [ParentLink(family, family in by_birth) for family in dict.fromkeys(link.family for link in (*mine.famc, *theirs.famc))]
     mine.events.sort(key=lambda event: 2 - event.date.closed - bool(event.date.ymd) if event.date else 3)
     for family in tree.families.values():
-        by_birth = {kept, other} & {*family.children} - family.special_children
         for people in (family.husbands, family.wives, family.children):
             people[:] = dict.fromkeys(kept if pid == other else pid for pid in people)
-        if {kept, other} & family.special_children:
-            family.special_children -= {kept, other}
-            family.special_children |= set() if by_birth else {kept}
+        if both & family.special_children:
+            family.special_children = family.special_children - both | ({kept} if family.id not in by_birth else set())
 
 
 def circles(parents: dict[str, list[str]]) -> list[list[str]]:

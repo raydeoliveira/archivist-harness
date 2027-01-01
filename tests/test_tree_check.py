@@ -127,6 +127,15 @@ class YearsTests(unittest.TestCase):
             self.assertEqual(one(report, "parent-age")["level"], "error" if sure else "review")
 
 
+    def test_open_sides_and_every_day_of_four_years(self) -> None:
+        self.assertAlmostEqual(gm.years_between(gm.OPEN_LOW, 0), -gm.OPEN_LOW / gm.YEAR)
+        self.assertAlmostEqual(gm.years_between(0, gm.OPEN_LOW), gm.OPEN_LOW / gm.YEAR)
+        for born in ("29 FEB 1696", "28 FEB 1697", "1 MAR 1696", "31 DEC 1699"):
+            day = gm.parse_date(born).low
+            ages = [gm.years_between(day, day + n) for n in range(1500)]
+            self.assertTrue(all(one < other for one, other in zip(ages, ages[1:])), "every day somebody is a little older")
+
+
 class NameTests(unittest.TestCase):
     def test_old_portuguese_spellings_and_abbreviations_compare_equal(self) -> None:
         for old, modern in (
@@ -837,6 +846,16 @@ class FamilyRuleTests(unittest.TestCase):
             person("B", "Rosa /Ventoinha/", "F", "BIRT 1 AUG 1757", "DEAT 1791"), family("F", "H", "W", "A"), family("G", "H", "V", "B"),
         )
         self.assertNotIn("births-too-far-apart", found(two_wives))
+        for first, second, level, score in (("1 JUN 1726", "2 JUN 1766", "error", 87), ("1 JUN 1726", "1 AUG 1757", "review", 70), ("ABT 1726", "2 JUN 1779", "review", 55), ("1 JUN 1726", "ABT 1779", "review", 55)):
+            item = one(household(person("A", "Tomé /Ventoinha/", "M", f"BIRT {first}", "DEAT 1790"), person("B", "Rosa /Ventoinha/", "F", f"BIRT {second}", "DEAT 1791")), "births-too-far-apart")
+            with self.subTest(first=first, second=second):
+                self.assertEqual((item["level"], item["score"]), (level, score), "a date that is only about right is no error")
+
+    def test_the_widest_distance_from_the_wedding_is_named(self) -> None:
+        def children(*days: str) -> dict:
+            return household(*(person(f"A{n}", name, "M", f"BIRT {day}", "DEAT 1799") for n, (name, day) in enumerate(zip(("Tomé /Ventoinha/", "Gil /Ventoinha/"), days))))
+        self.assertIn("2 of 2 children came up to 5 years earlier", one(children("1 JUN 1719", "1 JUN 1722"), "born-before-wedding")["message"])
+        self.assertIn("2 of 2 children came up to 35 years later", one(children("1 JUN 1757", "1 JUN 1760"), "born-long-after-wedding")["message"])
 
     def test_births_before_the_wedding(self) -> None:
         def born(day: str) -> dict:
@@ -1249,6 +1268,51 @@ class WrongMarriageTests(unittest.TestCase):
         self.assertNotIn("note-parents", found(self.tree("F", extra=text)))
 
 
+class OneOrTwoPeopleTests(unittest.TestCase):
+    """The questions behind `before link`: who can be meant by a name, and which two records can't be one person."""
+
+    def facts(self, *records: str) -> tr.Facts:
+        return tr.Facts(gm.parse_tree(gedcom(*records)), gm.day_of(TODAY))
+
+    def test_who_can_be_meant_beside_somebody_living(self) -> None:
+        for hidden, other, meant in (
+            (("BIRT 1950",), ("BIRT 1700", "DEAT 1760"), False), (("BIRT 1950",), ("BIRT 1880", "DEAT 1890"), False), (("BIRT 1950",), ("DEAT 1890",), True), (("BIRT 1950",), ("DEAT Y",), True),
+            ((), ("BIRT 1700", "DEAT 1760"), True), (("BIRT 1800", "RESI 1990"), ("BIRT 1700", "DEAT 1760"), True),
+        ):
+            facts = self.facts(person("A", "Lia /Ventoinha/", "F", *hidden), person("B", "Lia /Ventoinha/", "F", *other))
+            with self.subTest(hidden=hidden, other=other):
+                self.assertEqual((list(facts.living), tr.may_be_meant(facts, "@A@", "@B@"), tr.may_be_meant(facts, "@B@", "@A@")), (["@A@"], meant, meant))
+
+    def test_two_records_whose_families_show_two_people(self) -> None:
+        def two(sex: str, *more: str, died: str = "Y") -> bool:
+            facts = self.facts(person("A", "Gil /Papoila/", sex, f"DEAT {died}"), person("B", "Gil /Papoila/", sex, "DEAT Y"), *more)
+            return tr.two_lives(facts, "@A@", "@B@")
+        def child(born: str) -> str:
+            return person("C", "Rosa /Papoila/", "F", f"BIRT {born}", "DEAT Y")
+        father = person("P", "Rui /Papoila/", "M", "BIRT 1700", "DEAT 1770")
+        self.assertTrue(two("M", child("1700"), father, family("F", "A", "", "C"), family("G", "P", "", "B")), "the one had a child in 1700, the father of the other was born then")
+        self.assertFalse(two("M", child("1690"), father, family("F", "A", "", "C"), family("G", "P", "", "A"), person("D", "Zita /Papoila/", "F", "BIRT 1690", "DEAT Y"), family("K", "B", "", "D")), "a record that contradicts itself shows nothing about the other one")
+        for sex, born, expected in (("M", "1 JUL 1740", False), ("M", "1 MAR 1741", True), ("F", "1 JAN 1740", False), ("F", "2 JAN 1740", True)):
+            with self.subTest(sex=sex, born=born):
+                couple = ("B", "") if sex == "M" else ("", "B")
+                self.assertEqual(two(sex, child(born), family("F", *couple, "C"), died="1 JAN 1740"), expected, "a father can die 300 days before the birth, a mother can't")
+        self.assertFalse(two("M", person("C", "Lia /Papoila/", "F", "BIRT 1950"), family("F", "B", "", "C"), died="1 JAN 1930"), "the answer would tell when somebody living was born")
+
+    def test_as_what_somebody_had_grown_up(self) -> None:
+        day = gm.day_number(1740, 1, 1, julian=False)
+        wife, child = person("W", "Zita /Melro/", "F"), person("C", "Rosa /Papoila/", "F", "BIRT 1738")
+        for families, role, born in (((family("F", "A", "W"),), "as a husband", 1726), ((family("F", "A", "", "C"),), "as a father", 1726), ((family("F", "A", ""),), "", None)):
+            last, shown, _ = tr._born_by_then(self.facts(person("A", "Gil /Papoila/", "M", "DEAT 1740"), wife, child, *families), "@A@", day)
+            with self.subTest(role=role):
+                self.assertEqual((shown, gm.year_of(last) if role else None), (role, born))
+
+    def test_brothers_who_died_on_one_day_are_not_called_twins(self) -> None:
+        report = household(person("A", "Tomé /Ventoinha/", "M", "BIRT 1 JUN 1726", "DEAT 5 MAR 1770"), person("B", "Gil /Ventoinha/", "M", "BIRT 9 JUL 1731", "DEAT 5 MAR 1770"))
+        self.assertIn("the same death date (5 MAR 1770). It can be true, or one date was copied.", one(report, "same-date-relatives")["message"])
+        twins = household(person("A", "Tomé /Ventoinha/", "M", "BIRT 1 JUN 1726", "DEAT 1770"), person("B", "Gil /Ventoinha/", "M", "BIRT 1 JUN 1726", "DEAT 1781"))
+        self.assertIn("the same birth date (1 JUN 1726). Twins, or one date copied.", one(twins, "same-date-relatives")["message"])
+
+
 class CoupleTests(unittest.TestCase):
     def successive(self, first_death: str, second_death: str, own_death: str = "1760") -> dict:
         return check(
@@ -1274,9 +1338,47 @@ class CoupleTests(unittest.TestCase):
                 person("A", "Ana /Ventoinha/", "F", "BIRT 3 MAY 1700"), person("B", "Eva /Cotovia/", "F", f"BIRT {born}"), family("F1", "H1", "W", "A"), family("F2", "H2", "W", "B"))
         self.assertNotIn("exchanged-deaths", found(report("1 SEP 1705")))
         self.assertIn("exchanged-deaths", found(report("1 MAR 1706")))
+        self.assertIn("exchanged-deaths", found(self.successive("12 NOV 1742", "1 MAR 1703")), "without a child nobody was married after his death")
 
     def test_second_marriage_while_the_first_spouse_lives(self) -> None:
         self.assertEqual(one(self.successive("12 NOV 1742", "1750"), "remarried-too-early")["level"], "review")
+
+    def test_two_weddings_in_little_more_than_a_year(self) -> None:
+        """Two records were joined into one man, who then married two women within a week. No check said a word."""
+        def report(second: str, *death: str, first: str = "4 MAY 1725", partner: str = "C", extra: tuple[str, ...] = (), child: str = "") -> dict:
+            return check(
+                person("A", "Anselmo /Ventoinha/", "M", "BIRT 1700", "DEAT 1770"), person("B", "Rosa /Papoila/", "F", *death), person("C", "Zita /Cotovia/", "F", "DEAT 1775"),
+                person("K", "Gil /Ventoinha/", "M", "BIRT 20 MAY 1725", "DEAT 1790"), family("F", "A", "B", *child.split(), wedding=first, extra=extra), family("G", "A", partner, wedding=second),
+            )
+        for second, days in (("5 MAY 1725", "1 day"), ("11 MAY 1725", "7 days"), ("8 JUN 1726", "400 days")):
+            for death in ("DEAT Y", "DEAT AFT 4 MAY 1725", "DEAT AFT 1720"):
+                with self.subTest(second=second, death=death):
+                    item = one(report(second, death), "remarried-too-early")
+                    self.assertEqual((item["level"], set(item["records"])), ("review", {"@A@", "@B@", "@C@", "@F@", "@G@"}))
+                    self.assertIn(f"@A@ Anselmo Ventoinha married @B@ Rosa Papoila on 4 MAY 1725 and @C@ Zita Cotovia only {days} later, and no death stands between the two. ", item["message"])
+        silent = {
+            "401 days": report("9 JUN 1726", "DEAT Y"),
+            "buried between the two": report("11 JAN 1726", "DEAT 1 DEC 1725"), "on the day of the second": report("11 JAN 1726", "DEAT 11 JAN 1726"),
+            "a year that reaches between": report("11 JAN 1726", "DEAT 1725"), "the other year": report("11 JAN 1726", "DEAT 1726"), "before the second": report("11 JAN 1726", "DEAT BEF 11 JAN 1726"),
+            "divorced": report("11 JAN 1726", "DEAT Y", extra=("1 DIV Y",)),
+            "only the year of the first": report("11 JAN 1726", "DEAT Y", first="1725"), "only the year of the second": report("1726", "DEAT Y"), "about": report("ABT 11 JAN 1726", "DEAT Y"),
+            "a child and no wedding": report("11 JAN 1726", "DEAT Y", first="", child="K"),
+            "one wife twice": report("11 MAY 1725", "DEAT Y", partner="B"),
+        }
+        for why, answer in silent.items():
+            with self.subTest(why):
+                self.assertNotIn("remarried-too-early", found(answer))
+
+    def test_two_weddings_of_somebody_who_may_be_living(self) -> None:
+        def report(**living: str) -> dict:
+            lives = {"A": ("BIRT 1910", "DEAT 3 JUN 1990"), "B": ("BIRT 1911", "DEAT Y"), "C": ("BIRT 1912", "DEAT 5 JUN 1992"), **{who: (f"BIRT {born}",) for who, born in living.items()}}
+            return check(
+                person("A", "Anselmo /Ventoinha/", "M", *lives["A"]), person("B", "Rosa /Papoila/", "F", *lives["B"]), person("C", "Zita /Cotovia/", "F", *lives["C"]),
+                family("F", "A", "B", wedding="4 MAY 1940"), family("G", "A", "C", wedding="11 MAY 1940"))
+        self.assertIn("only 7 days later", one(report(), "remarried-too-early")["message"])
+        for who in "ABC":
+            with self.subTest(who):
+                self.assertNotIn("remarried-too-early", found(report(**{who: "1920"})))
 
     def test_a_wedding_day_that_stands_elsewhere_in_the_family(self) -> None:
         def item(*records: str) -> tuple[str, str]:
@@ -1304,6 +1406,8 @@ class CoupleTests(unittest.TestCase):
         self.assertIn("@A@ Tomé Ventoinha and @B@ Zita Melro stand as husband and wife, but in this tree they have the same parents: ", item["message"])
         self.assertLessEqual({"@H@", "@W@", "@A@", "@B@", "@K@"}, set(item["records"]))
         self.assertIn("a parent in common: @H@", one(couple(family("F", "H", "W", "A"), family("G", "H", "", "B")), "kin-couple")["message"])
+        silent = check(*COUPLE, person("A", "Tomé /Ventoinha/", "M", "DEAT 1790"), person("B", "Zita /Melro/", "F", "DEAT 1791"), family("K", "A", "B"), family("F", "H", "W", "A", "B"))
+        self.assertEqual([item["level"] for item in silent["findings"] if item["test"] == "kin-couple"], ["error"], "said once, and not a second time as a couple of cousins")
 
     def test_the_same_couple_twice_is_for_review_and_never_for_merging(self) -> None:
         def twice(second_husband: str, second_wedding: str) -> dict:
@@ -1527,6 +1631,8 @@ class OneNameTests(unittest.TestCase):
             person("A", "Tomé /Ventoinha/", "M", "BAPM 3 MAY 1700", "DEAT 1740"), person("B", "Tomé /Ventoinha/", "M", "BAPM 3 MAY 1700", "BURI 9 JAN 1761"),
         )
         self.assertIn("one baptism date (3 MAY 1700), but the deaths lie at least 19 years apart", one(births, "one-day-two-lives")["message"])
+        three = check(*(person(pid, "Tomé /Ventoinha/", "M", f"BIRT {born}", death) for pid, born in (("A", "3 MAY 1700"), ("B", "1 JUN 1714"), ("C", "9 JUL 1732"))))
+        self.assertIn("but the births lie at least 32 years apart", one(three, "one-day-two-lives")["message"])
 
     def test_inside_one_family_only_the_older_test_speaks(self) -> None:
         report = household(
@@ -1633,6 +1739,42 @@ class OneNameTests(unittest.TestCase):
         )
         self.assertIn("wedding-date-copied", found(report))
         self.assertNotIn("one-wedding-two-partners", found(report))
+
+
+class RecordTests(unittest.TestCase):
+    """What the reader of a tree takes from one record."""
+
+    def test_names_that_stand_below_a_name(self) -> None:
+        lines = ("+1 NAME Lia /Melro/", "+2 NPFX Dona", "+2 SOUR Rui Gaio", "+3 PAGE Ivo Gaio", "+2 NOTE Ana Pisco", "+2 _MARNM Tordo", "+2 ROMN Leah Magpie", "+3 GIVN Leah", "+3 NOTE Eva Pisco", "+2 TYPE Birth", "+1 _AKA Lili", "+1 OCCU Miller")
+        tree = gm.parse_tree(gedcom(person("A", "Lia /Melro/", "F", *lines)))
+        self.assertEqual(tree.people["@A@"].other_names, [("_MARNM", "Tordo"), ("ROMN", "Leah Magpie"), ("GIVN", "Leah"), ("_AKA", "Lili")])
+
+    def test_two_records_become_one(self) -> None:
+        for first, second in (("F", ""), ("", "F")):
+            one_line, other_line = (["+1 ASSO @C@"], []) if first else ([], ["+1 ASSO @C@"])
+            tree = gm.parse_tree(gedcom(
+                person("A", "Lia /Melro/", first, "+1 BIRT", "+2 PLAC Serra", "BIRT BEF 1720", "BIRT ABT 1700", *one_line), person("B", "Lia /Melro/", second, "BIRT 1701", "BIRT 3 MAR 1701", *other_line),
+                person("C", "Gil /Melro/", "M"), family("F", "C", "", "A", "B")))
+            gm.join_people(tree, "@A@", "@B@")
+            lia = tree.people["@A@"]
+            self.assertEqual((list(tree.people), lia.sex, lia.associated, tree.families["@F@"].children), (["@A@", "@C@"], "F", True, ["@A@"]))
+            self.assertEqual([event.date.raw if event.date else "" for event in lia.events], ["3 MAR 1701", "ABT 1700", "1701", "BEF 1720", ""], "the most exact date comes first")
+
+    def test_the_joined_record_is_a_child_by_birth_when_one_of_the_two_was(self) -> None:
+        """Some programs say "adopted" on the card of the child, and some on the card of the family."""
+        for where in ("child", "family", "both"):
+            for first, second in (("birth", "birth"), ("adopted", "birth"), ("birth", "adopted"), ("adopted", "adopted"), ("", "adopted"), ("", "birth"), ("", "")):
+                with self.subTest(where=where, first=first, second=second):
+                    links = {pid: link for pid, link in (("A", first), ("B", second)) if link}
+                    said = {pid: "child" if where == "child" or where == "both" and pid == "A" else "family" for pid in links}
+                    people = [person(pid, "Lia /Melro/", "F", *(["+1 FAMC @F@", f"+2 PEDI {links[pid]}"] if said.get(pid) == "child" else [])) for pid in "AB"]
+                    rows = [row for pid, link in links.items() if said[pid] == "family" for row in (f"1 CHIL @{pid}@", f"2 _FREL {link}")]
+                    rows += ["1 CHIL @E@", "2 _FREL adopted"]
+                    tree = gm.parse_tree(gedcom(*people, person("C", "Gil /Melro/", "M"), person("E", "Eva /Melro/", "F", "+1 FAMC @F@"), family("F", "C", "", extra=tuple(rows)), family("G", "C", "")))
+                    gm.join_people(tree, "@A@", "@B@")
+                    self.assertEqual([child for child in tree.families["@F@"].children if child != "@E@"], ["@A@"] if links else [])
+                    self.assertEqual(tree.natural_children(tree.families["@F@"]), ["@A@"] if "birth" in links.values() else [])
+                    self.assertEqual(tree.families["@G@"].special_children, set())
 
 
 class NamedRelativeTests(unittest.TestCase):
@@ -1751,6 +1893,19 @@ class NamedRelativeTests(unittest.TestCase):
             self.assertNotRegex(message, "Lia|Graça")
             hidden += "these words may name somebody who is living" in message
         self.assertGreater(hidden, 20)
+
+    def test_a_short_word_before_a_full_stop_may_be_a_short_form(self) -> None:
+        for word, short in (("Ant.", True), ("Franc.co", True), ("Mael", True), ("Manel", False), ("Migues", False), ("Ventoinha", False)):
+            self.assertEqual(gm.is_short_form(word), short, word)
+        self.assertEqual(nr.statements("Son of Bal. Cotovia. Gil came too")[0].names, (("parent", "Bal. Cotovia"),))  # no table knows "Bal."
+        self.assertEqual(nr.statements("Son of Balt. Gil Cotovia came too")[0].names, (("parent", "Balt"),))
+        self.assertEqual(nr.statements("The act names Rosa Cotovia Ant., daughter of Gil Melro")[0].subject, "Rosa Cotovia Ant")
+
+    def test_a_quotation_begins_a_few_words_before_the_phrase(self) -> None:
+        quote = nr.statements("An act of the year 1730, on the left page, names Rosa, daughter of Gil Melro and Zita. She had two brothers")[0].quote
+        self.assertEqual((quote, quote.whole[:10]), ("on the left page, names Rosa, daughter of Gil Melro and Zita.", "An act of "))
+        self.assertIn("two brothers", quote.whole)
+        self.assertEqual(nr.statements("Rosa, daughter of Gil Melro and Zita")[0].quote, "Rosa, daughter of Gil Melro and Zita")
 
     def test_the_subject_is_the_name_before_the_phrase(self) -> None:
         statement = nr.statements("Baptism of Rosa, daughter of Baltasar Cotovia and Úrsula")[0]
@@ -2179,6 +2334,8 @@ class PrivacyTests(unittest.TestCase):
             report = check(person("H", "Rui /Cotovia/", "M", *husband), person("W", "Graça /Melro/", "F", "BIRT 1710", "DEAT 1790"), family("F", "H", "W", wedding=words))
             with self.subTest(husband):
                 self.assertEqual(report["dates_not_understood"], ["@F@: (hidden)" if hidden else f"@F@: {words}"])
+        self.assertIn("! 1 date could not be read, and nothing was compared with it: @F@: on the 4th", tc.format_report(report, 5))
+        self.assertIn("! 2 dates could not be read, and nothing was compared with them: ", tc.format_report(check(person("A", "Gil /Melro/", "M", "BIRT in the spring", "DEAT on a Monday")), 5))
 
     def test_many_birthdays_on_one_day_hide_a_living_one(self) -> None:
         days = CopiedBirthdayTests.DAYS
@@ -2434,6 +2591,9 @@ class RunnerTests(unittest.TestCase):
         self.assertRegex(text, r"Weight: In one real tree \d+ of \d+ of these were later corrected\.")
         clean = household(person("A", "Tomé /Ventoinha/", "M", "BIRT 1 JUN 1726", "DEAT 1790"))
         self.assertIn("No finding is no proof", tc.format_report(clean, 10))
+        self.assertIn("1 pair of records, one of them about somebody who may be living, has something", tc.pairs_to_compare(1))
+        self.assertIn("See it alone", tc.pairs_to_compare(1))
+        self.assertIn("2 pairs of records, one of them about somebody who may be living, have something", tc.pairs_to_compare(2))
         report = json.loads(self.run_cli("--json")[1])
         self.assertIn("not which side is wrong", report["meaning"])
         self.assertIn("no proof", report["limits"])

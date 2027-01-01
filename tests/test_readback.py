@@ -227,7 +227,10 @@ class ReadbackTests(unittest.TestCase):
             text = self.run_it(tree, export, options=options)[1]
             self.assertNotRegex(text, "Quiteria|Rouxinol")
             self.assertIn("Zita Melra", text)
-        self.assertEqual([(row["id"], row["export"]) for row in self.report(tree, export)["differences"]["name"]], [("@P2@", "(name not shown)")])
+        name = "1 NAME Zita /Melra/", "1 NAME Zita /Melra/ aunt of Quiteria Rouxinol"
+        for file, back in ((tree, export), (FILE, export), (tree, FILE.replace(*name))):  # both know the living one, or only the website does, or only the file
+            self.assertEqual([(row["id"], row["export"]) for row in self.report(file, back)["differences"]["name"]], [("@P2@", "(name not shown)")])
+        self.assertEqual([row["export"] for row in self.report(FILE, FILE.replace(*name))["differences"]["name"]], ["Zita Melra aunt of Quiteria Rouxinol"], "nobody of this name is known as living")
 
     def test_somebody_whom_only_the_export_shows_as_born_recently_is_not_printed(self) -> None:
         tree = FILE.replace("0 @F1@ FAM", LIVING.replace("1 BIRT\n2 DATE 7 JUL 1988\n", "1 DEAT Y\n") + "0 @F1@ FAM")

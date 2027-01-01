@@ -658,6 +658,39 @@ class LinkTests(GateCase):
         line += [family("F1", "A", "", "C"), family("F2", "C", "", "D"), family("F3", "D", "", "E"), family("F4", "E", "", "B")]
         self.says(self.joined("STOP", man("A"), man("B"), *line), "As one person: ", "own ancestor")
         self.joined("GO", man("A", "BIRT 31 OCT 1700"), man("B"), wife, child("Rosa", "BIRT 1730"), his)
+        # @A@ is no child of @B@, so nobody asks in which marriage he was born
+        mother = person("W", "Zita /Melro/", "F", "BIRT 1705", "DEAT 1770")
+        self.assertEqual(self.joined("GO", man("A", "BIRT 1700"), man("B"), mother, child("Rosa", "BIRT 1730", "DEAT 1790"), his)["reasons"], [])
+
+    def test_an_old_fault_of_one_record_is_not_blamed_on_the_link(self) -> None:
+        for facts in ((), ("DEAT 1770",)):  # without any date @A@ may be living, and then the finding hides its dates
+            with self.subTest(facts):
+                result = self.joined("GO", person("A", "Tomé /Papoila/", "M", *facts), person("B", "Tomé /Papoila/", "M", "BIRT 3 MAY 1700", "BAPM 1 MAY 1700"))
+                self.assertNotIn("As one person", str(result["reasons"]))
+
+    def test_two_wives_are_two_people_also_with_one_first_name(self) -> None:
+        """Two records of one wife have one name. Two wives with other surnames and other parents are two weddings of one man within a week."""
+        records = [record for n, surname, father, day in (("A", "Melro", "Ivo", "3 MAY 1725"), ("B", "Cotovia", "Gil", "10 MAY 1725")) for record in (
+            person(n, "Tomé /Papoila/", "M"), person(f"W{n}", f"Zita /{surname}/", "F", "+1 DEAT Y"), person(f"P{n}", f"{father} /{surname}/", "M"),
+            family(f"G{n}", f"P{n}", "", f"W{n}"), family(f"F{n}", n, f"W{n}", wedding=day))]
+        result = self.joined("ASK", *records)
+        self.says(result, "As one person: @A@ Tomé Papoila married @WA@ Zita Melro on 3 MAY 1725 and @WB@ Zita Cotovia only 7 days later, and no death stands between the two.")
+        self.assertNotIn("stand in one family", str(result["reasons"]))
+
+    def test_father_and_son_of_one_name_are_not_one_person_entered_twice(self) -> None:
+        records = (
+            person("F", "Rui /Papoila/", "M", "DEAT 1750"), person("A", "Tomé /Papoila/", "M", "BIRT 1700", "DEAT 3 MAY 1740"), family("F0", "F", "", "A"),
+            person("B", "Tomé /Papoila/", "M"), person("C", "Tomé /Papoila/", "M", "BIRT 1725", "DEAT 3 MAY 1740"), family("F1", "B", "", "C"))
+        proof = "parents=named in the wedding of 1750, f. 9", "spouse=named in the burial of 1780, f. 3"
+        result = self.link("ASK", *proof, person=["@A@", "@B@"], relation="same-as", gedcom=self.tree(*records), namesakes="@C@ is the son, born in 1725")
+        self.says(result, "As one person: ", "3 MAY 1740")
+        self.assertNotIn("stand in one family", str(result["reasons"]))
+
+    def test_only_one_of_two_records_has_a_father(self) -> None:
+        for child in "AB":
+            with self.subTest(child):
+                result = self.joined("GO", person("F", "Rui /Papoila/", "M", "DEAT 1750"), person("A", "Tomé /Papoila/", "M", "DEAT 1790"), person("B", "Tomé /Papoila/", "M", "DEAT 1790"), family("F0", "F", "", child))
+                self.assertEqual(result["reasons"], [])
 
     def test_the_wife_and_the_child_can_stand_twice_as_well(self) -> None:
         records = [record for n, day in (("A", "BIRT 3 MAY 1730"), ("B", "BAPM 12 MAY 1730")) for record in (
@@ -694,6 +727,21 @@ class LinkTests(GateCase):
         why = "@F1@: The mother @W@ Zita Melro (died 1735) was dead at the birth of the only child: @C@ Rosa Papoila (born 3 MAY 1740)"
         self.says(link("ASK"), f"This child does not fit the only marriage that @H@ Tomé Papoila has in this tree: {why}. Was there another marriage, or is this the wrong parent?")
         self.says(link("GO", family("F2", "H", "V", wedding="8 JAN 1737")), f"This child cannot belong to this marriage of @H@ Tomé Papoila: {why}.")
+
+    def test_when_a_child_is_tried_in_a_marriage(self) -> None:
+        def link(expected: str, born: str, *mother: str) -> str:
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F", f"BIRT {born}"), person("H", "Tomé /Papoila/", "M", "BIRT 1700"), person("W", "Zita /Melro/", "F", *mother), family("F1", "H", "W", wedding="4 MAY 1725"))
+            return "; ".join(reason["text"] for reason in self.link(expected, self.ACT, self.PARENTS, person=["@C@", "@H@"], gedcom=tree)["reasons"])
+
+        marriage = "This child does not fit the only marriage"
+        impossible = link("STOP", "1698", "DEAT 1735")  # the father is too young, so no marriage of his matters
+        self.assertIn("With this link: ", impossible)
+        self.assertNotIn(marriage, impossible)
+        old = link("ASK", "1773", "DEAT 1735")  # a father of 73 is rare, and the wife was dead by then
+        self.assertIn("With this link: ", old)
+        self.assertIn(marriage, old)
+        self.assertEqual(link("GO", "1742", "BIRT 1690", "DEAT 1780"), "")  # a mother of 51 is rare, and no error
 
     def test_a_child_who_died_as_a_father(self) -> None:
         """Without a birth date, the death of somebody with children still says something."""
@@ -1401,6 +1449,13 @@ class PublishTests(GateCase):
                 result = self.publish("ASK", copy.replace(b"1 BIRT", f"1 NOTE {harmless}\n1 BIRT".encode(), 1), made_from=private)
                 self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["perhaps_names_of_living_people"]), ({}, {}))
 
+    def test_a_tree_is_a_tree_under_any_file_name(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        tree = whole(*self.PEOPLE, self.SOURCE, self.LIA)
+        as_tree, as_text = (self.publish("STOP", tree, name, made_from=private) for name in ("public.ged", "public.txt"))
+        self.assertEqual([reason["text"].replace("public.ged", "public.txt") for reason in as_tree["reasons"]], [reason["text"] for reason in as_text["reasons"]])
+        self.says(self.publish("STOP", b"The mill stood here.", "public.ged", made_from=private), "public.ged")
+
     def test_words_that_may_name_somebody_living_go_to_a_person(self) -> None:
         private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
         for note in ("The act of 1841 names Lia Ventoinha.", "Lia, Ventoinha", "Photo: Lia Graça, Porto", "The parish of Santa Lia Ventoinha"):
@@ -1413,7 +1468,7 @@ class PublishTests(GateCase):
     def test_words_that_hardly_name_somebody_living_are_told_apart(self) -> None:
         """Two things speak against it. Silence would be wrong, and so would the same weight as for the others."""
         private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
-        for note in ("The act of 1841 names Lia, Ventoinha.", "In 1841 the parish of Santa Lia Ventoinha"):
+        for note in ("The act of 1841 names Lia, Ventoinha.", "In 1841 the parish of Santa Lia Ventoinha", "In 1841 the parish of Santa Lia, Ventoinha"):
             with self.subTest(note=note):
                 result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
                 self.says(result, "Here the words hardly mean somebody who is living, because two things speak against it, such as an old year and a loose form: @L@ (@A@ NOTE).")
@@ -1427,6 +1482,8 @@ class PublishTests(GateCase):
             ((self.LIA, nobody), "STOP", "1 person who may be living has no first name and surname in"), ((nobody,), "ASK", "so nothing was looked for: @N@."),
             ((self.LIA, person("P", "/Ventoinha/", "F", "BIRT 1985"), person("Q", "Zita", "F", "BIRT 1986")), "STOP", "2 people who may be living have no first name and surname in"),
             ((self.LIA,), "STOP", ""),
+            ([nobody.replace("@N@", f"@N{n}@") for n in range(1, 7)], "ASK", "so nothing was looked for: @N1@, @N2@, @N3@, @N4@, @N5@, @N6@."),
+            ([nobody.replace("@N@", f"@N{n}@") for n in range(1, 9)], "ASK", "so nothing was looked for: @N1@, @N2@, @N3@, @N4@, @N5@, @N6@ and 2 more."),
         ):
             result = self.publish(answer, page, name, made_from=str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, *people))))
             self.says(result, text)

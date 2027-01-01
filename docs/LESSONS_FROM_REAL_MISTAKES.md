@@ -200,6 +200,9 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **Called right, and never compared.** On a small website we had compared births, deaths, parents and places, and we called it right. Nobody had written down that weddings were left out. Of 80 weddings nine were wrong, inexact or missing, one of them by a year.
 *Check:* keep a table with one row for each website and one column for each kind of fact. Write "not compared" where it is true.
 
+**No right date, so the wrong one stayed.** Our own tree had given up 24 births, baptisms and deaths and seven weddings. They were impossible, or they belonged to somebody else. On one website they still stood, because nobody knew the right dates and we had nothing to write in their place.
+*Check:* an empty field is a correction too. Take the wrong date off every website, and the place that came with it.
+
 **A baptism as a birthday.** On the website with more than a thousand corrections 44 birthdays were still wrong, and 29 of them were the day of the baptism. Then we counted in our own tree. 182 people had birth and baptism on one day. Only seven children were baptized the day after birth, and about 1,800 later. Our check had listed the 182 all along, but it called them only "advice", so nobody went through the list.
 *Check:* `archivist tree-check your-tree.ged --only birth-is-baptism`. It now looks at the whole tree before it decides how serious the list is. Then open the acts, because some children really were baptized at once. `archivist readback` marks such birthdays on a website.
 
@@ -244,7 +247,7 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **The form was clear to the people who wrote it.** Small models filled in our new table for an invented page. They told the people of one name apart. But one of them wrote the husband into the column for the date, and the program hid most names, because a line without a date can be about somebody living. Another one left out the parents of a new child, so nobody could have said where it belongs. And most of them took a burial for certain that doesn't name the mother. We improved the form and the program after each round.
 *Check:* let a small model try a new form or command on an invented case. Ask it what it had to guess.
 
-**Good advice hid eight of nine mistakes.** A new check told people to write "born before 6 June 1730" when they had only the baptism of 5 June. That is right. But such a birth has no beginning, and the other checks left it out. In nine invented families with a plain mistake, eight mistakes were no longer found after somebody had followed the advice. The same check could also have printed the wedding date of a living couple. An agent that hadn't written it found both, and 23 more faults. We repaired them all. It looked again and found 15 others, and the third time 17. Now the program writes its advice into a copy of the tree and runs the other checks there before it says anything.
+**Good advice hid eight of nine mistakes.** A new check told people to write "born before 6 June 1730" when they had only the baptism of 5 June. That is right. But such a birth has no beginning, and the other checks left it out. In nine invented families with a plain mistake, eight mistakes were no longer found after somebody had followed the advice. The same check could also have printed the wedding date of a living couple. An agent that hadn't written it found both, and 23 more faults. We repaired them all. Three more reviews found 15, 17 and 30 others. Now the program writes its advice into a copy of the tree and runs the other checks there before it says anything.
 *Check:* do what a check advises, and run all the others again. What they found before must still be there.
 
 **A rule that fits your own tree may accuse others.** We counted birthdays that are copies of the baptism, and made a rule from the numbers of our tree. Then we tried it on invented trees without a single copy. It accused 18 of 100, most of them from places where children were baptized at once. The rule that we use now accuses two of 100 when most families waited as ours did. Where many weak children were baptized at once and hardly any on the next day, it still accuses most trees. So it only asks, and the act decides.
@@ -256,17 +259,29 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **One wrong link made a living woman dead.** To break our check, an agent built a small tree. A woman in it had married in 1970. She had no birth date, and by mistake her mother was born in 1700. So the program took her for long dead, and the check before publishing let her name through.
 *Check:* when dates contradict each other, a recent one counts more than an old one. Nobody is dead because of one relative or one old date, if anything shows that person alive in the last 110 years.
 
-**A few good examples proved nothing.** We repaired that rule, and it passed every example that we had. Then we invented thousands of families, put one mistake into each, and counted. Of about 74,000 living people the repaired rule still took 1,541 for dead. The new one takes five, and each of the five has a wrong date that fits everything else.
-*Check:* judge a rule that protects somebody by many invented cases, and count what it misses. Say what it can't see.
+**A few good examples proved nothing.** We repaired that rule, and it passed every example that we had. Then we invented thousands of families, put one mistake into each, and counted. Of about 74,000 living people the repaired rule still took 1,541 for dead, and the next one only five. Then another agent thought of two more kinds of mistakes, such as somebody living who was linked into an old family of the same name. With these two the rule took 873 of 21,000 living people for dead. It was rebuilt once more, and now it misses seven of 95,000.
+*Check:* judge a rule that protects somebody by many invented cases, and count what it misses. Let somebody else choose the mistakes, because you invent only those that you have thought of.
 
 **The name was there, in another form.** We searched our texts for the names of living people as the tree writes them. But texts write *Ventoinha, Lia*, *Lia M. Ventoinha* or `lia-ventoinha.html`. When we searched for these forms too, we found a real relative in our own test data, before it went out. A search for first names alone would have stopped at every old text.
 *Check:* `archivist before publish --made-from your-tree.ged`, also for your guides, web pages and examples.
+
+**The warning repeated the secret.** Our check before publishing looked for telephone numbers, e-mail addresses and names of living people. When it found one, it printed it, so that the reader could find the place. But such an answer gets copied into reports and chats. And when an AI model runs the check, the answer goes to the company behind the model. So the warning itself spread the secret.
+*Check:* an answer names the record and the line, never the value. Search the answers of your own tools for what they have to hide.
+
+**Nothing was found, because nothing was read.** The same check went through a page in an old encoding, a PDF and a tree without people, and found no living person in any of them. It hadn't been able to read them, and didn't say so.
+*Check:* before you believe a "nothing found", put one name into the file that the program must find.
 
 **The gap hid the mistake.** A man who "died in 1994" had a son born in 1703. A woman born in 1847 had a grandson born in 1868. Our checks were silent about both. A birth date was missing each time, so nothing was compared. We found 19 such places in one tree. It is the same with couples: he had died before she was born, and no test said a word, because the day of the wedding was missing.
 *Check:* when somebody has no date, compare the people on both sides. A missing date is no reason to skip a family.
 
 **Each check believed that another one had looked.** We wrote a second calculation that shares no code with our checks. It works out whether the dates of an invented family can be right at all. In 8,000 families they couldn't, and 34 of these got no warning. In one, a mother was born "about 1571", baptized in 1575, and had a child in 1585. One test went by the vague birth and was content. The other one left the pair out, because comparing mothers and children was the work of the first.
 *Check:* let a second calculation judge the same cases. It must not use the code or the examples of the first.
+
+**Two people fitted, and their families didn't.** Before two records are joined, our program compared the two: name, sex, birth, death. Of 635 invented pairs that can't be one person it let 158 through. After such a join a woman had married at the age of two, and a man was younger than his own child. Nobody had looked at the families. Now the program makes the change in a copy, runs the tests on it and tells what is new. It stops all 635.
+*Check:* try a change in a copy before you make it. Run every check before and after, and read only what is new.
+
+**A stricter check stops right things too.** The first version of that trial also stopped records that were surely one person, because a wife or a child stood in the tree twice as well. We noticed it only because we had tried it on pairs from our real tree. Then we took true links out of 4,000 invented families and asked for them again. None of the 5,536 may be stopped.
+*Check:* when you make a check stricter, count what it stops wrongly, not only what it finds.
 
 **The example was wrong, not the program.** To see whether a check accuses anybody without reason, a helper invented families that were meant to be right. The check accused some. In these a man had married a woman who was born after his death. The helper's program had never compared couples.
 *Check:* when a check accuses an example that should be right, look at the example first.

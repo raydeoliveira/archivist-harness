@@ -41,6 +41,7 @@ class DoubtTests(unittest.TestCase):
     def test_the_sentence_with_the_doubt_is_shown(self) -> None:
         text = "Baptism of 3 May 1700, f. 24v. Godfather was the miller. The mother is uncertain; the priest left a gap."
         self.assertEqual(doubts.doubt_in(text), "The mother is uncertain; the priest left a gap.")
+        self.assertEqual(doubts.doubt_in("He was a miller. The father is disputed. Read the act. Ask for a better picture."), "The father is disputed. Read the act. Ask for a better picture.")
         long = doubts.doubt_in("word " * 80 + "the father is disputed " + "word " * 80)
         self.assertIn("the father is disputed", long)
         self.assertLessEqual(len(long), doubts.WIDTH + 1)

@@ -17,7 +17,7 @@ Use this skill when you look for ancestors, read an old church book, compare two
 6. A name and a date never join two people. You need two more facts, such as husband or wife, both parents, or the hamlet.
 7. Another tree, a website's suggestion and another AI's answer are hints, not proof.
 8. Write proposals. Change a tree only when asked, one thing at a time, and keep the old value. Check the new version with `archivist before write` first.
-9. Living people stay out of everything public. No death on record and born less than 110 years ago means living.
+9. Living people stay out of everything public. No death on record and born less than 110 years ago means living. If you find such data, say where it stands, and don't repeat it in your answer.
 10. Say what you did not check. Never publish, send, pay, merge or delete without a clear yes for exactly that.
 
 ## Steps

@@ -26,13 +26,15 @@ A note says "told by Lia Ventoinha", and Lia is living. Nobody sees it when only
 archivist before publish --file page.html --to my-website.com --made-from your-tree.ged
 ```
 
-It knows a name in many forms: *Lia Ventoinha*, *Ventoinha, Lia*, *Lia M. Ventoinha*, *LIA VENTOINHA*, `lia-ventoinha.html`, a row of a table, a married name or nickname from your tree, and Chinese names in characters. The answer shows record numbers and lines, never the name.
+It knows a name in many forms: *Lia Ventoinha*, *Ventoinha, Lia*, *Lia M. Ventoinha*, *LIA VENTOINHA*, `lia-ventoinha.html`, a row of a table, a first name in the list below *Ventoinha family*, a married name or nickname from your tree, and Chinese names in characters. The answer shows record numbers and lines, never the name. It doesn't repeat an e-mail address or a telephone number either, because answers get copied into chats and reports.
 
 - **It is sure, and stops.** Take the name out, or find a record of the death. Is it somebody else, or your own name that may be public? Then a person adds the words to `allowed_patterns` in `living_shield_patterns.json` in the vault. Our own web address holds the owner's surname and stood in every note, so we had to allow it once.
-- **It isn't sure, and asks.** The words may also mean somebody of long ago: the sentence speaks of 1720, only one of two surnames fits, or there is another first name in front.
-- **It says nothing when somebody dead has the same name.** In our tree that is so for 427 of 1,031 people who may be living. The answer gives you this number.
+- **It isn't sure, and asks.** The words may also mean somebody of long ago: the sentence speaks of 1720, only one of two surnames fits, or there is another first name in front. When two such things speak against your relative, the place goes into a second list. A parish, for example, can be called after a saint with the first name of your cousin.
+- **It says nothing when somebody dead has the same name.** In our tree that is so for 427 of 1,031 people who may be living. Another 124 have no first name or no surname there, so there was nothing to look for. The answer gives you both numbers.
 
-It can't find a first name alone, an initial in place of a name (*L. Ventoinha*, *Lia V.*), a nickname that your tree doesn't have, a misspelled name, a name in a picture, or a person who isn't in your tree. A person has to look for those.
+It can't find a first name alone, an initial in place of a name (*L. Ventoinha*, *Lia V.*), a nickname that your tree doesn't have, a misspelled name, letters with gaps between them, or a person who isn't in your tree. A person has to look for those.
+
+It can't look into every file either, and it says so. A picture, a PDF or a Word file needs your eyes. In a text that isn't UTF-8 a name with accents can be broken, so save it again and repeat the check. The same goes for your own tree: when it has faults that can hide people, the check asks you to look at them first.
 
 ## What each site does with your file
 
@@ -79,6 +81,8 @@ Rosa Papoila stands for the person from whom you go up, as your own file writes 
 - **Compare every kind of fact on every site.** On a small site with 180 people we had compared births, deaths, parents and places, and called it right. Nobody had written down that weddings were left out. Of its 80 weddings nine were wrong, inexact or missing. So keep a table like the one below.
 - **Look for the usual mistake first.** On MyHeritage we had corrected more than a thousand values, and 44 birthdays were still wrong, most of them in side lines. 29 of the 44 were the day of the baptism.
 - **Decide again about old exceptions.** We had left some dates alone because they were "only less exact". Later we found the exact day, and nobody looked at them again.
+- **A date that you gave up.** You took a wrong date out of your own tree, and the field is empty now. An empty field has nothing to compare, so most comparisons pass it by. `archivist readback` lists such a date as "only in the export". Take it off the website too, with the place that came with it. If you had worked out "born before 1763" from a wrong wedding of 1763, correct that as well.
+- **"Nothing changed in the direct line."** A helper told us so after it had corrected 51 dates in our tree. We compared the old and the new version anyway, and six facts of direct ancestors were new or different. So compare the two versions of your own tree, `archivist readback old.ged new.ged --root PERSON`, and you know what to change online.
 - **The website can be right.** Look at the record behind your own date before you change anything online.
 - **"Somebody changed our tree."** Before you say so, open the site's page of recent changes. It names the account and the day. We wrote that somebody else had added 108 people. 98 of them came from a relative's own account and ten from an AI helper of ours.
 

@@ -161,8 +161,8 @@ def _from_labels(text: str) -> list[Statement]:
         else:
             pairs = ((role, names[0]),) if names else ()
         if pairs:
-            relation = "spouse" if role == "spouse" else "parents"
-            out.append(Statement(relation, "", "", "", pairs, " ".join(m[0].split())[:120]))
+            relation, line = "spouse" if role == "spouse" else "parents", " ".join(m[0].split())
+            out.append(Statement(relation, "", "", "", pairs, hio.Excerpt(line[:120], line[:200])))
     return out
 
 

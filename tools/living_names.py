@@ -132,6 +132,7 @@ _SPACE, _SOFT, _AMPERSAND, _COMMA, _LINE, _TABLE, _BORDER, _COLON, _STOP = range
 _OPENERS = {"(": ")", "[": "]", "\"": "\"", "“": "”", "„": "“", "«": "»", "'": "'", "‘": "’"}
 _LONGEST_ASIDE = 42
 _IGNORED = re.compile(r"[\s\"'“”„‘’«»()\[\]*#~^`´]+")
+_BULLET = re.compile(r"(?<=\n)[ \t>]*(?:[-–—•·+]|\d{1,3}[.)])[ \t]+$")  # in front of each name of a list
 _FOOTNOTE = re.compile(r"^\d{1,3}(?!\d)|[(\[]\s*\d{1,4}\s*[)\]]")
 _SOFT_SIGNS = re.compile(r"[_\-/@.+]+(?:\d{1,4}[_\-/@.+]+)*")  # lia-ventoinha, lia_2_ventoinha
 _TABLE_SIGN = re.compile(r"[\t|\x1f]|[,;](?=[^\s,;]|$)|[\"']\s*,\s*[\"']")
@@ -146,13 +147,15 @@ def _gap(between: str, short: bool) -> int:
             return _SOFT if between == "." else _STOP
         between = between[1:]
     between = _FOOTNOTE.sub("", between)
+    if bullet := _BULLET.search(between):
+        between = between[:bullet.start()]
     lines = 2 if _BLOCK in between else between.count("\n") + between.count(_BREAK)
     if (sign := _TABLE_SIGN.search(between)) and _TABLE_FILL.fullmatch(between) and (not lines or lines == 1 and len(sign[0]) > 1):
         return _TABLE
     rest = _IGNORED.sub("", between).replace(_CELL, "")
-    if rest == ":" and between[-1].isspace() and lines < 2:
+    if rest == ":" and between[-1].isspace() and lines < 3:
         return _COLON
-    if rest == "},{" or lines == 1 and set(rest) == {"|"}:  # the next part of some data, the next row of a table
+    if rest == "},{" or lines == 1 and set(rest) == {"|"} or bullet and not rest:  # the next part of some data, the next row of a table
         return _BORDER
     if lines:
         return _COMMA if rest == "," and lines == 1 else _STOP if rest else _LINE if lines == 1 else _BORDER
@@ -500,10 +503,12 @@ class LivingNames:
             start, _, word = words[j]
             hit = word.fold in surnames
             if gap in (_TABLE, _BORDER):
-                if others or little or named or listed or linked:
+                if others or little or named:
                     return
                 if hit:
-                    yield j, int(gap == _BORDER or cells > 0), False
+                    yield j, int(gap == _BORDER or cells > 0 or listed or linked), listed or linked
+                    return
+                if listed or linked:
                     return
                 if gap == _BORDER or cells == 2 or (j := self._other_cell(text, words, j, 1)) < 0:
                     return
@@ -598,12 +603,15 @@ class LivingNames:
             yield j, int(another or not (words[j][2].shouted and not words[i][2].shouted)), False
 
     def _in_a_list(self, text: str, words: _Words, i: int, surnames: Collection[str]) -> Iterator[tuple[int, int, bool]]:
-        """"Família Ventoinha: Lia, Gil", "the Ventoinha children: Lia and Gil", or a heading with first names in the lines below it."""
+        """"Família Ventoinha: Lia, Gil", "the Ventoinha children: Lia and Gil", a heading with first names in the lines below it, or several first names in the next cell."""
         for j in range(i, max(i - 24, 0), -1):
             gap, before = self._before(text, words, j), words[j - 1][2]
-            if gap in (_COLON, _LINE, _BORDER) and before.kind == "":
-                at = j - 2 if before.fold in _FAMILY and j > 1 and self._before(text, words, j - 1) == _SPACE else j - 1
-                if words[at][2].fold in surnames and (gap == _COLON or at == 0 or self._before(text, words, at) not in (_SPACE, _SOFT, _COMMA, _AMPERSAND, _TABLE)):
+            if gap in (_COLON, _LINE, _BORDER, _TABLE) and before.kind == "":
+                family = before.fold in _FAMILY and j > 1 and self._before(text, words, j - 1) == _SPACE
+                start = at = j - 2 if family else j - 1
+                while start and at - start < 2 and self._before(text, words, start) == _SPACE and (family or start < at or words[start - 1][2].fold in _FAMILY):
+                    start -= 1  # A família Ventoinha, The Ventoinha family
+                if words[at][2].fold in surnames and (gap == _COLON or start == 0 or self._before(text, words, start) not in (_SPACE, _SOFT, _COMMA, _AMPERSAND, _TABLE)):
                     yield at, 1, True
                 return
             if gap in (_COLON, _TABLE, _STOP) or before.kind not in ("given", "and", "link", "initial"):

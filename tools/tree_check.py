@@ -71,7 +71,7 @@ def run_tests(facts: tr.Facts, names: Iterable[str], *, every_comparison: bool =
     found = [tr.for_a_report(facts, finding) for run in functions for finding in run(facts)]
     compared = {tuple(finding.people): finding for finding in found if finding.test == tr.COMPARE}  # one line for each pair: two would say how much is equal
     chosen = [finding for finding in found if finding.test in wanted and finding.test != tr.COMPARE]
-    return [_without_private_dates(facts, finding) for finding in (*chosen, *(compared.values() if tr.COMPARE in wanted else ()))]
+    return [without_private_dates(facts, finding) for finding in (*chosen, *(compared.values() if tr.COMPARE in wanted else ()))]
 
 
 def pairs_to_compare(number: int) -> str:
@@ -80,7 +80,7 @@ def pairs_to_compare(number: int) -> str:
             f"Beside other lines that would give the person away. See {'it' if number == 1 else 'them'} alone: archivist tree-check FILE --only {tr.COMPARE}")
 
 
-def _without_private_dates(facts: tr.Facts, finding: tr.Finding) -> tr.Finding:
+def without_private_dates(facts: tr.Facts, finding: tr.Finding) -> tr.Finding:
     """The key of a finding is made from its dates, and its score from ages.
 
     Somebody could try every day until the key fits, so the dates of people who may be living stay out of both.

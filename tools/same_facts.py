@@ -94,6 +94,7 @@ def full_dates(text: str) -> Iterator[tuple[int, int, set[tuple[int, int, int]]]
 
 _HEADING = re.compile(r"[ \t]*#")
 _BLOCK = re.compile(r"</?(?:p|div|br|hr|h\d|li|ul|ol|dl|dt|dd|table|tr|td|th|section|article|title|figcaption|blockquote)\b[^>]*>", re.IGNORECASE)
+_TAG = re.compile(r"<[^>]+>")
 _NAME = re.compile(r"[^\W\d_]+(?:[.'’][^\W\d_]+)*")
 _JOINS = {"de", "da", "do", "das", "dos", "del", "della", "di", "von", "van", "la", "le"}  # Rosa da Silva is one name
 # Words that begin a sentence, titles, days and peoples: written with a capital letter, but no names.
@@ -368,9 +369,13 @@ def plain_text(path: Path) -> str:
         raise ValueError(f"{NOTHING} {path} is no plain text. Save its text in a text file and give that file.") from None
     if path.suffix.lower() in {".html", ".htm"}:
         text = hio.without_hidden_parts(text, lambda part: "\n" * part.count("\n"))
-        text = _BLOCK.sub(lambda m: " | " + "\n" * m[0].count("\n"), text)
-        text = html.unescape(re.sub(r"<[^>]+>", lambda m: " " + "\n" * m[0].count("\n"), text))
+        text = html.unescape(_without_tags(_TAG, " ", _without_tags(_BLOCK, " | ", text)))
     return text
+
+
+def _without_tags(tags: re.Pattern[str], put: str, text: str) -> str:
+    end = text.rfind(">") + 1  # no tag ends behind it, and on a broken page the search from every "<" to the end would take minutes
+    return tags.sub(lambda m: put + "\n" * m[0].count("\n"), text[:end]) + text[end:]
 
 
 def format_result(report: dict[str, Any], old: Path, new: Path) -> str:

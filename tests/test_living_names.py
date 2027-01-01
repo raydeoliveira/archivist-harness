@@ -8,8 +8,12 @@ import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import doubts  # noqa: E402
 import gedcom_model as gm  # noqa: E402
+import given_up  # noqa: E402
 import living_names as ln  # noqa: E402
+import named_relatives as nr  # noqa: E402
+import public_copy  # noqa: E402
 import tree_rules as tr  # noqa: E402
 
 HEAD = "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"
@@ -101,6 +105,27 @@ class FormsOfANameTests(unittest.TestCase):
                 self.assertEqual([(hit.person, hit.sure, hit.line) for hit in self.LIA.hits(f"<html>\n<body>\n{page}\n</body>\n</html>")], [("@L@", True, 3)])
         self.alike(PERHAPS, "<h2>Ventoinha</h2><p>Lia, 1977</p>", "<ul><li>Lia</li><li>Ventoinha</li></ul>")
 
+    def test_a_list_of_first_names_below_the_surname(self) -> None:
+        self.alike(
+            PERHAPS, "Família Ventoinha:\nLia, 1977", "Família Ventoinha:\n\nLia, 1977", "Família Ventoinha\nGil, Lia", "A família Ventoinha\n\nLia", "The Ventoinha family\nLia", "Ventoinha family:\n\n- Gil\n- Lia",
+            "Ventoinha family\n1. Gil\n2. Lia", "Ventoinha children:\n  1) Lia\n  2) Gil", "## Ventoinha\n\n* Gil\n* Lia", "The families.\nVentoinha\nGil\nLia", "Ventoinha\nGil\nLia", "<h2>Família Ventoinha</h2><ul><li>Gil</li><li>Lia</li></ul>",
+            "<p>Família Ventoinha:</p><ul><li>Lia</li></ul>", "- Lia\n- Ventoinha",
+        )
+        self.alike(
+            NOTHING, "She married into the Ventoinha family\nLia came later", "Family: Lia, Gil. The mill was in Ventoinha", "The mill of Ventoinha\nLia came later", "Ventoinha family. Lia came later", "Ventoinha:\n\n\nLia", "Ventoinha family:\n- Zita, 1950\n- Lia",
+            "Rui Ventoinha\nLia", "Near Ventoinha Gil and Lia were seen.", "| Rui Ventoinha | Lia |",
+        )
+
+    def test_first_names_and_the_surname_in_two_cells(self) -> None:
+        self.alike(SURE, "| Lia | Ventoinha |", "Ventoinha,Lia", "Ventoinha | Lia, Gil", "\\name{Lia}{Ventoinha}")
+        self.alike(
+            PERHAPS, "| Ventoinha | Gil, Lia |", "Ventoinha,\"Gil, Lia\"", "| Ventoinha | Gil e Lia |", "| Lia, Gil | Ventoinha |", "| Lia and Gil | Ventoinha |", "| Lia | F | Porto | Ventoinha |", "| Ventoinha | F | Porto | Lia |", "| Lia | Rua da Fonte | Ventoinha |", "Ventoinha,Gil,Lia",
+            "| Ventoinha family | Lia |", "| The Ventoinha family | Gil, Lia |",
+        )
+        self.alike(
+            NOTHING, "| Lia | F | Porto | Miller | Ventoinha |", "| Ventoinha | F | Porto | Miller | Lia |", "| Lia | on the left page | Ventoinha |", "| Lia Tordo | Ventoinha |", "| Lia e a mãe | Ventoinha |", "| Lia, Gil | Tordo | Ventoinha |",
+        )
+
     def test_what_is_hidden_in_a_page_ends_where_it_ends(self) -> None:
         self.alike(SURE, "<p>Lia <!-- a\nremark --> Ventoinha</p>", "<p>Lia<script>let a = '<b>';</script> Ventoinha</p>", "<p>x <!-- not closed</p><p>Lia <b>Ventoinha</b></p>", "<script>let a; <p>Lia <b>Ventoinha</b></p>")
         began = time.monotonic()
@@ -128,7 +153,9 @@ class NamesOfTheTreeTests(unittest.TestCase):
             ("Feng Che /Mo/", "", "Photo of Mo Feng Che", PERHAPS), ("Unknown /Ventoinha/", "", "Unknown Ventoinha", NOTHING), ("/Ventoinha/", "", "The Ventoinha mill", NOTHING),
             ("莫风", "", "莫风", SURE), ("莫风", "", "照片属于莫风。", PERHAPS), ("/Mo/ Fengche", "", "Photo of Mo Fengche", PERHAPS), ("/Mo/ Fengche", "", "Photo of Fengche Mo", SURE), ("/Ventoinha/ Lia", "", "Lia Ventoinha", SURE),
             ("\"Lia Ventoinha\"", "", "Lia Ventoinha", SURE), ("(Lia Ventoinha)", "", "Lia Ventoinha", SURE), ("Lia (Ventoinha)", "", "Lia Ventoinha", SURE), ("Unknown Lia /Ventoinha/", "", "Lia Ventoinha", SURE),
-            ("Lia Ventoinha o Velho", "", "Lia Ventoinha", SURE), ("Lia Ventoinha Filho", "", "Lia Ventoinha", SURE),
+            ("Lia Ventoinha o Velho", "", "Lia Ventoinha", SURE), ("Lia Ventoinha Filho", "", "Lia Ventoinha", SURE), ("Gil Velho", "", "Gil Velho told me", SURE), ("Lia \"Lili Graça\" /Ventoinha/", "", "Graça Ventoinha", NOTHING),
+            ("Son /Ventoinha/", "", "Son Ventoinha", PERHAPS), ("Son /Ventoinha/", "2 NICK Son\n", "Son Ventoinha", SURE), ("Lia Graça /Ventoinha/", "2 _MARNM Lia Graça Cotovia\n", "Lia Graça, Porto", PERHAPS),
+            ("莫风", "", "照片属于王小明。", NOTHING), ("莫风车", "", "莫风车, 1712", PERHAPS), ("莫风车", "", "莫风车, 2019", SURE),
         ):
             with self.subTest(name=name, extra=extra, text=text):
                 self.assertEqual(grade(names(name, *DEAD, extra=extra), text), expected)
@@ -138,6 +165,7 @@ class NamesOfTheTreeTests(unittest.TestCase):
             ("2 ROMN Fengche /Mo/", "Fengche Mo", SURE), ("2 FONE Mo Feng Che", "Mo Feng Che", SURE), ("2 TRAN Fengche /Mo/", "Fengche Mo", SURE), ("2 _AKAN Lili", "Lili Ventoinha", SURE), ("2 _AKA Lili Papoila", "Lili Papoila", SURE),
             ("2 _MARN Cotovia", "Lia Cotovia", SURE), ("2 _FORMERNAME Lia /Cotovia/", "Lia Cotovia", SURE), ("2 SURN Cotovia", "Lia Cotovia", SURE), ("2 GIVN Lili", "Lili Ventoinha", SURE), ("1 ALIA Lili", "Lili Ventoinha", SURE),
             ("1 ALIA Lili /Papoila/", "Lili Papoila", SURE), ("1 _MARNM Cotovia", "Lia Cotovia", SURE), ("1 NICK Lili", "Lili Ventoinha", SURE), ("2 GIVN Lia Graça", "Lia Graça, Porto", PERHAPS), ("2 GIVN Lia Graça", "Graça Lia", NOTHING),
+            ("2 SURN Cotovia", "Cotovia Ventoinha", NOTHING), ("1 _AKA Cotovia", "Lia Cotovia", SURE), ("2 _AKA Lili Papoila", "Photo of Papoila Lili", PERHAPS), ("2 _AKA Lili", "Lia Lili", SURE), ("2 NICK Lili", "Lia Lili", NOTHING),
             ("2 NPFX Papoila", "Lia Papoila", NOTHING), ("2 NSFX Papoila", "Lia Papoila", NOTHING), ("2 TYPE Papoila", "Lia Papoila", NOTHING), ("2 NOTE Papoila", "Lia Papoila", NOTHING), ("2 SOUR Papoila", "Lia Papoila", NOTHING),
         ):
             with self.subTest(line=line, text=text):
@@ -174,6 +202,10 @@ class NamesOfTheTreeTests(unittest.TestCase):
     def test_the_surname_of_the_husband_is_a_hint(self) -> None:
         home = names("Lia /Ventoinha/", *DEAD, families="0 @F@ FAM\n1 HUSB @D2@\n1 WIFE @L@\n")
         self.assertEqual([grade(home, text) for text in ("Lia Cotovia", "Lia Papoila", "Rui Cotovia", "Lia Cotovia remembers the house of 1850.")], [PERHAPS, NOTHING, NOTHING, HARDLY])
+        two_surnames = names("Lia /Ventoinha/", "Rui /Cotovia Pisco/", families="0 @F@ FAM\n1 HUSB @D0@\n1 WIFE @L@\n")
+        self.assertEqual([grade(two_surnames, text) for text in ("Lia Pisco", "Lia Cotovia")], [PERHAPS, NOTHING], "a wife takes his last surname")
+        cousin = names("Lia /Cotovia/", *DEAD, families="0 @F@ FAM\n1 HUSB @D2@\n1 WIFE @L@\n")
+        self.assertEqual(grade(cousin, "Lia Cotovia"), SURE, "her own surname counts more than that of her husband")
 
     def test_old_texts_stay_quiet(self) -> None:
         for name, text, expected in (
@@ -197,6 +229,7 @@ class NamesOfTheTreeTests(unittest.TestCase):
             with self.subTest(dead=dead, text=text):
                 home = names("Lia Graça /Ventoinha/", dead, *DEAD)
                 self.assertEqual((grade(home, text), home.shared_with_the_dead), (expected, hidden))
+        self.assertEqual([grade(names("Lia Graça /Ventoinha/", dead), "Lia Graça, Porto") for dead in ("Lia /Papoila/", "Lia Graça /Papoila/", "Lia Maria Graça /Papoila/")], [PERHAPS, NOTHING, NOTHING])
 
     def test_who_has_the_name_of_somebody_living(self) -> None:
         home = names("Lia Maria /Ventoinha/", "Maria Teresa /Ventoinha/", *DEAD)
@@ -207,6 +240,30 @@ class AnswerTests(unittest.TestCase):
     def test_lines_are_the_lines_of_the_file(self) -> None:
         text = "First line\r\nLia Ven-\r\ntoinha\r\n\r\nphoto: lia ventoinha\r\n<p>\r\nLia\r\nVentoinha</p> and Lia Ventoinha\r\n"
         self.assertEqual([(hit.line, hit.sure) for hit in names("Lia /Ventoinha/").hits(text)], [(2, True), (5, False), (7, True), (8, True)])
+        for page, lines in (("<a\nhref=x>Lia Ventoinha</a>", [2]), ("<i>Lia</i> Ventoinha\nLia Ventoinha\n<b>Lia</b> Ventoinha", [1, 2, 3])):  # each view of a page finds some of them
+            self.assertEqual([hit.line for hit in names("Lia /Ventoinha/").hits(page)], lines)
+
+    def test_no_cut_shows_half_a_name(self) -> None:
+        """An answer shows only a part of a long note. Where the cut goes through "Lia Ventoinha", nothing in the part looks like her name."""
+        home = names("Lia /Ventoinha/", *DEAD)
+        cuts = {
+            "a line with a label": lambda text: nr.statements(f"Pai: Gil Melro, {text}")[0].quote,
+            "a doubt": lambda text: doubts.doubt_in(f"Perhaps this is another man. {text}"),
+            "a doubt far behind": lambda text: doubts.doubt_in(f"{text} and perhaps this is another man."),
+            "a date given up": lambda text: given_up.against(f"Born on 3 May 1700, not 4 May 1700, {text}", "BIRT", gm.parse_date("4 MAY 1700"), []),
+            "a date given up far behind": lambda text: given_up.against(f"{text} was born on 3 May 1700, not 4 May 1700", "BIRT", gm.parse_date("4 MAY 1700"), []),
+            "a sentence of a copy": lambda text: public_copy._sentence(f"The son of Gil {text}", re.search("son of", f"The son of Gil {text}")),
+        }
+        for kind, cut in cuts.items():
+            shown = 0
+            for length in range(0, 290, 3):
+                for text in (("so and " * 50)[:length] + " Lia Ventoinha was here", "Lia Ventoinha " + ("so and " * 50)[:length]):
+                    piece = cut(text)
+                    self.assertTrue(piece, kind)
+                    if re.search(r"\bLi?a?\b|\bV|oinha", piece):
+                        shown += 1
+                        self.assertEqual([*home.people(piece.whole)], ["@L@"], (kind, length, piece))
+            self.assertGreater(shown, 20, kind)
 
     def test_accepted_words_cover_the_whole_name(self) -> None:
         home = names("Lia /Ventoinha/", *DEAD)

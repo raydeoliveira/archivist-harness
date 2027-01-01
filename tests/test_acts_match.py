@@ -394,6 +394,20 @@ class PointTests(MatchCase):
         self.assertNotIn("On the same day", other.text)
         self.assertEqual(hint("11 NOV 1722", surname="Dourado").level, am.NOBODY)
 
+    def test_the_nearest_of_several_weddings_is_named_and_never_one_of_the_living(self) -> None:
+        def hint(day: str, *more: str) -> am.Hint:
+            tree = (*self.UNDATED[:2], person("I3", "Ivo /Melro/", "M", "DEAT 1770"), person("I4", "Zita /Cotovia/", "F", "DEAT 1770"), person("I5", "Brites /Gaio/", "F", "DEAT 1722"),
+                    family("F1", "I1", "I2", "I3"), family("F2", "I3", "I4", wedding="11 NOV 1722"), family("F3", "I3", "I5", wedding="1 JUN 1722"), *more)
+            return self.hint(wedding("Ivo Melro", "Luisa Ventoinha", day, father="Bras Melro", mother="Rosa Papoila"), tree=tree)
+
+        self.assertIn("The wedding with @I4@ Zita Cotovia was 11 NOV 1722, and nobody", hint("20 NOV 1722").text)
+        self.assertIn("The wedding with @I5@ Brites Gaio was 1 JUN 1722, and nobody", hint("9 JUN 1722").text)
+        self.assertNotIn("so soon", hint("1722").text, "a year alone is no day")
+        tree = (*self.UNDATED[:2], person("I3", "Ivo /Melro/", "M", "DEAT 1770"), person("I4", "Zita /Cotovia/", "F", "BIRT 1700", "RESI 1990"), family("F1", "I1", "I2", "I3"), family("F2", "I3", "I4", wedding="11 NOV 1722"))
+        text = self.hint(wedding("Ivo Melro", "Luisa Ventoinha", "20 NOV 1722", father="Bras Melro", mother="Rosa Papoila"), tree=tree).text
+        self.assertNotIn("11 NOV", text)
+        self.assertNotIn("Zita", text)
+
     def test_the_same_day_with_another_bride_is_another_wedding(self) -> None:
         """A real error: a man of the tree and a namesake in the next parish, whose parents had the same first names, married on one day."""
         tree = (*self.UNDATED[:2], person("I3", "Ivo /Melro/", "M"), person("I4", "Zita /Cotovia/", "F"), family("F1", "I1", "I2", "I3"), family("F2", "I3", "I4", wedding="11 NOV 1722"))
@@ -417,7 +431,7 @@ class PointTests(MatchCase):
 
         for day in ("10 NOV 1722", "12 NOV 1722", "9 JUN 1722", "16 DEC 1723"):
             self.assertEqual(hint(day).level, am.POSSIBLE, day)
-            self.assertIn("The tree has another marriage, with @I4@ Zita Cotovia. That wedding was 11 NOV 1722, and nobody marries somebody else so soon. Is this a namesake, or is a date or a name wrong?", hint(day).text)
+            self.assertIn("The tree has another marriage, with @I4@ Zita Cotovia. The wedding with @I4@ Zita Cotovia was 11 NOV 1722, and nobody marries somebody else so soon. Is this a namesake, or is a date or a name wrong?", hint(day).text)
         for day in ("17 DEC 1723", "9 JUN 1730"):
             self.assertEqual(hint(day).level, am.PROBABLE, day)
             self.assertNotIn("so soon", hint(day).text)

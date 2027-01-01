@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,6 +131,18 @@ class CommandTests(unittest.TestCase):
         self.assertIn("1 does not stand in", text)
         self.assertIn("- line 3, number: 1746", text)
         self.assertIn("perhaps names that are new: Widowed.", text)
+
+    def test_a_broken_page_is_read_in_seconds_and_keeps_its_words(self) -> None:
+        """A page with many tags that never end took minutes, because each of them was searched to the end of the page."""
+        page = self.folder / "page.html"
+        began = time.monotonic()
+        for part in ("<!-- ", "<script>", "<style>", "<a ", "<p "):
+            page.write_text(f"{part * 60_000}Rosa was ill in 1746.", encoding="utf-8")
+            with self.subTest(part):
+                self.assertIn("Rosa was ill in 1746.", sf.plain_text(page))
+        self.assertLess(time.monotonic() - began, 20)
+        page.write_text("<p>Rosa <b>Papoila</b></p>", encoding="utf-8")
+        self.assertEqual(sf.plain_text(page).split(), ["|", "Rosa", "Papoila", "|"])
 
     def test_many_findings_are_cut_and_the_place_in_a_long_line_is_shown(self) -> None:
         code, text, _ = self.run_cli(NOTE, "Rosa was baptised in 1722. " * 9 + "She paid " + ", ".join(str(n) for n in range(2000, 2040)) + " reis.")

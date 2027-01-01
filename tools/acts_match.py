@@ -677,7 +677,9 @@ class Matcher:
             now += f" On the same day {self.facts.show(*together)} married, another child of this couple." if together else ""
             if children and children[0] in soon:
                 level = _ORDER[max(_ORDER.index(level), _ORDER.index(POSSIBLE))]
-                now += f" That wedding was {self.facts.wedding(soon[children[0]])}, and nobody marries somebody else so soon. Is this a namesake, or is a date or a name wrong? Compare the parents and the village."
+                home = soon[children[0]]
+                other = self.facts.show(*(pid for pid in home.spouses if pid != children[0]))
+                now += f" The wedding with {other or 'an unknown partner'} was {self.facts.wedding(home)}, and nobody marries somebody else so soon. Is this a namesake, or is a date or a name wrong? Compare the parents and the village."
             parts.append((_ORDER.index(level), -couple.score, couple, f"The {who} is {told} {self._show(couple)}.{now}{others}"))
         parts.sort(key=lambda part: part[:2])
         text = " ".join(told if rank == parts[0][0] else f"Less sure: {told}" for rank, _, _, told in parts)
