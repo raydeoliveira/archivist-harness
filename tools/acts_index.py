@@ -542,6 +542,17 @@ def fit(person: gm.NameKey, act: Act, role: str) -> int:
     return max(_fit(person, one, role) for one in (act, *(other for other, _ in act.other_readings)))
 
 
+def read_otherwise(people: list[gm.NameKey], act: Act) -> list[str]:
+    """What must be read in its second sense, so that these people stand in the act: '"D.o" can be Domingos'."""
+    told = []
+    for person in people:
+        role = max(sorted(act.keys), key=lambda role: fit(person, act, role), default="")
+        best = fit(person, act, role) if role else 0
+        if best > (_fit(person, act, role) if role else 0):
+            told += next(words for other, words in act.other_readings if _fit(person, other, role) == best)
+    return list(dict.fromkeys(told))
+
+
 def _fit(person: gm.NameKey, act: Act, role: str) -> int:
     if role not in act.keys or not gm.same_first_name(person, act.keys[role]):
         return 0

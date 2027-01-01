@@ -92,6 +92,7 @@ _RANK = {way: number for number, way in enumerate(WAYS)}
 NO_RECORD = "The record is missing. Write a number such as @I1@, or the word new."
 A_DATE = "Write 4 AUG 1647, BEF 5 MAR 1676, AFT 1700 or BET 2 MAY 1682 AND 10 MAY 1682."
 A_WEDDING = "For a wedding write both names into the column Name, for example Rosa Papoila and Tomé Melro, and the day into the column \"Date or name\", for example 7 FEB 1672."
+KEPT_BACK = "This line also names somebody who may be living. Those words are left out here: read them in the report."
 WHY_HIDDEN = "\"possibly living\": neither the tree nor the table shows a death, or a date more than 110 years ago. So the name is left out here. For a new person one line with an old date is enough."
 _LIFE = ("birth", "baptism", "wedding", "death", "burial")
 # A new person, or a couple, whom no line of the report connects with anybody.
@@ -653,7 +654,12 @@ class Comparison:
             "found": one.get("found", ""), "its_year": one.get("its_year", False), "fits_the_life": not one.get("against"),
         }
         if not hidden:
-            return out | {name: "" for name in ("source", "state") if self.facts.living_names.people(out[name])}
+            kept = [name for name in ("who", "value", "source", "state") if self.facts.living_names.people(row["name"] if name == "who" else out[name])]
+            if "who" in kept:
+                out["who"] = self.facts.show(*(person.id for person in people)) if people else record or "A person"
+            if "value" in kept and one["way"] == "unreadable":
+                out["says"] = f"This line cannot be compared. {one['plain']}"
+            return out | {name: "" for name in kept if name != "who"} | ({"says": f"{out['says']} {KEPT_BACK}".strip()} if kept else {})
         # Lists get shared. So the number has to do, and what the report says about this person stays in the report.
         unread = {"says": f"This line cannot be compared. {one['plain']}"} if one["way"] == "unreadable" else {}
         return out | {"who": f"{record or 'A person'} (possibly living)", "value": "", "source": "", "state": row.state} | unread

@@ -754,6 +754,29 @@ class Tree:
         return out
 
 
+def circles(parents: dict[str, list[str]]) -> list[list[str]]:
+    """Ways up from parent to parent that come back to the same person, each from its lowest record number. [A, B]: B is a parent of A, and A is a parent of B."""
+    found: list[list[str]] = []
+    done: set[str] = set()
+    for start in parents:
+        way, place = [(start, iter(parents[start]))] if start not in done else [], {start: 0}
+        while way:
+            person, left = way[-1]
+            parent = next(left, None)
+            if parent is None:
+                way.pop()
+                done.add(person)
+                del place[person]
+            elif parent in place:
+                loop = [pid for pid, _ in way[place[parent]:]]
+                first = loop.index(min(loop))
+                found.append(loop[first:] + loop[:first])
+            elif parent not in done:
+                place[parent] = len(way)
+                way.append((parent, iter(parents.get(parent, ()))))
+    return found
+
+
 def decode_gedcom(raw: bytes) -> tuple[str, list[str]]:
     """Decode a GEDCOM file, joining characters that a CONC line cut in two."""
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):

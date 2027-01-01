@@ -436,6 +436,14 @@ class Matcher:
         namesakes = self.first.who(act.keys[role].first) if role in act.keys else ()
         return [child for child, days in self._weddings(family).items() if child not in namesakes and any(day.exact and day.low == act.date.low for day in days)]
 
+    def _married_about_then(self, act: ai.Act, pid: str) -> gm.Family | None:
+        """Another wedding of this person shortly before or after the act. In three real trees with 400 second weddings the shortest sure time between two was 17 months."""
+        if act.kind != "wedding" or not act.date.exact:
+            return None
+        homes = [home for home in self.facts.marriages[pid] if not any(one in self.facts.living for one in home.spouses)]
+        near = [(abs(day.low - act.date.low), home.id, home) for home in homes if (day := home.date("MARR")) and day.exact and abs(day.low - act.date.low) <= NEAR]
+        return min(near)[-1] if near else None
+
     def _apart(self, family: gm.Family, wedding: Span) -> int:
         """Days between this wedding and the nearest one of a child."""
         return min((max(day.low - wedding.high, wedding.low - day.high, 0) for days in self._weddings(family).values() for day in days), default=gm.OPEN_HIGH)
@@ -660,11 +668,16 @@ class Matcher:
                 parts.append((_ORDER.index(hint.level), -hint.score, weddings[0], hint.text))
                 continue
             children = self._children(couple.family, act, role, time.possible)
+            soon = {child: home for child in children if (home := self._married_about_then(act, child))}
+            children = [child for child in children if child not in soon] or children
             married = [other for child in children for family in self.facts.marriages[child] for other in family.spouses if other != child]
             told = f"{' or '.join(map(self.facts.show, children))}, child of" if children else "a child, not in the tree yet, of"
             now = f" The tree has {f'another marriage, with {self.facts.show(*married)}' if married else 'no marriage of this child'}." if children else ""
             together = [child for child in self._married_that_day(act, couple.family, role) if child not in children]
             now += f" On the same day {self.facts.show(*together)} married, another child of this couple." if together else ""
+            if children and children[0] in soon:
+                level = _ORDER[max(_ORDER.index(level), _ORDER.index(POSSIBLE))]
+                now += f" That wedding was {self.facts.wedding(soon[children[0]])}, and nobody marries somebody else so soon. Is this a namesake, or is a date or a name wrong? Compare the parents and the village."
             parts.append((_ORDER.index(level), -couple.score, couple, f"The {who} is {told} {self._show(couple)}.{now}{others}"))
         parts.sort(key=lambda part: part[:2])
         text = " ".join(told if rank == parts[0][0] else f"Less sure: {told}" for rank, _, _, told in parts)

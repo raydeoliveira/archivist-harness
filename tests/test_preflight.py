@@ -580,6 +580,30 @@ class LinkTests(GateCase):
                     self.link("STOP", self.ACT, self.HAMLET, gedcom=tree, person=["@C@", "@F@"], namesakes="nobody else of this name"),
                     "With this link: These dates do not fit together: @F@ Tomé Papoila (born 1850), father of @C@ Rosa Papoila (no date), mother of @K@ Ana Melro (born 1860).")
 
+    def test_a_couple_that_can_never_have_met(self) -> None:
+        """He died before she was born, or her son was born a hundred years after his death. More than 50 years between the two births is only a question."""
+        def answer(expected: str, man: str, woman: str, *more: str) -> dict:
+            tree = self.tree(person("M", "Gil /Melro/", "M", *filter(None, [man])), person("W", "Ana /Gaio/", "F", *filter(None, [woman])), *more)
+            return self.link(expected, self.ACT, self.PARENTS, gedcom=tree, person=["@M@", "@W@"], relation="spouse-of")
+
+        self.says(answer("STOP", "DEAT 1700", "BIRT 1750"), "With this link: These dates do not fit together: @W@ Ana Gaio (born 1750), wife of @M@ Gil Melro (died 1700).")
+        self.says(answer("STOP", "BIRT 1700", "BIRT 1880"), "These dates do not fit together", "were born 179 years apart")
+        self.says(answer("STOP", "DEAT 1700", "", person("C", "Ivo /Melro/", "M", "BIRT 1800"), family("F", "", "W", "C")), "@C@ Ivo Melro (born 1800), child of @W@ Ana Gaio (no date), wife of @M@")
+        self.says(answer("ASK", "BIRT 1700", "BIRT 1752"), "@M@ Gil Melro and @W@ Ana Gaio were born 51 years apart.", "from another generation?")
+        self.assertNotIn("years apart", json.dumps(answer("GO", "BIRT 1700", "BIRT 1750")))
+        living = answer("ASK", "BIRT 1830", "BIRT 1950")
+        self.says(living, "were born more than 50 years apart")
+        self.assertNotIn("119", json.dumps(living))
+
+    def test_a_parent_who_may_be_living_and_a_child_of_long_ago(self) -> None:
+        """Whoever is living was born less than 110 years ago. So this is a question, and the answer shows no date of the parent."""
+        tree = self.tree(person("C", "Ivo /Melro/", "M", "BIRT 1850", "DEAT 1900"), person("L", "Lia /Papoila/", "F", "CENS 1976"))
+        result = self.link("ASK", self.ACT, self.HAMLET, gedcom=tree, person=["@C@", "@L@"], namesakes="nobody else of this name")
+        self.says(result, "With this link: These dates do not fit together: @L@ (possibly living), mother of @C@ Ivo Melro (born 1850). If the first one is living, the last one was born in",
+                  "One date or one link is wrong, or the first one died long ago.")
+        self.assertNotIn("1976", json.dumps(result))
+        self.assertNotIn("Lia", json.dumps(result))
+
     def test_a_new_link_beside_somebody_who_may_be_living(self) -> None:
         """Born four months after the sister. Her date is hidden, so the answer says only that something is too close."""
         def answer(death: str) -> dict:
@@ -1061,6 +1085,8 @@ class PublishTests(GateCase):
         self.publish("STOP", b"")
         self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("C", "Ivo /Papoila/", "M", "BIRT 1674"), family("F", "A", "", "C"))), "has 1 probable error.")
         self.says(self.publish("STOP", whole(*self.PEOPLE)), "Fault in the file: No such record in the file: @B@ SOUR @S@. Add the record, or take the link out.")
+        circle = (person("C", "Ivo /Papoila/", "M", "DEAT 1770"), person("D", "Gil /Papoila/", "M", "DEAT 1790"), family("F", "C", "", "D"), family("G", "D", "", "C"))
+        self.says(self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, *circle)), "Fault in the file: These links make somebody their own ancestor: @C@, child of @D@, child of @C@. One of them is wrong.")
 
     def test_a_first_name_of_the_other_sex_needs_a_person(self) -> None:
         roses = [person(f"R{n}", "Rosa /Melro/", "F", "DEAT 1770") for n in range(6)]

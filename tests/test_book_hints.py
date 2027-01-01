@@ -67,6 +67,15 @@ class ActsBeforeSearchTests(HintCase):
         for person in ("Duarte Melro", "Luísa Papoila", "Domingos Cotovia"):
             self.assertNotIn("In the list of acts", self.search(person), person)
 
+    def test_the_answer_says_which_short_form_was_read_otherwise(self) -> None:
+        self.list_of(line(person="Zita", father="D.o Melro", mother="L.ca Papoila"))
+        he, she, compare = '"D.o" can be Domingos', '"L.ca" can be Luzia', "Compare it with sure words of the same hand."
+        for people, told in ((["Domingos Melro"], f"{he}. {compare}"), (["Luzia Papoila"], f"{she}. {compare}"), (["Domingos Melro", "Luzia Papoila"], f"{he} and {she}. {compare}"),
+                             (["Domingos Melro", "Lourença Papoila"], f"{he}. {compare}"), (["Diogo Melro"], ""), (["Lourença Papoila", "Diogo Melro"], "")):
+            with self.subTest(people=people):
+                (found,) = [text for text in self.search(*people).splitlines() if "In the list of acts" in text]
+                self.assertTrue(found.endswith(f"(page_index/CNT14_3_7.tsv:11). {told}".rstrip()), found)
+
     def test_another_surname_is_somebody_else(self) -> None:
         self.list_of(line())
         text = self.search("Zita Ventoinha")

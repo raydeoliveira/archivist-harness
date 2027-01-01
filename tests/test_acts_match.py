@@ -409,6 +409,22 @@ class PointTests(MatchCase):
         self.assertIn("@I3@ Ivo Melro", hint("Zita Cotovia").text)
         self.assertIn("@I3@ Ivo Melro", hint("Zita Ventoinha").text)  # one name of the bride is enough
 
+    def test_another_wedding_some_days_away_asks_too(self) -> None:
+        """Nobody marries a second time within a year. So it is a namesake, or a date or a name is wrong."""
+        def hint(day: str, *more: str, name: str = "Ivo") -> am.Hint:
+            tree = (*self.UNDATED[:2], person("I3", "Ivo /Melro/", "M", "DEAT 1770"), person("I4", "Zita /Cotovia/", "F", "DEAT 1770"), family("F1", "I1", "I2", "I3", *(["I6"] if more else [])), family("F2", "I3", "I4", wedding="11 NOV 1722"), *more)
+            return self.hint(wedding(f"{name} Melro", "Luisa Ventoinha", day, father="Bras Melro", mother="Rosa Papoila"), tree=tree)
+
+        for day in ("10 NOV 1722", "12 NOV 1722", "9 JUN 1722", "16 DEC 1723"):
+            self.assertEqual(hint(day).level, am.POSSIBLE, day)
+            self.assertIn("The tree has another marriage, with @I4@ Zita Cotovia. That wedding was 11 NOV 1722, and nobody marries somebody else so soon. Is this a namesake, or is a date or a name wrong?", hint(day).text)
+        for day in ("17 DEC 1723", "9 JUN 1730"):
+            self.assertEqual(hint(day).level, am.PROBABLE, day)
+            self.assertNotIn("so soon", hint(day).text)
+        brother = person("I6", "Ivo /Melro/", "M", "DEAT 1780")
+        self.assertEqual(hint("12 NOV 1722", brother).level, am.PROBABLE)
+        self.assertIn("The husband is @I6@ Ivo Melro, child of", hint("12 NOV 1722", brother).text)  # the brother of the same name is free
+
     def test_common_names_and_a_shared_day_are_no_hint(self) -> None:
         """A real error, too: with names that half the parish has, the shared day alone made a "probable" of it."""
         names = (("Ivo /Melro/", "M"), ("Brás /Melro/", "M"), ("Rosa /Papoila/", "F"), ("Zita /Cotovia/", "F"), ("Ivo /Pisco/", "M"), ("Brás /Pisco/", "M"))

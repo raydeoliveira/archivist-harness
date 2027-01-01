@@ -644,6 +644,10 @@ def _marriages(facts: tr.Facts, pid: str) -> list[tuple[str, str]]:
 def _present_spouses(gate: Gate, facts: tr.Facts, first: str, second: str) -> None:
     if (sex := facts.tree.people[first].sex) in ("M", "F") and sex == facts.tree.people[second].sex:
         gate.ask(f"In this tree {facts.show(first, second)} are both {'men' if sex == 'M' else 'women'}. Is one of them the wrong person, or is a sex recorded wrongly?")
+    one, other, usual = facts.born(first), facts.born(second), tr.YEARS_LATER["husband or wife"]
+    if one and other and (apart := max(one.low - other.high, other.low - one.high) / gm.YEAR) > usual:
+        far = facts.distance((first, second), f"{int(apart)} years", f"more than {usual} years")
+        gate.ask(f"{facts.show(first, second)} were born {far} apart. In real trees hardly any couple is. Is one of them a person of the same name from another generation?")
     for pid, new in ((first, second), (second, first)):
         for other, shown in _marriages(facts, pid):
             if other == new and pid == first:

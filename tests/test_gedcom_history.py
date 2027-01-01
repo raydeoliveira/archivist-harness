@@ -74,6 +74,27 @@ class ReplaceTests(TreeCase):
         self.assertEqual(code, 2)
         self.assertIn("1 new probable error.", result["reason"])
 
+    def test_a_new_relative_in_an_old_contradiction_blocks(self) -> None:
+        """Ana was born in 1847, and her grandson Ivo in 1868. A change that gives Ivo a brother of 1870 adds to the mistake. Taking one of them out adds nothing."""
+        def tree(ivo: str, *brothers: str, tag: str = "BIRT") -> bytes:
+            children = [person(f"C{n}", f"{name} /Melro/", "M", f"BIRT {year}", "DEAT 1890") for n, (name, year) in enumerate(zip(("Ivo", "Rui", "Tomé"), (ivo, *brothers))) if year]
+            return whole(person("A", "Ana /Melro/", "F", f"{tag} 1847", "DEAT 1900"), person("B", "Gil /Melro/", "M", "DEAT 1899"), *children,
+                         family("F", "", "A", "B"), family("G", "B", "", *(f"C{n}" for n, year in enumerate((ivo, *brothers)) if year)))
+
+        for before, after, fine in (
+            (("1868",), ("1868", "1870"), False), (("1868",), ("1868", "1890"), True), (("1868", "1870"), ("1868", "1872"), False),
+            (("1868", "1870"), ("1868",), True), (("1868", "1870"), ("", "1870"), True), (("1868",), ("1869",), False),
+        ):
+            with self.subTest(before=before, after=after):
+                code, result = self.replace(tree(*before), tree(*after), "--allow-removed", "1")
+                self.assertEqual(code, 0 if fine else 2)
+                if not fine:
+                    self.assertIn("1 new probable error.", result["reason"])
+        for before, after, number in ((("1868",), ("1868", "1870"), 1), (("1868", "1870"), ("1868",), 0), (("1868",), ("1869",), 0)):
+            with self.subTest("baptized, so the finding only asks", before=before, after=after):
+                warnings = self.replace(tree(*before, tag="BAPM"), tree(*after, tag="BAPM"), "--allow-removed", "1")[1]["changes"]["new_warnings"]
+                self.assertEqual(len([text for text in warnings if text.startswith("undated-between")]), number)
+
     def test_an_old_finding_that_only_weighs_more_is_not_new(self) -> None:
         """One more child with birth and baptism on one day can make all the others suspicious. Nothing about them has changed."""
         def tree(same: int) -> bytes:

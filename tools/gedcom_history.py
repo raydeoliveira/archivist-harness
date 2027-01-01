@@ -280,36 +280,10 @@ def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
             elif fid not in indis[ptr]["famc"]:
                 reciprocity_errors.append(f"{fid} CHIL {ptr} missing FAMC back-pointer")
 
-    # Cycle detection (iterative DFS)
-    cycles: list[str] = []
-    state: dict[str, int] = {}
-    for start in indis:
-        if state.get(start):
-            continue
-        stack: list[tuple[str, int]] = [(start, 0)]
-        while stack:
-            node, idx = stack[-1]
-            if idx == 0:
-                if state.get(node) == 1:
-                    cycles.append(node)
-                    stack.pop()
-                    continue
-                if state.get(node) == 2:
-                    stack.pop()
-                    continue
-                state[node] = 1
-            plist = parents_of.get(node, [])
-            if idx < len(plist):
-                stack[-1] = (node, idx + 1)
-                nxt = plist[idx]
-                if state.get(nxt) == 1:
-                    cycles.append(f"{node}->{nxt}")
-                elif state.get(nxt, 0) == 0:
-                    stack.append((nxt, 0))
-            else:
-                state[node] = 2
-                stack.pop()
-
+    cycles = [
+        f"These links make somebody their own ancestor: {', child of '.join((*loop, loop[0]))}. One of them is wrong."
+        for loop in gm.circles({child: list(dict.fromkeys(parents)) for child, parents in parents_of.items()})
+    ]
     faults = []
     if not indis:
         faults.append("There is no person in this file.")
@@ -468,19 +442,30 @@ def _new_warnings(before: list[tr.Finding], after: list[tr.Finding], told: list[
 
     A warning that only got another date is not new, but a group that has grown is. `told` holds what another check says already.
     """
+    def about(finding: tr.Finding) -> set[str]:
+        return {*(finding.people or finding.families), *finding.others}
+
     same = {tc.finding_key(finding) for finding in before}  # nothing about these people has changed, even if the whole file now makes it more serious
     known: dict[str, list[tuple[set[str], int]]] = defaultdict(list)
     for finding in before:
         if finding.level != "advice":
-            known[finding.test].append((set(finding.records), len(finding.families)))
+            known[finding.test].append(({*finding.records, *finding.others}, len(finding.families)))
 
     def is_new(finding: tr.Finding) -> bool:
-        who, families = set(finding.people or finding.families), len(finding.families)
+        who, families = about(finding), len(finding.families)
         return not any(who <= records and families <= count for records, count in known[finding.test]) and not any(who <= set(t.records) for t in told)
 
     new = [f for f in after if f.level == "review" and tc.finding_key(f) not in same and is_new(f)]
     pairs = sum(f.test == tr.COMPARE for f in new)
     return [f"{f.test}: {f.message}" for f in new if f.test != tr.COMPARE] + [f"{tr.COMPARE}: {tc.pairs_to_compare(pairs)}"] * bool(pairs)
+
+
+def _dated_people(finding: tr.Finding) -> set[str]:
+    """Who stands in a contradiction of `undated-between`, with the dates. When one of them leaves the tree, the rest is no new mistake."""
+    if finding.test != "undated-between" or not finding.basis:
+        return {finding.test, tc.finding_key(finding)}
+    first, last, *more = finding.basis
+    return {f"{finding.people[0]} {first}", f"{finding.people[-1]} {last}", *more}
 
 
 def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
@@ -490,6 +475,7 @@ def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
     old, new = facts_before.tree, facts_after.tree
     found_before, found_after = _findings(facts_before), _findings(facts_after)
     known = {tc.finding_key(f) for f in found_before if f.level == "error"}
+    groups = [_dated_people(f) for f in found_before if f.test == "undated-between"]
     left_behind = list(tr.old_date_on_a_namesake(facts_before, facts_after))
     return {
         "people": [len(old.people), len(new.people)],
@@ -501,7 +487,7 @@ def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
         "facts_without_their_source": facts_without_their_source(old, new),
         "old_dates_on_namesakes": [f.message for f in left_behind],
         "new_faults": sorted(set(faults_in(audit_structure(after))) - set(faults_in(audit_structure(before)))),
-        "new_probable_errors": [f.message for f in found_after if f.level == "error" and tc.finding_key(f) not in known],
+        "new_probable_errors": [f.message for f in found_after if f.level == "error" and tc.finding_key(f) not in known and not any(_dated_people(f) <= group for group in groups)],
         "new_warnings": _new_warnings(found_before, found_after, left_behind),
     }
 

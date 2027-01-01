@@ -381,6 +381,22 @@ class CompareTests(unittest.TestCase):
         for word in ("Graça", "Ivo", "1950", "1990", "1991", "1992", "CNT14", "baker"):
             self.assertNotIn(word, answer)
 
+    def test_a_living_person_in_a_line_about_somebody_dead_is_not_named(self) -> None:
+        """"Rosa Papoila (ancestor of Graça Cotovia)", or "4 AUG 1647, told by Graça Cotovia"."""
+        for cells, kept in (
+            ({"name": "Rosa Papoila (ancestor of Graça Cotovia)", "date": "5 AUG 1649"}, "@I1@ Rosa Papoila, baptism 5 AUG 1649. The tree has 4 AUG 1647."),
+            ({"date": "4 AUG 1647, told by Graça Cotovia"}, "@I1@ Rosa Papoila, baptism. This line cannot be compared. The date cannot be read. Write 4 AUG 1647"),
+            ({"date": "5 AUG 1649", "source": "Letter of Graça Cotovia", "state": "enter, says Graça Cotovia"}, "@I1@ Rosa Papoila, baptism 5 AUG 1649. The tree has 4 AUG 1647."),
+            ({"record": "new", "name": "Ivo Pisco, ancestor of Graça Cotovia", "date": "3 MAY 1702"}, "new, baptism 3 MAY 1702. This new person is not in the tree."),
+        ):
+            with self.subTest(**cells):
+                found = ne.compare(ne.rows_of(HEAD + row(**cells), "a.md"), gm.parse_tree(TREE.encode()))
+                answer = ne.format_result(found | {"reports": 1, "without_table": [], "empty_table": [], "broken_reports": []})
+                self.assertIn(kept, answer)
+                self.assertIn(ne.KEPT_BACK, answer)
+                self.assertNotIn("Graça", answer + str(found))
+        self.assertNotIn(ne.KEPT_BACK, self.answer(row(date="5 AUG 1649")))
+
     YOUNG = "0 @Y1@ INDI\n1 NAME Lina /Ventoinha/\n1 SEX F\n1 BIRT\n2 DATE {born}\n1 DEAT\n2 DATE {died}\n"
 
     def about_young(self, born: int, **cells: str) -> str:
