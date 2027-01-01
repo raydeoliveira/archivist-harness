@@ -149,7 +149,7 @@ class Village:
             if not wedding or not (wedding.first or wedding.last):  # otherwise the wedding itself is compared with each of the two
                 for one, other in ((man, woman), (woman, man)):
                     links.append((one, other, -COUPLE))
-                    last[one] = min(last[one], add(gone[other], -MARRIED[self.sex[one]]))
+                    last[one] = min(last[one], add(min(gone[one], gone[other]), -MARRIED[self.sex[one]]))
         for _ in range(len(self.sex) + 1):
             moved = [(other, day) for one, other, years in links if first[one].year > 1000 and (day := add(first[one], years)) > first[other]]
             if any(first[who] > last[who] for who in self.sex):
