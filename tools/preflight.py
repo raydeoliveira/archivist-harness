@@ -610,9 +610,14 @@ def _link_in_tree(gate: Gate, people: list[str], relation: str, kinds: set[str])
     couple = [second] if relation == "child-of" else ids
     wives = [p for p in couple if linked.people[p].sex == "F"]
     linked.families[tr.NEW_FAMILY] = gm.Family(tr.NEW_FAMILY, children=[first] if relation == "child-of" else [], wives=wives, husbands=[p for p in couple if p not in wives])
-    for finding in tc.run_tests(tr.Facts(linked, today), _LINK_TESTS):
-        if (tr.NEW_FAMILY in finding.families or finding.test == tr.COMPARE) and tc.finding_key(finding) not in before:
+    after = tr.Facts(linked, today)
+    after.living = {**after.living, **facts.living}  # a wrong link can make somebody look old. That must not show the dates of a living person
+    new = [tr.for_a_report(facts, finding) for finding in tc.run_tests(after, _LINK_TESTS) if tc.finding_key(finding) not in before]
+    for finding in new:
+        if tr.NEW_FAMILY in finding.families and finding.test != tr.COMPARE:
             (gate.stop if finding.level == "error" else gate.ask)(f"With this link: {finding.message}")
+    if any(finding.test == tr.COMPARE for finding in new):
+        gate.ask("With this link, a date of somebody who may be living is equal or too close to another one in the family. Compare the records of this family in your tree.")
 
 
 def _kin_already(facts: tr.Facts, first: str, second: str, relation: str) -> str:

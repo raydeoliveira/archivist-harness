@@ -478,7 +478,9 @@ def _new_warnings(before: list[tr.Finding], after: list[tr.Finding], told: list[
         who, families = set(finding.people or finding.families), len(finding.families)
         return not any(who <= records and families <= count for records, count in known[finding.test]) and not any(who <= set(t.records) for t in told)
 
-    return [f"{f.test}: {f.message}" for f in after if f.level == "review" and tc.finding_key(f) not in same and is_new(f)]
+    new = [f for f in after if f.level == "review" and tc.finding_key(f) not in same and is_new(f)]
+    pairs = sum(f.test == tr.COMPARE for f in new)
+    return [f"{f.test}: {f.message}" for f in new if f.test != tr.COMPARE] + [f"{tr.COMPARE}: {tc.pairs_to_compare(pairs)}"] * bool(pairs)
 
 
 def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:

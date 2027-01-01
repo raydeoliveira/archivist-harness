@@ -71,6 +71,12 @@ def run_tests(facts: tr.Facts, names: Iterable[str]) -> list[tr.Finding]:
     return [_without_private_dates(facts, finding) for finding in (*chosen, *(compared.values() if tr.COMPARE in wanted else ()))]
 
 
+def pairs_to_compare(number: int) -> str:
+    """Beside a line with the birthday of @A@, "Compare @A@ and @B@ (possibly living)" gives the other birthday away. So a report with other lines says only how many pairs there are."""
+    return (f"{hio.count(number, 'pair')} of records, one of them about somebody who may be living, {'has' if number == 1 else 'have'} something equal or too close together. "
+            f"Beside other lines that would give the person away. See {'it' if number == 1 else 'them'} alone: archivist tree-check FILE --only {tr.COMPARE}")
+
+
 def _without_private_dates(facts: tr.Facts, finding: tr.Finding) -> tr.Finding:
     """The key of a finding is made from its dates, and its score from ages.
 
@@ -139,6 +145,9 @@ def check_tree(
         item = _as_dict(finding, generation)
         reason = left.pop(item["key"], None) or (exceptions or {}).get(item["key"])
         (ignored if reason else shown).append(item | ({"reason": reason} if reason else {}))
+    pairs = [f for f in shown if f["test"] == tr.COMPARE] if names != [tr.COMPARE] else []
+    shown = [f for f in shown if f not in pairs]
+    ignored = [f if f["test"] != tr.COMPARE or names == [tr.COMPARE] else {part: f[part] for part in ("key", "test", "reason")} for f in ignored]
     shown.sort(key=lambda f: (tr.LEVELS.index(f["level"]), f.get("generation", 0), -f["score"], f["test"], f["records"]))
     return {
         "schema_version": 1,
@@ -150,6 +159,7 @@ def check_tree(
         "only": names if only else [],
         "tests": _test_table(names, shown),
         "findings": shown,
+        "pairs_to_compare": len(pairs),
         "ignored": ignored,
         "unused_exceptions": sorted(left),
         "file_warnings": tree.warnings,
@@ -203,7 +213,9 @@ def format_report(report: dict[str, Any], limit: int) -> str:
                 lines.append(f"  - {generation}{item['message']} [{item['key']}]")
             if limit and len(found) > limit:
                 lines.append(f"  ... and {len(found) - limit} more: --only {name} --limit 0")
-    if report["only"] and tr.COMPARE not in report["only"]:
+    if report["pairs_to_compare"]:
+        lines += ["", pairs_to_compare(report["pairs_to_compare"])]
+    elif report["only"] and tr.COMPARE not in report["only"]:
         lines += ["", f"A comparison with somebody who may be living has its own name and is not in this report: --only {tr.COMPARE}"]
     if report["ignored"]:
         lines += ["", f"Not shown because a person reviewed them: {len(report['ignored'])}."]

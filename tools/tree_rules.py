@@ -908,7 +908,7 @@ def _same_day(facts: Facts, family: gm.Family, parents: list[str], day: tuple) -
     for cid in children:
         for own in facts.marriages[cid]:
             if own is not family and (value := own.date("MARR")) and value.ymd == day:
-                yield f"the wedding of their child {facts.show(cid)}", [cid], [own.id], True
+                yield f"the wedding of their child {facts.show(cid)}", list(dict.fromkeys([cid, *(pid for pid in own.spouses if pid in facts.tree.people)])), [own.id], True
     for pid in (*parents, *children):
         for what, tags in (("birth", ("BIRT",)), ("baptism", ("BAPM", "CHR")), ("death", ("DEAT",)), ("burial", ("BURI",))):
             value = facts.tree.people[pid].date(*tags)
@@ -1958,7 +1958,8 @@ def _tried_out(facts: Facts, signs: dict[tuple[str, str], _Sign]) -> dict[tuple[
     for (pid, event), sign in signs.items():
         homes = {family.id for family in facts.marriages[pid]}
         of_child = [f for f in about[sign.child] if homes & set(f.families)]
-        of_wedding = [f for f in about[pid] if sign.family and (sign.family in f.families or pid in f.others) and any(text.endswith(sign.date) for text in f.basis)]
+        wedding = {f"{word}{sign.date}" for word in ("", "married ", "marriage ")}  # not "born 11 SEP 1932": a child who may be living can have the day of the wedding
+        of_wedding = [f for f in about[pid] if sign.family and (sign.family in f.families or pid in f.others) and wedding.intersection(f.basis)]
         new = [f for f in about[pid] if (f.test, f.level, *sorted(f.records)) not in known]
         if found := [*of_child, *of_wedding, *new]:
             doubts[pid, event] = for_a_report(facts, min(found, key=lambda f: LEVELS.index(f.level)))
@@ -1972,7 +1973,8 @@ def _loose(facts: Facts, pid: str, event: str, raw: str, sign: _Sign, against: _
     if against:
         text = f"would mean {closer}, and that doesn't fit {against.what} ({against.date}). One of the two belongs to somebody else, or has a wrong year. {wait}"
     elif doubt:
-        text = f"would mean {closer}. Then {doubt.test} says: {doubt.message} So one of these records belongs to somebody else, or has a wrong year. {wait}"
+        says = "finds a pair of records." if doubt.test == COMPARE else f"says: {doubt.message}"
+        text = f"would mean {closer}. Then {doubt.test} {says} So one of these records belongs to somebody else, or has a wrong year. {wait}"
     elif begin_there:
         text = f"gives a closer limit, at least {closer}. Begin with the child: its own limit is too loose as well"
     else:
@@ -2660,7 +2662,7 @@ TESTS: dict[str, Test] = {
     "unconnected": Test(
         unconnected, "A person without any link is left over from a merge, or waits for research.", "Link the person with a source, or note why the record stays."),
     COMPARE: Test(
-        lambda facts: (), "Something in these records is equal, or close together, and one of them may be living. Together with the other lines of this report it would give that person away, so it isn't said here.",
+        lambda facts: (), "Something in these records is equal, or close together, and one of them may be living. What it is would give that person away, so it isn't said here.",
         "Open these records side by side in your own tree: names, birth, baptism, wedding, death and parents. Is it one person twice, or a copied date? Keep the answer out of reports for others."),
     "maybe-living": Test(
         maybe_living, "Names and dates of living people must never be published.", "Find a death record, or keep the person private."),

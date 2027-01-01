@@ -581,7 +581,7 @@ class LinkTests(GateCase):
                     "With this link: These dates do not fit together: @F@ Tomé Papoila (born 1850), father of @C@ Rosa Papoila (no date), mother of @K@ Ana Melro (born 1860).")
 
     def test_a_new_link_beside_somebody_who_may_be_living(self) -> None:
-        """Born four months after the sister. Her date is hidden, so the answer says only which two records to compare."""
+        """Born four months after the sister. Her date is hidden, so the answer says only that something is too close."""
         def answer(death: str) -> dict:
             tree = self.tree(
                 person("C", "Rosa /Papoila/", "F", "BIRT 1 JUN 1971", "DEAT 1999"), person("M", "Eva /Melro/", "F", "BIRT 1946", "DEAT 1999"),
@@ -590,7 +590,7 @@ class LinkTests(GateCase):
 
         self.says(answer("DEAT 1998"), "With this link: @C@ Rosa Papoila", "are 122 days apart")
         hidden = answer("")
-        self.says(hidden, "With this link: Compare @B@ (possibly living) and @C@.")
+        self.says(hidden, "With this link, a date of somebody who may be living is equal or too close to another one in the family.")
         self.assertNotIn("apart", json.dumps(hidden))
 
     def test_a_namesake_with_a_hyphen_in_the_number_can_be_named(self) -> None:

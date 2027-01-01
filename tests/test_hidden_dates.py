@@ -2,19 +2,26 @@
 
 A list of examples finds only the leaks that somebody has thought of. So these tests make up small families, move every hidden
 date a few years, and compare the reports. Where the words are the same and a number isn't, the number comes from a hidden date.
+
+A second kind of leak needs no number: "the wedding of the parents (17 SEP 1955) has the same date as that of their child" is the
+child's wedding day. So the tests also copy a date from a dead person to somebody who may be living, and move it by one day. A line that is
+gone with one day more and with one day less says that two dates are equal. It may stand in a report only when both are hidden.
 """
-from datetime import date
+from datetime import date, timedelta
 from itertools import combinations
+import json
 from pathlib import Path
 import random
 import re
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import gedcom_model as gm  # noqa: E402
+import preflight as pf  # noqa: E402
 import tree_check as tc  # noqa: E402
 import tree_rules as tr  # noqa: E402
 from test_tree_check import family, gedcom, person  # noqa: E402
@@ -112,12 +119,65 @@ def moved(records: Records, hidden: set[str], years: int) -> Records:
     return {xref: other(record) if xref in hidden else record for xref, record in records.items()}
 
 
+EXACT = re.compile(r"(?m)^(2 DATE )(\d{1,2}) ([A-Z]{3}) (\d{4})$")
+
+
+def hidden_records(facts: tr.Facts) -> set[str]:
+    return set(facts.living) | {xref for xref, home in facts.tree.families.items() if facts.living.keys() & {*home.spouses}}
+
+
+def with_date(records: Records, place: tuple[str, int], day: date) -> Records:
+    """The same tree with another day at one place. `place`: the record, and which of its exact dates."""
+    xref, number = place
+    found = list(EXACT.finditer(records[xref]))[number]
+    text = f"{found[1]}{day.day} {MONTHS[day.month - 1]} {day.year}"
+    return records | {xref: records[xref][:found.start()] + text + records[xref][found.end():]}
+
+
+def copied_dates(seed: int, number: int) -> list[tuple[tr.Facts, list[Records]]]:
+    """Trees in which a hidden date is the same as that of somebody dead. Each with one day more and one day less, too."""
+    records, dice, out = MadeUpTree(seed).records(), random.Random(f"copied {seed}"), []
+    places = {(xref, n): date(int(m[4]), MONTHS.index(m[3]) + 1, int(m[2])) for xref, record in records.items() for n, m in enumerate(EXACT.finditer(record))}
+    hidden = hidden_records(facts_of(records))
+    shown, secret = ([place for place in places if (place[0] in hidden) is wanted] for wanted in (False, True))
+    weddings = [[place for place in group if "F" in place[0]] for group in (shown, secret)]
+    for _ in range(number if shown and secret else 0):
+        place, other = dice.choice(secret), dice.choice(shown)
+        if all(weddings) and dice.random() < .4:  # the wedding of the parents on that of a child is a common slip, and rare by chance
+            place, other = dice.choice(weddings[1]), dice.choice(weddings[0])
+        day = places[other]
+        trees = [with_date(records, place, day + timedelta(days=more)) for more in (0, 1, -1)]
+        facts = [facts_of(tree) for tree in trees]
+        if place[0] in hidden_records(facts[0]) and all(one.living.keys() == facts[0].living.keys() for one in facts):
+            out.append((facts[0], trees))
+    return out
+
+
+class Today(date):
+    @classmethod
+    def today(cls) -> date:
+        return TODAY
+
+
+def answer_to_a_link(records: Records, people: tuple[str, str], relation: str) -> set[str]:
+    """Every sentence of `archivist before link --gedcom TREE`."""
+    gate = pf.Gate("link", Path("."), {"gedcom": "tree.ged", "namesakes": "none"})
+    with patch.object(pf.hio, "read_verified", return_value=gedcom(*records.values())), patch.object(pf, "date", Today):
+        pf._link_in_tree(gate, list(people), relation, set())
+    return {reason["text"] for reason in gate.reasons} | {json.dumps(gate.facts, sort_keys=True)}
+
+
+def dead_in(facts: tr.Facts, text: str) -> list[str]:
+    return [pid for pid in re.findall(r"@I\d+@", text) if pid not in facts.living]
+
+
 def by_records(report: dict) -> dict[tuple, dict]:
     return {(finding["test"], *sorted(finding["records"])): finding for finding in report["findings"]}
 
 
 def without_numbers(text: str) -> str:
-    return re.sub(r"\d+", "#", text)
+    """The record numbers stay: they are no dates."""
+    return re.sub(r"@\w+@|\d+", lambda found: found[0] if found[0].startswith("@") else "#", text)
 
 
 class HiddenDateTests(unittest.TestCase):
@@ -129,7 +189,7 @@ class HiddenDateTests(unittest.TestCase):
             records = MadeUpTree(seed).records()
             facts = facts_of(records)
             living = set(facts.living)
-            hidden = living | {xref for xref, home in facts.tree.families.items() if living & {*home.spouses}}
+            hidden = hidden_records(facts)
             trees = [records, *(moved(records, hidden, years) for years in MOVES)]
             cls.trees.append((seed, facts, [tc.check_tree(gedcom(*tree.values()), today=TODAY) for tree in trees if set(facts_of(tree).living) == living]))
 
@@ -150,6 +210,36 @@ class HiddenDateTests(unittest.TestCase):
                     compared += 1
                 self.assertEqual(one["dates_not_understood"], other["dates_not_understood"])
         self.assertGreater(compared, 10 * TREES)
+
+    def test_no_report_says_that_a_hidden_date_is_the_same_as_another(self) -> None:
+        tried = 0
+        for seed in range(TREES):
+            for facts, trees in copied_dates(seed, 3):
+                same, *others = ({(f["test"], f["message"]) for f in tc.check_tree(gedcom(*tree.values()), today=TODAY)["findings"]} for tree in trees)
+                tried += 1
+                for test, message in same - others[0] - others[1]:
+                    with self.subTest(seed=seed, test=test):
+                        self.assertEqual(dead_in(facts, message), [], message)
+        self.assertGreater(tried, TREES)
+
+    def test_no_answer_about_a_link_gives_a_hidden_date_away(self) -> None:
+        """Every person of the tree gets another one as father, mother, husband or wife. The new link must not decide who may be living."""
+        tried = 0
+        for seed in range(TREES):
+            dice = random.Random(f"link {seed}")
+            for facts, trees in copied_dates(seed, 2):
+                people, relation = tuple(dice.sample(sorted(facts.tree.people), 2)), dice.choice(("child-of", "spouse-of", "same-as"))
+                same, *others = (answer_to_a_link(tree, people, relation) for tree in trees)
+                hidden, tried = hidden_records(facts), tried + 1
+                for text in same - others[0] - others[1]:
+                    with self.subTest(seed=seed, people=people, relation=relation):
+                        self.assertEqual(dead_in(facts, text), [], text)
+                later = moved(trees[0], hidden, 1)
+                if facts_of(later).living.keys() == facts.living.keys():
+                    there = answer_to_a_link(later, people, relation)
+                    numbers = {without_numbers(text) for text in same - there} & {without_numbers(text) for text in there - same}
+                    self.assertEqual([text for text in same - there if without_numbers(text) in numbers], [], (seed, people, relation))
+        self.assertGreater(tried, TREES / 2)
 
     def test_no_report_names_somebody_who_may_be_living(self) -> None:
         for seed, facts, reports in self.trees:

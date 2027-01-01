@@ -1900,21 +1900,22 @@ class PrivacyTests(unittest.TestCase):
             with self.subTest(test):
                 self.assertIn(test, found(check(*self.alike(test, dead, dead))))
                 for both in ((), dead), (dead, ()):
-                    report = check(*self.alike(test, *both))
-                    lines = [f for f in report["findings"] if f["test"] == tr.COMPARE]
+                    report, lines = check(*self.alike(test, *both)), check(*self.alike(test, *both), only=[tr.COMPARE])["findings"]
+                    self.assertGreaterEqual(report["pairs_to_compare"], 1)
+                    self.assertNotIn("Compare @", json.dumps(report["findings"]))
                     self.assertIn(("@A@", "@B@"), [tuple(r for r in f["records"] if r in ("@A@", "@B@")) for f in lines])
                     for secret in ("Zita", "Luísa", "Ana", "1971", "1972", "1975", "1995", "day", "name", "birth", "wedding", "twice", "apart", "@F@", "@G@"):
                         self.assertNotIn(secret, json.dumps(lines, ensure_ascii=False))
                     self.assertNotIn(test, found(report))
                     self.assertEqual(found(check(*self.alike(test, *both), only=[test])), set())
-                living = [f for f in check(*self.alike(test, (), ()))["findings"] if f["test"] in (test, tr.COMPARE)]
+                living = [f for only in ([test], [tr.COMPARE]) for f in check(*self.alike(test, (), ()), only=only)["findings"]]
                 self.assertTrue(living)
                 for secret in ("Zita", "Luísa", "1971", "1972", "1975", "1995"):
                     self.assertNotIn(secret, json.dumps(living, ensure_ascii=False))
 
     def test_advice_that_quotes_a_comparison_gives_nobody_away(self) -> None:
         """The closer limit for the mother rests on a child, and its brother or sister was born four months later."""
-        for death, words in ((("DEAT 1998",), "Then births-too-close says: @A@ Zita Melro (born 3 MAY 1950) and @B@ Ana Melro (born 3 SEP 1950) are 123 days apart"), ((), f"Then {tr.COMPARE} says: Compare @A@ and @B@ (possibly living).")):
+        for death, words in ((("DEAT 1998",), "Then births-too-close says: @A@ Zita Melro (born 3 MAY 1950) and @B@ Ana Melro (born 3 SEP 1950) are 123 days apart"), ((), f"Then {tr.COMPARE} finds a pair of records. So one of these records")):
             report = check(
                 person("M", "Eva /Pisco/", "F", "BIRT BEF 1960", "DEAT 1990"), person("A", "Zita /Melro/", "F", "BIRT 3 MAY 1950", "DEAT 1999"),
                 person("B", "Ana /Melro/", "F", "BIRT 3 SEP 1950", *death), family("F", "", "M", "A", "B"), only=["loose-limit"])
@@ -1928,8 +1929,11 @@ class PrivacyTests(unittest.TestCase):
         for death in ((), ("DEAT 1999",)):
             records = self.alike("duplicate-person", ("DEAT 1999",), death)
             self.assertIn(sentence, tc.format_report(check(*records, only=["duplicate-person"]), 20))
-            self.assertNotIn(sentence, tc.format_report(check(*records), 20))
-            self.assertNotIn(sentence, tc.format_report(check(*records, only=["duplicate-person", tr.COMPARE]), 20))
+            for more in ({}, {"only": ["duplicate-person", tr.COMPARE]}):
+                text = tc.format_report(check(*records, **more), 20)
+                self.assertNotIn(sentence, text)
+                self.assertEqual("1 pair of records, one of them about somebody who may be living, has something equal or too close together." in text, not death)
+                self.assertNotIn("Compare @", text)
         self.assertEqual(found(check(*self.alike("duplicate-person", ("DEAT 1999",), ()), only=[tr.COMPARE])), {tr.COMPARE})
 
     def test_the_age_at_a_hidden_wedding_gives_nothing_away(self) -> None:
