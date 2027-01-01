@@ -11,12 +11,30 @@ Run these on the exact file you will upload, not on the tree it was made from.
 1. **Living people.** `archivist tree-check your-tree.ged --only maybe-living --limit 0` lists people who may be living: no death, burial or cremation, and born less than 110 years ago, or no dates at all but close to someone who was. Remove them, or have the site hide them. When you are unsure, leave them out.
 2. **Who is new?** Compare the file with the one you uploaded last time and look at everyone who was not in it. We once added a death date to an old entry, and that alone moved the person into the public file.
 3. **Who got lost?** A program that hides the living often leaves out everybody without a date, and with them the parents whom a wedding act names. In one of our public copies 629 people had lost their parents and 600 their husband or wife, and every total looked fine. `archivist before publish` with `--made-from` and your own tree counts them.
-4. **The words between the names.** Read the titles of your sources, the notes and the file's own header. That is where private things hide. One of our files had clean names and dates, and three private titles in its list of sources. If a program cleans the titles for you, the same check counts the facts that lost their whole source on the way.
+4. **The words between the names.** Read the titles of your sources, the notes and the file's own header. That is where private things hide. One of our files had clean names and dates, and three private titles in its list of sources. If a program cleans the titles for you, the same check counts the facts that lost their whole source on the way. It also looks in every note and title for the [names of people who may be living](#names-of-living-people-in-notes-and-texts). Read the notes and titles yourself as well.
 5. **Names as a stranger will see them.** Look for a surname printed twice, digits left over from an old program, brackets with a space inside, and empty surnames.
 6. **Impossible dates.** `archivist tree-check your-tree.ged` finds children older than their mothers, brothers with the same birthday, one person on two cards with other parents, and more. Each result is a question, not a verdict. [Checking a tree for mistakes](CHECKING_A_TREE.md) says how often each test was right.
 7. **A person says yes.** Not an AI model. The person looks at the list of source titles, five random people, and the number of people in the file.
 
-`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It names public notes that speak of somebody "who is shown here" when the file shows nobody of that name. It asks about facts that stand only in your reports, about facts that a report rejects and the file still has, and about people with a first name of the other sex. It never answers "go". That is on purpose.
+`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It names public notes that speak of somebody "who is shown here" when the file shows nobody of that name. It asks about facts that stand only in your reports, about facts that a report rejects and the file still has, about people with a first name of the other sex, about birthdays that may be copies of the baptism, and about two dates that don't fit into one life. What a person has checked and accepted goes into a list, and `--ignore FILE` leaves it out, [as in `tree-check`](CHECKING_A_TREE.md#working-through-the-list). People who may be living can't be left out that way. The command never answers "go". That is on purpose.
+
+## Names of living people in notes and texts
+
+A note says "told by Lia Ventoinha", and Lia is living. Nobody sees it when only the names and dates are checked. So with `--made-from` and your own tree the check before publishing searches every note, title, file name and web page for the people who may be living:
+
+```bash
+archivist before publish --file page.html --to my-website.com --made-from your-tree.ged
+```
+
+It knows a name in many forms: *Lia Ventoinha*, *Ventoinha, Lia*, *Lia M. Ventoinha*, *LIA VENTOINHA*, `lia-ventoinha.html`, a row of a table, a first name in the list below *Ventoinha family*, a married name or nickname from your tree, and Chinese names in characters. The answer shows record numbers and lines, never the name. It doesn't repeat an e-mail address or a telephone number either, because answers get copied into chats and reports.
+
+- **It is sure, and stops.** Take the name out, or find a record of the death. Is it somebody else, or your own name that may be public? Then a person adds the words to `allowed_patterns` in `living_shield_patterns.json` in the vault. Our own web address holds the owner's surname and stood in every note, so we had to allow it once.
+- **It isn't sure, and asks.** The words may also mean somebody of long ago: the sentence speaks of 1720, only one of two surnames fits, or there is another first name in front. When two such things speak against your relative, the place goes into a second list. A parish, for example, can be called after a saint with the first name of your cousin.
+- **It says nothing when somebody dead has the same name.** In our tree that is so for 427 of 1,031 people who may be living. Another 124 have no first name or no surname there, so there was nothing to look for. The answer gives you both numbers.
+
+It can't find a first name alone, an initial in place of a name (*L. Ventoinha*, *Lia V.*), a nickname that your tree doesn't have, a misspelled name, letters with gaps between them, or a person who isn't in your tree. A person has to look for those.
+
+It can't look into every file either, and it says so. A picture, a PDF or a Word file needs your eyes. In a text that isn't UTF-8 a name with accents can be broken, so save it again and repeat the check. The same goes for your own tree: when it has faults that can hide people, the check asks you to look at them first.
 
 ## What each site does with your file
 
@@ -27,8 +45,8 @@ Run these on the exact file you will upload, not on the tree it was made from.
 | **FamilySearch, your own tree** ("User Trees") | Makes a new copy that you can edit. | One household lost its marriage and children, and the home person lost her sources. We repaired both by hand. | Open the home person and five households with sources. |
 | **FamilySearch, "Genealogies"** | Files a fixed copy. You can't edit it. | The number of search results is not the number of people. | There is no private setting. Deleting an old copy is final, and its comparison history goes with it. |
 | **FamilySearch, the shared Family Tree** | Nothing. You don't upload here. | | Everyone in the world edits the same person. Change it only with the record in hand, and never merge two people because their names match. |
-| **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. The site counts your requests. It began to refuse after we had made about 8,400 in ten hours. From then on an hour of rest brought only 70 to 100 more, and midnight changed nothing. So correct what is wrong first, and fill empty fields last. One card takes two or three requests: open it, save it, read it again. The page with the ancestors shows the dates of hundreds of people at once, so check there. The form that adds a parent has no field for the wedding. Enter the wedding afterwards, on the page of one of the two. |
-| **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you link people by hand, start on the page of the child: see [below](#linking-people-who-are-already-there). Other ways gave us two families, a "stepmother" and a "stepfather". |
+| **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. The site counts your requests. It began to refuse after we had made about 8,400 in ten hours. From then on an hour of rest brought only 70 to 100 more, and midnight changed nothing. At an even pace of one request every 42 seconds it then ran for hours without a refusal. One every 7.5 seconds was refused after about 850, one every 10 seconds after about 1,100, and one every 15 seconds, later that day, after about 130. So keep to the slow pace, correct what is wrong first, and fill empty fields last. One card takes two or three requests: open it, save it, read it again. The page with the ancestors shows the dates of hundreds of people at once, so check there. The form that adds a parent has no field for the wedding. Enter the wedding afterwards, on the page of one of the two. |
+| **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you link people by hand, start on the page of the child: see [below](#linking-people-who-are-already-there). Other ways gave us two families, a "stepmother" and a "stepfather". The form can't keep a 1 January: the day and the month vanish, and only the year stays. A wedding stands on the page of either partner, under "Add or edit a shared event". The form opens empty, and what you save there replaces the date of the couple. |
 | **Kinroll** | Makes a new tree. | Notes were cut at 500 characters, although the import report said that nothing had been shortened. | The site disappeared from the internet a few weeks later. |
 | **23andMe** | Holds a link to your tree, not the tree. | | When Ancestry gives you a new address, this link is out of date. |
 
@@ -39,7 +57,7 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 ## Things sites get wrong about dates
 
 - **A limit is not a date.** "Before 1610" means nobody knows. A site may calculate with 1610, and then warn that a mother was eight years old. All five warnings we had on one site came from this. The tree was right and the arithmetic was wrong. Leave the limit as it is.
-- **An act date is not always the event.** A baptism is not a birth. If you only have the baptism, enter a baptism.
+- **An act date is not always the event.** A baptism is not a birth. If you only have the baptism, enter the baptism. For the birth enter "before" the next day, or leave it empty.
 - **Two dates for one event** confuse most sites. Put the better one first and explain the other in a note.
 - **A date that is only probable needs a mark that readers see.** On Geneanet choose "Possibly" as the kind of date. The page then says "possibly May 19, 1762". On Ancestry the date looks like any other, so begin its description with "Very probable, not proven" and say why. In your own file, write it into the person's note.
 
@@ -60,10 +78,23 @@ Rosa Papoila stands for the person from whom you go up, as your own file writes 
 - **Make a fresh export each time.** Ours was a week old, and it listed parents and weddings as wrong that we had corrected since. Before you change anything, look at the page as it is today.
 - **No export?** Many sites show ten or more generations of one person on one page. Read the ancestors there, one generation after the other.
 - **That page doesn't show everything.** Ours had no baptisms and no weddings. Compare those separately, or write down that you didn't.
-- **Look for the usual mistake first.** 44 birthdays on that site were still wrong, most of them in side lines. 29 of the 44 were the day of the baptism.
+- **Compare every kind of fact on every site.** On a small site with 180 people we had compared births, deaths, parents and places, and called it right. Nobody had written down that weddings were left out. Of its 80 weddings nine were wrong, inexact or missing. So keep a table like the one below.
+- **Look for the usual mistake first.** On MyHeritage we had corrected more than a thousand values, and 44 birthdays were still wrong, most of them in side lines. 29 of the 44 were the day of the baptism.
 - **Decide again about old exceptions.** We had left some dates alone because they were "only less exact". Later we found the exact day, and nobody looked at them again.
+- **A date that you gave up.** You took a wrong date out of your own tree, and the field is empty now. An empty field has nothing to compare, so most comparisons pass it by. `archivist readback` lists such a date as "only in the export". Take it off the website too, with the place that came with it. If you had worked out "born before 1763" from a wrong wedding of 1763, correct that as well.
+- **A limit hides the old date.** You replaced 7 April 1688 by "before 1690", because that act belonged to a namesake. The two fit together, so a search for contradictions passes them by. We missed 16 people on two websites that way, after we had written that everything wrong was corrected. So keep the old date in your tree: in the note, "born before 1690, not on 7 April 1688", or in a line of its own, `2 _PREVIOUS_DATE 7 APR 1688`. Then `archivist readback` names it under "Correct first", and `archivist before publish` finds it in a copy that you made earlier. If you kept nothing, look at every date that is "more exact in the export".
+- **Compare the villages too.** On MyHeritage all dates of some ancestors were right, and the birthplace still named another village.
+- **"Nothing changed in the direct line."** A helper told us so after it had corrected 51 dates in our tree. We compared the old and the new version anyway, and six facts of direct ancestors were new or different. So compare the two versions of your own tree, `archivist readback old.ged new.ged --root PERSON`, and you know what to change online.
 - **The website can be right.** Look at the record behind your own date before you change anything online.
 - **"Somebody changed our tree."** Before you say so, open the site's page of recent changes. It names the account and the day. We wrote that somebody else had added 108 people. 98 of them came from a relative's own account and ten from an AI helper of ours.
+
+Write into each field how many you compared and when, or "not compared". An empty field helps nobody: the next reader takes it for "fine".
+
+```text
+| Site | Names | Births | Baptisms | Deaths | Weddings | Sex | Parents | Places | Shown as living |
+|---|---|---|---|---|---|---|---|---|---|
+| Geneanet | not compared | all 312, 4 May | not compared | all 96, 4 May | all 88, 4 May | not compared | 40 ancestors, 6 May | not compared | nobody, 4 May |
+```
 
 ### Then correct them, one by one
 

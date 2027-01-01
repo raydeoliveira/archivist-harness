@@ -17,6 +17,7 @@ import sys
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
+import harness_io as hio  # noqa: E402
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +60,7 @@ _LABELS = {
     "spouse": "spouse", "husband": "spouse", "wife": "spouse",
 }
 _LABEL_LINE = re.compile(rf"^[ \t]*({'|'.join(_LABELS)})[ \t]*:[ \t]*(\S.*)$", re.IGNORECASE | re.MULTILINE)
+_WIFE_WITHOUT_NAME = re.compile(r"(?:sua|s\.a|his|her)[ \t]+(?:mulher|molher|m\.?er|esposa|wife)\b", re.IGNORECASE)
 _BORN = re.compile(r"\((?:nascid[oa]|née|nee|born)[^)]*\)", re.IGNORECASE)
 _RESTORED = re.compile(r"(?<=\w)\[(\w{1,8})\]|\[(\w{1,8})\](?=\w)")  # Ma[no]el
 _LEADING_NAME = re.compile(rf"[ \t]*({_NAME})")
@@ -67,7 +69,7 @@ _LEADING_NAME = re.compile(rf"[ \t]*({_NAME})")
 _DOUBT = re.compile(
     r"\b(?:not|never|no longer|instead|unlike|rather than|wrong\w*|incorrect\w*|reject\w*|disput\w*|separate[ds]?|"
     r"different|distinct|namesakes?|former\w*|previous\w*|supersed\w*|withdrawn|impossible|disproved?|conflict\w*|"
-    r"candidates?|held|versus|vs|error|erro|errad[oa]|em vez|hom[oó]nim\w*|homonyms?|não (?:é|era|foi)|"
+    r"candidates?|held|versus|vs|error|erro|errad[oa]|em vez|digo|hom[oó]nim\w*|homonyms?|não (?:é|era|foi)|"
     r"belongs? to|grandparents?|grandson|granddaughter|cousin|aunt|uncle|nephew|niece|av[oóô]s?|net[oa]|prim[oa]|ti[oa]|sobrinh[oa]|"
     r"godparents?|sponsors?|padrinhos?|madrinha|testemunhas?|witness\w*)\b",
     re.IGNORECASE,
@@ -86,21 +88,45 @@ _KEYWORDS = re.compile(
 )
 
 
-def _ends_sentence(name: str) -> bool:
-    """`Gomes.` ends a sentence; `M.el`, `Fr.co` and `Ant.` are abbreviations."""
-    last = name.split()[-1]
-    return last.endswith(".") and "." not in last[:-1] and len(last) > 5
+# What may follow a full stop after a name: "widow of Rosa Papoila. The bride ...", and not "widow of Ant. Papoila".
+_STOP = re.compile(rf"(?<![\w.])([\w'’~.ªº]+)\.[ \t]+(?=({_CAPITAL}))")
+_BEGINS_SENTENCE = frozenset(
+    "the this that these both but and no not he she it his her its they their in on at as by for from one all read see compare born died buried "
+    "baptized baptised married witness witnesses godparents godfather godmother sponsors parents bride groom o os um uma ele ela foi era no na em por "
+    "padrinho padrinhos madrinha testemunha testemunhas avos pais noiva noivo".split()
+)
+
+
+def _ends_sentence(word: str) -> bool:
+    """`Gomes.` ends a sentence. `M.el.`, `Franc.` and `S.` are short forms, and a word of fewer than four letters may be one."""
+    bare = word.rstrip(".")
+    return len(bare) > 3 and "." not in bare and not gm.is_short_form(f"{bare}.") and gm.strip_accents(bare.lower()) not in gm.TITLES
+
+
+def _sentences_apart(text: str) -> str:
+    """The text with a line break after each sentence, because no name runs over a line break. The space behind it shows that the sentence ends there too."""
+    def cut(m: re.Match) -> str:
+        ends = gm.strip_accents(m[2].lower()) in _BEGINS_SENTENCE or _ends_sentence(m[1])
+        return f"{m[1]}.\n " if ends else m[0]
+    return _STOP.sub(cut, text)
 
 
 def _subject_before(text: str, start: int) -> tuple[str, str] | None:
     """(name, ID) just before the phrase; empty when a sentence starts here; None when it is unclear."""
     before = text[max(0, start - 90):start]
     m = _SUBJECT.search(before)
-    if m and not _ends_sentence(m["name"]):
+    if m and not (m["name"].endswith(".") and _ends_sentence(m["name"].split()[-1])):
         return m["name"].strip(" ."), (m["id"] or m["id2"] or "").strip("@")
     if m or _FRESH_START.search(before):
-        return "", ""
+        return None if _in_brackets(text, start) else ("", "")
     return None
+
+
+def _in_brackets(text: str, start: int) -> bool:
+    """"Son of Ivo Melro (born 1850; son of Gil Melro and Ana)" names the parents of Ivo, not those of the person on whose page it stands."""
+    line = text[max(text.rfind("\n", 0, start) + 1, start - 300):start]
+    opened = line.rfind("(")
+    return opened > line.rfind(")") and bool(line[:opened].strip())
 
 
 def _doubtful(text: str, start: int, end: int) -> bool:
@@ -110,7 +136,7 @@ def _doubtful(text: str, start: int, end: int) -> bool:
 
 
 def _quote(text: str, start: int, end: int) -> str:
-    return " ".join(text[max(0, start - 30):end].split())
+    return hio.Excerpt(" ".join(text[max(0, start - 30):end].split()), text[max(0, start - 110):end + 80])
 
 
 def _from_phrases(text: str) -> list[Statement]:
@@ -124,6 +150,8 @@ def _from_phrases(text: str) -> list[Statement]:
                 names: tuple[tuple[str, str], ...] = (("spouse", m["a"] or m["b"] or m["c"]),)
             else:
                 second = m["b"] or (m["b2"] if not _OTHER_PEOPLE.search(text, m.end("a"), m.start("b2")) else None)
+                if second and _WIFE_WITHOUT_NAME.match(second):
+                    second = None
                 names = (("father", m["a"]), ("mother", second)) if second else (("parent", m["a"]),)
             sex = "M" if m["male"] else "F" if m["female"] else ""
             names = tuple((role, name.strip(" .,'’")) for role, name in names)
@@ -136,14 +164,15 @@ def _from_labels(text: str) -> list[Statement]:
     out = []
     for m in _LABEL_LINE.finditer(text):
         role = _LABELS[m[1].casefold()]
-        names = [found[1] for part in _BORN.sub("", m[2]).split(",") if (found := _LEADING_NAME.match(part))]
+        first_sentence = _sentences_apart(_BORN.sub("", m[2])).split("\n")[0]
+        names = [found[1].strip(" .") for part in first_sentence.split(",") if (found := _LEADING_NAME.match(part))]
         if role == "parents":
             pairs = (("father", names[0]), ("mother", names[1])) if len(names) == 2 else ()
         else:
             pairs = ((role, names[0]),) if names else ()
         if pairs:
-            relation = "spouse" if role == "spouse" else "parents"
-            out.append(Statement(relation, "", "", "", pairs, " ".join(m[0].split())[:120]))
+            relation, line = "spouse" if role == "spouse" else "parents", " ".join(m[0].split())
+            out.append(Statement(relation, "", "", "", pairs, hio.Excerpt(line[:120], line[:200])))
     return out
 
 
@@ -153,7 +182,7 @@ def statements(text: str) -> tuple[Statement, ...]:
     if not _KEYWORDS.search(text):
         return ()
     text = _RESTORED.sub(r"\1\2", text)
-    return tuple(_from_phrases(text) + _from_labels(text))
+    return tuple(_from_phrases(_sentences_apart(text)) + _from_labels(text))
 
 
 def _surnames_meet(a: gm.NameKey, b: gm.NameKey) -> bool:
@@ -175,6 +204,15 @@ def _is_subject(name: str, person: gm.Person) -> bool:
         if gm.same_first_name(key, own) and _surnames_meet(key, own) and (gm.alike(key.first, own.first) or short <= long):
             return True
     return False
+
+
+def rather_about(statement: Statement, person: gm.Person, relative: gm.Person) -> bool:
+    """"Rui Melro Gaio, son of Gil" on the page of Rui, who has no surname there and whose father is Rui Melro Gaio, tells of the father."""
+    words = {*gm.name_key(statement.subject).words}
+
+    def has_them_all(one: gm.Person) -> bool:
+        return any(words <= {*own.words, *own.aside} for own in map(gm.name_key, one.names))
+    return bool(words) and not has_them_all(person) and has_them_all(relative)
 
 
 def about(statement: Statement, person: gm.Person) -> bool:

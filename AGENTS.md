@@ -82,7 +82,7 @@ The steps are `search`, `read`, `link`, `write` and `publish`.
 
 **Publishing and people**
 
-26. Nothing about living people leaves the vault. No death on record and born less than 110 years ago means living.
+26. Nothing about living people leaves the vault. No death on record and born less than 110 years ago means living. If you find such data, say where it stands, and don't repeat it in your answer.
 27. Never publish, send, pay, merge or delete without a clear yes from the owner for exactly that.
 28. Never tick "I am not a robot". Leave the page open and tell the owner.
 29. A clean check is not proof. Say what you tested and what the test cannot see.

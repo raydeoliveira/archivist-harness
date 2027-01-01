@@ -370,6 +370,39 @@ def write_json_atomic(path: Path, payload: Any, *, indent: int = 2, **options: A
     write_text_atomic(path, json.dumps(payload, indent=indent, ensure_ascii=False) + "\n", **options)
 
 
+_HIDDEN_PART = re.compile(r"<!--|<(script|style)\b", re.IGNORECASE)
+
+
+def without_hidden_parts(page: str, put: Callable[[str], str], *, scripts: bool = True) -> str:
+    """A web page or a text without its comments, and without scripts and styles. `put` says what stands there instead, such as the line ends.
+
+    A part that is never closed stays: readers may see what follows it. Each end is looked for once, so many unclosed ones cost no time.
+    """
+    out, at, endless = [], 0, set()
+    for begin in _HIDDEN_PART.finditer(page):
+        kind = (begin[1] or "").lower()
+        if begin.start() < at or kind in endless or kind and not scripts:
+            continue
+        end = re.compile(rf"</{kind}\s*>" if kind else "-->", re.IGNORECASE).search(page, begin.end())
+        if end is None:
+            endless.add(kind)
+            continue
+        out += [page[at:begin.start()], put(page[begin.start():end.end()])]
+        at = end.end()
+    return "".join(out) + page[at:]
+
+
+class Excerpt(str):
+    """A piece of a text for an answer. `whole` is the text around it: a name that the cut goes through is only found there."""
+
+    whole: str
+
+    def __new__(cls, shown: str, whole: str) -> Excerpt:
+        piece = super().__new__(cls, shown)
+        piece.whole = whole
+        return piece
+
+
 def clean_excerpt(value: Any, width: int, fallback: str = "unrecorded") -> str:
     """Truncate cleanly on a word boundary instead of slicing mid-word."""
     if isinstance(value, dict):

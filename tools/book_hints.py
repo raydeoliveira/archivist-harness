@@ -220,7 +220,7 @@ def _on_lists(vault: Path, code: str, years: tuple[int, int], people: list[str],
 
 def _acts_with(acts: ai.ActList, years: tuple[int, int], people: list[str], option: str) -> list[str]:
     good, weak = ai.find(acts, people, years)
-    out = [f"In the list of acts{'' if ai.in_years(act, years) else ', outside your years'}: {acts.shown(act)}." for act in good[:ACTS_SHOWN]]
+    out = [f"In the list of acts{'' if ai.in_years(act, years) else ', outside your years'}: {acts.shown(act)}.{_second_sense(people, act)}" for act in good[:ACTS_SHOWN]]
     if len(good) > ACTS_SHOWN:
         out.append(f"... and {len(good) - ACTS_SHOWN} more acts with these names: {_pictures(act.picture for act in good[ACTS_SHOWN:])}.")
     if good and ai.in_years(good[0], years):
@@ -232,6 +232,12 @@ def _acts_with(acts: ai.ActList, years: tuple[int, int], people: list[str], opti
     if not good and unclear:
         out.append(f"No act in {acts.name} has these names. But in {hio.count(len(unclear), 'act')} of your years a name could not be read or is not sure: {_pictures(act.picture for act in unclear)}. Look there first.")
     return out
+
+
+def _second_sense(people: list[str], act: ai.Act) -> str:
+    """The act fits only when a short form is read in its rarer sense."""
+    words = ai.read_otherwise([ai.written(name) for name in people], act)
+    return f" {' and '.join(words)}. Compare it with sure words of the same hand." if words else ""
 
 
 def _in_remarks(acts: ai.ActList, years: tuple[int, int], people: list[str], known: set[int]) -> list[str]:

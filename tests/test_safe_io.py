@@ -47,6 +47,18 @@ class VerifiedReadTests(unittest.TestCase):
         self.assertEqual(hio.read_json(self.path.with_name("absent.json"), {"a": 1}), {"a": 1})
 
 
+class HiddenPartTests(unittest.TestCase):
+    def test_comments_scripts_and_styles_go_and_everything_else_stays(self) -> None:
+        for page, left, left_in_a_text in (
+            ("ab<!-- x -->cd", "ab·cd", "ab·cd"), ("<!-- a --><!-- b -->c", "··c", "··c"), ("a<!-- b", "a<!-- b", "a<!-- b"),
+            ("a<style>b</STYLE >c", "a·c", "a<style>b</STYLE >c"), ("a<!-- <script> -->b<script>c</script>d", "a·b·d", "a·b<script>c</script>d"),
+            ("<script>'<!--'</script>a-->b", "·a-->b", "<script>'·b"), ("<script>a<!-- b -->c", "<script>a·c", "<script>a·c"), ("<script>a</style>b</script>c", "·c", "<script>a</style>b</script>c"),
+            ("<!-- a <!-- b --> c --> d", "· c --> d", "· c --> d"), ("<scripture>a</scripture>", "<scripture>a</scripture>", "<scripture>a</scripture>"),
+        ):
+            with self.subTest(page):
+                self.assertEqual([hio.without_hidden_parts(page, lambda part: "·", scripts=scripts) for scripts in (True, False)], [left, left_in_a_text])
+
+
 class AtomicWriteTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

@@ -6,6 +6,7 @@
 - A name key folds old Portuguese spellings and abbreviations (Frz, Glz, Roiz, Ant.o, M.a) for
   comparison only. Reports always show the name as it stands in the file.
 - A date on hold is written `2 _DISPUTED_DATE 3 MAY 1750` in place of `2 DATE`. It is still tested, but never proves an error.
+- A date that somebody gave up can stay as `2 _PREVIOUS_DATE 3 MAY 1750` beside the new one. No test uses it, but `readback` and `before publish` know it again on a website or in a copy.
 Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from functools import lru_cache
 import html
+from itertools import combinations
 from pathlib import Path
 import re
 import sys
@@ -49,6 +51,7 @@ _MONTH_WORDS = {
     12: "dec december dezembro dez diciembre dic",
 }
 MONTHS = {word.upper(): number for number, words in _MONTH_WORDS.items() for word in words.split()}
+MONTH_NAMES = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
 
 _CALENDAR = re.compile(r"^(?:@#D([A-Z ]+?)@|(GREGORIAN|JULIAN|FRENCH_R|HEBREW)\b)\s*(.*)$")
 _BETWEEN = re.compile(r"^(?:BET(?:WEEN)?\.?|ENTRE)\s+(.+?)\s+(?:AND|E|TO|-)\s+(.+)$")
@@ -88,6 +91,16 @@ class DateValue:
     def known(self) -> bool:
         return self.low > OPEN_LOW or self.high < OPEN_HIGH
 
+    @property
+    def closed(self) -> bool:
+        """Both ends are known. "BEF 1700" and "AFT 1700" are open on one side."""
+        return self.low > OPEN_LOW and self.high < OPEN_HIGH
+
+    @property
+    def sure(self) -> bool:
+        """It may prove something: no guess, a day that the calendar has, and an end that is not before the beginning."""
+        return self.known and not self.approx and not self.problem and self.low <= self.high
+
 
 def day_number(year: int, month: int, day: int, *, julian: bool = False) -> int:
     """Julian Day Number, so that dates of both calendars can be compared."""
@@ -100,6 +113,40 @@ def day_number(year: int, month: int, day: int, *, julian: bool = False) -> int:
 
 def day_of(value: date) -> int:
     return day_number(value.year, value.month, value.day)
+
+
+def _calendar(day: int) -> date:
+    """Python knows only the years 1 to 9999, so a day outside them counts as the first or the last one."""
+    return date.fromordinal(min(max(1, day - 1721425), date.max.toordinal()))
+
+
+def year_of(day: int) -> int:
+    """The Gregorian year of a Julian Day Number."""
+    return _calendar(day).year
+
+
+def day_text(day: int) -> str:
+    """A Julian Day Number as GEDCOM writes it, such as 31 DEC 1702."""
+    found = _calendar(day)
+    return f"{found.day} {MONTH_NAMES[found.month - 1]} {found.year}"
+
+
+def years_earlier(day: int, years: int) -> int:
+    """The same day of the calendar so many years before. The 29th of February becomes the 1st of March."""
+    found = _calendar(day)
+    year = found.year - years
+    return day_number(year, *((3, 1) if (found.month, found.day) == (2, 29) and _month_length(year, 2, False) == 28 else (found.month, found.day)))
+
+
+def years_between(first: int, last: int) -> float:
+    """Years by the calendar. On the 14th birthday it is 14, however the leap years fall."""
+    if first > last:
+        return -years_between(last, first)
+    if last - first > 10 ** 6:  # one side is open
+        return (last - first) / YEAR
+    full = year_of(last) - year_of(first)
+    full -= years_earlier(first, -full) > last
+    return full + (last - years_earlier(first, -full)) / 367
 
 
 def _month_length(year: int, month: int, julian: bool) -> int:
@@ -235,35 +282,35 @@ def _bare(text: str) -> str:
 _ABBREVIATIONS = {
     "antonio": "ant anto antt antto antonyo",
     "antonia": "anta antta",
-    "maria": "ma mara mra marja",
+    "maria": "ma mara mra marja mria m.ia",
     "manuel": "mel mnel manl manel mael manoel",
-    "joao": "j.o joam jono johao joa joan jeam",
+    "joao": "j.o joam jono johao joa joan jeam jao jhoao jhoam jhoan i.o y.o",
     "jose": "j.e je joze jozeph joseph jph jos josef josefe jusef jusepe juse jusep jusefe",
-    "francisco": "fro frco fran.co franco. fco franc fransisco franc.o",
-    "francisca": "frca fran.ca fca fransisca franc.a",
+    "francisco": "fro frco fran.co franco. fco franc fransisco franc.o franc.co fran.o",
+    "francisca": "frca fran.ca fca fransisca franc.a franc.ca fran.a",
     "domingos": "d.os domos dgos domgos",
     "domingas": "d.as domas dgas domgas",
     "pedro": "p.o p.ro pero",
-    "sebastiao": "seb sebam sebao sebastiam sbam sbao",
+    "sebastiao": "seb sebam sebao sebastiam sbam sbao bastiao sabastiao seb.tam",
     "goncalo": "g.lo g.co gco glo gonco g.o",
-    "jeronimo": "jmo jeromo jermo hieronimo hiermo jero jrmro",
+    "jeronimo": "jmo jeromo jermo hieronimo hiermo jero jrmro jrm.o",
     "jeronima": "jma jeroma jerma hieronima hierma",
     "lourenco": "l.co lourco loureco lourenso",
-    "miguel": "mgel migl mig.el",
-    "margarida": "margda mgda marga marda",
-    "madalena": "magdalena madanela magdanela madaglena madala mag.da",
-    "catarina": "c.na cata catna catherina catharina caterina cn.a chatarina chaterina",
-    "isabel": "izel isel iz.el ysabel izabel isabela",
+    "miguel": "mgel migl mig.el migel",
+    "margarida": "margda mgda marga marda margaida",
+    "madalena": "magdalena madanela magdanela madaglena madala mag.da magda mad.a",
+    "catarina": "c.na cata catna catherina catharina caterina cn.a chatarina chaterina cat.ra catra cathra cna catrina",
+    "isabel": "izel isel iz.el ysabel izabel isabela iz.a iza isa isabe",
     "bernardo": "berndo bernado",
     "bernarda": "bernda",
-    "barbara": "barb.a barbora",
-    "custodio": "custo",
+    "barbara": "barb.a barbora barb.ra barbr.a",
+    "custodio": "custo costodio",
     "custodia": "custa",
-    "agostinho": "agost.o agto ago",
+    "agostinho": "agost.o agto ago agustinho",
     "alexandre": "alexe",
     "afonso": "affo af.o a.o",
     "andre": "and.e",
-    "vicente": "vte victe",
+    "vicente": "vte victe visente",
     "joaquim": "joaqm joachim",
     "joaquina": "joaqna joachina",
     "pascoal": "paschoal pasqual",
@@ -271,7 +318,7 @@ _ABBREVIATIONS = {
     "teresa": "tha thera thereza taresa tareja",
     "brigida": "brizida brisida brisda briseda",
     "ines": "ignes ignez",
-    "bartolomeu": "bertolameu bertolameo bartolameu bartolameo bartolomeo",
+    "bartolomeu": "bertolameu bertolameo bartolameu bartolameo bartolomeo b.meu",
     "ursula": "ursela ursola",
     "marcelina": "marsalina marcalina",
     "josefa": "josepha jozepha",
@@ -282,20 +329,20 @@ _ABBREVIATIONS = {
     "engracia": "ingracia emgracia",
     "belchior": "melchior",
     "gregorio": "grigorio",
-    "diogo": "dgo",
-    "mateus": "matheos",
-    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez frez fres frs",
-    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves",
-    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs rods rodrs",
-    "alves": "alz alvz alvs alvares alvrz alvarez alvez",
-    "martins": "miz mrz martz mriz martinz",
-    "pires": "piz pirz pz",
+    "diogo": "dgo di.o",
+    "mateus": "matheos mateos",
+    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez frez fres frs friz fris fern.des",
+    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves gls gz",
+    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs rods rodrs riz",
+    "alves": "alz alvz alvs alvares alvrz alvarez alvez alures alurez alvres alveres alvis aluis",
+    "martins": "miz mrz martz mriz martinz martis martinis",
+    "pires": "piz pirz pz priz pris prz p.es pyz pis",
     "pereira": "pera perra pra p.ra per.a",
     "peres": "perz perez",
     "lopes": "lopz lpz",
-    "gomes": "gomz goz gmz",
-    "marques": "marqz marqs mqs",
-    "simoes": "simz simois simoens simoins smz simonis simoniis",
+    "gomes": "gomz goz gmz gom.",
+    "marques": "marqz marqs mqs marq. marqes marges",
+    "simoes": "simz simois simoens simoins smz simonis simoniis simoi",
     "domingues": "domingz dmz dgz dom.es d.es d.ez d.oz dominges",
     "dias": "diz dis",
     "nunes": "nunz",
@@ -307,15 +354,15 @@ _ABBREVIATIONS = {
     "carvalho": "carvo carvlho",
     "carvalha": "carva",
     "conceicao": "concam concao",
-    "oliveira": "olivra oliva. oliv.a olvra oliv.ra olra doliveira doliura",
-    "ferreira": "ferra frra ferr.a fr.a f.ra",
+    "oliveira": "olivra oliva. oliv.a olvra oliv.ra olra doliveira doliura dolivra dolivera olivera",
+    "ferreira": "ferra frra ferr.a fr.a f.ra fer.a",
     "silva": "s.a sva dasilva",
     "santos": "stos",
     "santo": "sto",
-    "ribeiro": "ribro",
-    "ribeira": "ribra",
+    "ribeiro": "ribro rib.o",
+    "ribeira": "ribra rib.a",
     "teixeira": "teixra txra teixa texra",
-    "almeida": "almda",
+    "almeida": "almda dalmda dalmeida",
     "nogueira": "nogra",
     "loureiro": "lour.o lourro",
     "fonseca": "fonsca fonca",
@@ -326,21 +373,45 @@ _ABBREVIATIONS = {
     "cristovao": "xpao xpovao xptovao",
     "gaspar": "g.ar gpar gasp.ar",
     "cecilia": "sisilia sesilia cisilia cicilia cesilia",
-    "inacio": "inasio",
+    "inacio": "inasio ign.o",
     "apolonia": "polonia pelonia",
     "filipa": "felipa",
     "estevao": "stevao",
     "nicolau": "nicolao niculao",
     "batista": "bapta bauta bautista",
-    "jorge": "jorze jorse jorgue jorije gorge george",
-    "monteiro": "montro",
+    "jorge": "jorze jorse jorgue jorije gorge george jorje jorie",
+    "monteiro": "montro monro",
     "monteira": "montra",
     "cruz": "crux",
     "sa": "saa",
     "moco": "moso",
     "velho": "v.o",
+    "sebastiana": "bastiana sabastiana",
+    "inacia": "ign.a",
+    "alvaro": "alv.o alu.o alvro",
+    "baltasar": "b.ar baltesar",
+    "tome": "tomee",
+    "simao": "sim.o",
+    "onofre": "inofre ignofre",
+    "lourenca": "l.ca lour.ca",
+    "anes": "enes eanes",
+    "correia": "corra",
+    "vaz": "vaaz",
+    "sousa": "sosa soza",
+    "migueis": "migeis migues miguis",
+    "moreira": "mor.a",
+    "branco": "br.co",
+    "branca": "br.ca",
+    "senhora": "sen.ra snra",
 }
 _EXPAND = {form: modern for modern, forms in _ABBREVIATIONS.items() for form in forms.split()}
+# These mean a first name only where a first name stands: "C.a Jorge" is Catarina, and "Ana da C.a" can be Cunha or Costa.
+_FIRST = {"c.a": "catarina", "d.o": "diogo", "r.o": "rodrigo", "martim": "martinho", "joane": "joao", "joanne": "joao", "johane": "joao", "johanne": "joao"}
+# Short forms with a second sense. The tables give the usual one, and a comparison has to try the other one too.
+_SECOND_SENSE = {"d.o": "Domingos", "l.ca": "Luzia", "mor.a": "Moura"}
+# A raised ending: "Camarn.ra", "Pinhr.o" and "Caldr.a" are Camarneira, Pinheiro and Caldeira. "Pedr.a" and "Mour.a" stay, because they can be whole words.
+_RAISED = re.compile(r"(\w{3,})\.r([oa])|(\w+(?:l[dmtuv]|[ln]h|r[bntuv]))r\.([oa])")
+_WHOLE = frozenset("alexandra alvaro castro isidro leandro pedra pedro sandra".split())
 
 _SPELLING = tuple(
     (re.compile(pattern), repl)
@@ -348,7 +419,7 @@ _SPELLING = tuple(
         (r"[pf]h", "f"), (r"th", "t"), (r"chr", "cr"), (r"y", "i"), (r"z", "s"), (r"mp(?=[tc])", "n"),
         (r"^h", ""), (r"^i(?=[aeou]..)", "j"), (r"j(?=[^aeiou])", "i"), (r"^u(?=[aeiou])", "v"), (r"^v(?=[^aeiou])", "u"), (r"gu(?=[ao])", "g"), (r"qu(?=[ao])", "c"),
         (r"([bcdfgklmnprst])\1", r"\1"), (r"(?:(?<=[aeiour])|(?<=.l))u(?=[aeio])", "v"), (r"gn", "n"), (r"[cp]t", "t"), (r"am$", "ao"),
-        (r"(?<=[ao])ens$", "es"), (r"aes$", "ais"), (r"ea$", "eia"),
+        (r"(?<=[ao])ens$", "es"), (r"aes$", "ais"), (r"(?:oes|oins)$", "ois"), (r"ea$", "eia"), (r"(?<=\w{3})aa$", "ao"), (r"(?<=[aeiou])m(?=[cdfgjlqrstvz])", "n"),
     )
 )
 _WORD = re.compile(r"[^\W\d_]+(?:\.[^\W\d_]+)*\.?")
@@ -369,13 +440,24 @@ def _respell(word: str) -> str:
 @lru_cache(maxsize=65536)
 def fold_word(word: str) -> str:
     """One word in its comparison form: `M.el`, `Manoel` and `Manuel` give the same text."""
-    low = strip_accents(re.sub("(?<=.[^a])ã$", "ão", word.lower()))  # Simã is Simão, but Saã is Sá
+    low = re.sub("(?<=.[^a])ã$", "ão", word.lower())  # Simã is Simão, but Saã is Sá
+    low = strip_accents(re.sub("([ãẽĩõũ])(?=[b-df-hj-np-tv-z])", r"\1n", low)).lower()  # Fernãdes, Martĩs
     plain = low.replace(".", "")
     respelled = _respell(plain)
     for form in (low, low.rstrip("."), plain, plain.replace("u", "v"), respelled):
         if form in _EXPAND:
             return _respell(_EXPAND[form])
+    if (m := _RAISED.fullmatch(low.rstrip("."))) and plain not in _WHOLE:
+        stem = re.sub("[gq]$", r"\g<0>u", m[1] or m[3])  # Fig.ra is Figueira
+        return _respell(f"{stem}eir{m[2] or m[4]}")
     return respelled
+
+
+def is_short_form(word: str) -> bool:
+    """`Ant.`, `Fran.co` and `Roiz` leave letters out. `Manoel` and `Thome` are only old spellings."""
+    low = strip_accents(word.lower())
+    full = next((table[form] for form in (low, low.rstrip(".")) for table in (_EXPAND, _FIRST) if form in table), "")
+    return len(full) > len(low.replace(".", "")) + 1
 
 
 def _words(text: str) -> frozenset[str]:
@@ -386,7 +468,7 @@ def _words(text: str) -> frozenset[str]:
 PARTICLES = _words("de da do das dos d e a o as os del della di la le y von van")
 TITLES = _words(
     "padre pe frei fr dom dona doutor dr dra alferes capitao cap sargento licenciado ldo bacharel reverendo revdo "
-    "senhor senhora sr sra snr mr mrs miss dor capam cappam captam cpam sargto lecenciado"
+    "senhor senhora sr sra snr mr mrs miss dor capam cappam captam cpam sargto lecenciado rdo"
 )
 GENERATION_MARKS = _words("moco velho novo junior jr filho senior")
 UNKNOWN_NAME_WORDS = _words("unknown desconhecido desconhecida incognito incognita ignorado ignorada nn unnamed")
@@ -430,23 +512,77 @@ class NameKey:
         return self.first in UNKNOWN_NAME_WORDS or self.first in _KIN_WORDS and bool(UNKNOWN_NAME_WORDS & set(self.rest))
 
 
-def _fold_words(text: str) -> list[str]:
+def _plain_signs(text: str) -> str:
     text = unicodedata.normalize("NFC", text)  # some programs write ã as two signs
-    text = re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
-    text = re.sub(r"\b[dD]'", " ", text)
-    return [fold_word(w) for w in _WORD.findall(text)]
+    return re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
+
+
+def _written_words(text: str) -> list[str]:
+    return _WORD.findall(re.sub(r"\b[dD]'", " ", _plain_signs(text)))
+
+
+def fold_words(text: str) -> list[str]:
+    return [fold_word(w) for w in _written_words(text)]
+
+
+def _name_words(text: str) -> list[str]:
+    """The words of one name without titles and particles. Some short forms count as a first name only, and "D.o" is Diogo there, not "do"."""
+    words: list[str] = []
+    for written in _written_words(text):
+        word = fold_word(written)
+        if not words:
+            word = _FIRST.get(written.lower(), word)
+        if word and word not in PARTICLES and word not in TITLES:
+            words.append(word)
+    return words
+
+
+@lru_cache(maxsize=65536)
+def other_senses(name: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """This name with its unclear short forms in their second sense, and which ones these are: (("Domingos Melro", ('"D.o" can be Domingos',)),).
+
+    "D.o" is a first name only at the head of a name. Behind another word it is "do".
+    """
+    text = _plain_signs(name)
+    unclear = [(m, sense) for i, m in enumerate(_WORD.finditer(text)) if (sense := _SECOND_SENSE.get(m[0].lower())) and (i == 0 or m[0].lower() != "d.o")]
+    found = []
+    for number in range(1, len(unclear) + 1):
+        for chosen in combinations(unclear, number):
+            other = text
+            for m, sense in reversed(chosen):
+                other = other[: m.start()] + sense + other[m.end() :]
+            found.append((other, tuple(f'"{m[0]}" can be {sense}' for m, sense in chosen)))
+    return tuple(found)
+
+
+_ROMAN_NUMBER = re.compile(r"[IVX]+")
+_NO_FIRST_NAME = PARTICLES | GENERATION_MARKS | UNKNOWN_WORDS
+
+
+@lru_cache(maxsize=65536)
+def name_parts(raw: str) -> tuple[str, str, str]:
+    """(first names, surname, what stands behind it). In "/Chan/ Siu Ming" the first names come last, as in the name of a person in China or Hungary."""
+    given, _, rest = raw.partition("/")
+    surname, _, behind = rest.partition("/")
+    if fold_words(surname) and not fold_words(_ASIDE.sub(" ", given)):
+        words = _written_words(_ASIDE.sub(" ", behind))
+        first = next((word for word in words if fold_word(word) not in TITLES), "")
+        if first and fold_word(first) not in _NO_FIRST_NAME and not _ROMAN_NUMBER.fullmatch(first):
+            return behind.strip(), surname.strip(), given.strip()
+    return given.strip(), surname.strip(), behind.strip()
 
 
 @lru_cache(maxsize=65536)
 def name_key(raw: str) -> NameKey:
-    given, slash, _ = raw.partition("/")
-    text = raw.replace("/", " ")
-    aside = {w for part in _ASIDE.findall(text) for w in _fold_words(part)}
+    given, surname, behind = name_parts(raw)
+    slash = "/" in raw
+    text = f"{given} {surname} {behind}".replace("/", " ") if slash else raw
+    aside = {w for part in _ASIDE.findall(text) for w in fold_words(part)}
     main, *others = _ALTERNATIVE.split(_ASIDE.sub(" ", text))
     for other in others:
-        aside.update(_fold_words(other))
-    words = [w for w in _fold_words(main) if w and w not in PARTICLES and w not in TITLES]
-    if slash and not _fold_words(_ASIDE.sub(" ", given)):
+        aside.update(fold_words(other))
+    words = _name_words(main)
+    if slash and not fold_words(_ASIDE.sub(" ", given)):
         words.insert(0, "")  # "/Pires/" is a surname without a first name
     marks = {w for w in words[1:] if w in GENERATION_MARKS} | (aside & GENERATION_MARKS) | set(re.findall(r"\d+", raw))
     words = words[:1] + [w for w in words[1:] if w not in GENERATION_MARKS]
@@ -462,7 +598,12 @@ def same_first_name(a: NameKey, b: NameKey) -> bool | None:
     for key in (a, b):
         if len(key.first) < 2 or key.first in UNKNOWN_WORDS:
             return None
-    return _found_in(a.first, (*b.words, *b.aside)) or _found_in(b.first, (*a.words, *a.aside))
+    return has_first_name(b, a.first) or has_first_name(a, b.first)
+
+
+def has_first_name(key: NameKey, first: str) -> bool:
+    """The name `key` holds this first name somewhere, perhaps in an older spelling."""
+    return _found_in(first, (*key.words, *key.aside))
 
 
 _SOUND = str.maketrans("eocb", "iusv")
@@ -505,6 +646,15 @@ EVENT_TAGS = frozenset(
     "BIRT CHR BAPM DEAT BURI CREM MARR DIV RESI CENS OCCU EDUC GRAD IMMI EMIG NATU CONF FCOM ORDN RETI "
     "BARM BASM CHRA ENGA MARB MARC MARL MARS ADOP EVEN PROB WILL".split()
 )
+# Lines with a date that shows nobody alive: about the file, work to do, an act for the dead, "it did not happen", or a date that somebody gave up
+_NO_SIGN_OF_LIFE = re.compile(
+    r"CHAN|CREA|OBJE|SOUR|S?NOTE|NAME|NO|ASSO|ALIA|FAM[CS]|HUSB|WIFE|CHIL|REFN|R[FI]N|EXID|UID|BAPL|CONL|WAC|INIL|ENDL|SLG[CPS]"
+    r"|_\w*(?:TODO|TASK|LOG|RESEA|CHECK|VERIF|REVIEW|LINK|URL|WEB|SYNC|EXPORT|IMPORT|SCAN|MEDIA|PHOT|CREA|UPD|CHAN|MODI|EDIT"
+    r"|FUN|INTE|GRAV|TOMB|OBIT|PRIOR|FORMER|DISPUT|DOUBT|REJECT|WRONG|CANDID|VARIANT)\w*")
+# Private lines in which a tree keeps a date that it no longer uses: _PREVIOUS_DATE below BIRT, or a whole _PRIOR_BIRT
+_NOT_USED = r"_(?:\w+_)?(?:PREV(?:IOUS)?|PRIOR|OLD|FORMER|DISPUTED|REJECTED|WRONG|SUPERSEDED|WITHDRAWN|MISATTRIBUTED)_"
+_UNUSED_DATE = re.compile(rf"{_NOT_USED}(?:\w+_)?DATE")
+_UNUSED_EVENT = re.compile(rf"{_NOT_USED}({'|'.join(sorted(EVENT_TAGS))})(?:_\w+)?")
 
 
 class Node:
@@ -539,6 +689,7 @@ class Event:
     bare: bool = False  # only "DEAT Y" or "AFT 1990": no date with an end, no place, source or note
     held: DateValue | None = None  # a doubtful date that somebody put on hold
     cited: tuple[str, ...] = ()  # what stands in its SOUR lines: links to source records, or a source in words
+    age: str = ""
 
 
 @dataclass(slots=True)
@@ -557,8 +708,11 @@ class Person:
     fams: list[str] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    other_dates: list[DateValue] = field(default_factory=list)  # of lines that no test knows, such as FACT, PROP and _MILT. Somebody lived then
+    unused_dates: list[tuple[str, DateValue]] = field(default_factory=list)  # (event, date) that the tree keeps and no longer uses, such as _PREVIOUS_DATE below BIRT
     cited: tuple[str, ...] = ()  # as in Event, for the whole record
     fields: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of names, places, causes and other short lines
+    other_names: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of every line that gives a name or a part of one, except NAME itself
     associated: bool = False
 
     @property
@@ -572,6 +726,11 @@ class Person:
     def date(self, *tags: str) -> DateValue | None:
         """The first (preferred) readable date among events with these tags."""
         return next((e.date for t in tags for e in self.events if e.tag == t and e.date and e.date.known), None)
+
+    def born_or_baptized(self) -> DateValue | None:
+        """The birth, or else the baptism. "Born before 6 June 1730" has no beginning, so there the baptism of 5 June says more."""
+        birth, baptism = self.date("BIRT"), self.date("BAPM", "CHR")
+        return next((value for value in (birth, baptism) if value and value.low > OPEN_LOW), birth or baptism)
 
     def held(self, *tags: str) -> DateValue | None:
         """The first date on hold among events that have no other date."""
@@ -591,6 +750,8 @@ class Family:
     events: list[Event] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    other_dates: list[DateValue] = field(default_factory=list)  # as in Person
+    unused_dates: list[tuple[str, DateValue]] = field(default_factory=list)
     cited: tuple[str, ...] = ()
     fields: list[tuple[str, str]] = field(default_factory=list)
 
@@ -612,9 +773,7 @@ class Tree:
     notes: dict[str, str] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     unread_dates: list[tuple[str, str]] = field(default_factory=list)
-
-    def names_of(self, *ids: str) -> str:
-        return ", ".join(f"{i} {self.people[i].name}" if i in self.people else i for i in ids)
+    repeated: list[Person] = field(default_factory=list)  # people whose record number somebody before them has. No test reads them, but the search for names does
 
     def names_a_source(self, item: Event | Person | Family) -> bool:
         """A link to a source record that is missing or empty names nothing."""
@@ -640,6 +799,46 @@ class Tree:
                     sex = self.people[pid].sex
                     out.append((pid, {"M": "father", "F": "mother"}.get(sex, role)))
         return out
+
+
+def join_people(tree: Tree, kept: str, other: str) -> None:
+    """Make one record of two, to try out what it brings. The most exact dates stand first, because many tests read only the first one."""
+    both = {kept, other}
+    by_birth = {family.id for family in tree.families.values() if both & {*family.children} and both & {*tree.natural_children(family)}}
+    mine, theirs = tree.people[kept], tree.people.pop(other)
+    mine.sex, mine.cited, mine.associated = mine.sex or theirs.sex, (*mine.cited, *theirs.cited), mine.associated or theirs.associated
+    for name in ("names", "events", "fams", "texts", "sources", "other_dates", "unused_dates", "fields", "other_names"):
+        getattr(mine, name).extend(getattr(theirs, name))
+    mine.famc = [ParentLink(family, family in by_birth) for family in dict.fromkeys(link.family for link in (*mine.famc, *theirs.famc))]
+    mine.events.sort(key=lambda event: 2 - event.date.closed - bool(event.date.ymd) if event.date else 3)
+    for family in tree.families.values():
+        for people in (family.husbands, family.wives, family.children):
+            people[:] = dict.fromkeys(kept if pid == other else pid for pid in people)
+        if both & family.special_children:
+            family.special_children = family.special_children - both | ({kept} if family.id not in by_birth else set())
+
+
+def circles(parents: dict[str, list[str]]) -> list[list[str]]:
+    """Ways up from parent to parent that come back to the same person, each from its lowest record number. [A, B]: B is a parent of A, and A is a parent of B."""
+    found: list[list[str]] = []
+    done: set[str] = set()
+    for start in parents:
+        way, place = [(start, iter(parents[start]))] if start not in done else [], {start: 0}
+        while way:
+            person, left = way[-1]
+            parent = next(left, None)
+            if parent is None:
+                way.pop()
+                done.add(person)
+                del place[person]
+            elif parent in place:
+                loop = [pid for pid, _ in way[place[parent]:]]
+                first = loop.index(min(loop))
+                found.append(loop[first:] + loop[:first])
+            elif parent not in done:
+                place[parent] = len(way)
+                way.append((parent, iter(parents.get(parent, ()))))
+    return found
 
 
 def decode_gedcom(raw: bytes) -> tuple[str, list[str]]:
@@ -717,7 +916,7 @@ def iter_records(text: str, faults: LineFaults | None = None) -> Iterator[Node]:
     """Yield one nested node for every level-0 record, with CONC and CONT already joined."""
     stack: list[Node] = []
     last = 0
-    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    for line in text.replace("\ufeff", "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):  # \ufeff stands where somebody joined two files
         m = _LINE.match(line)
         if not m:
             if stack and line.strip():
@@ -749,6 +948,17 @@ def iter_records(text: str, faults: LineFaults | None = None) -> Iterator[Node]:
         yield stack[0]
 
 
+# What people type into a field that they cannot fill, and into the death of somebody who is living. It says nothing about an event.
+_NO_ANSWER = frozenset(
+    "|n|na|n a|no|nao|none|nil|tba|unknown|not known|date unknown|place unknown|unknown date|unknown place|desconhecido|desconhecida|data desconhecida|local desconhecido"
+    "|ignorado|ignorada|incerto|incerta|unbekannt|inconnu|inconnue|desconocido|desconocida|private|privado|privada|prive|privat"
+    "|living|alive|still living|still alive|is living|is alive|vivo|viva|ainda vivo|ainda viva|esta vivo|esta viva|em vida|vivant|vivante|lebt|lebend".split("|"))
+
+
+def says_nothing(text: str) -> bool:
+    return " ".join(re.sub(r"[\W_]+", " ", strip_accents(text)).lower().split()) in _NO_ANSWER
+
+
 def _event(node: Node, owner: str, tree: Tree) -> Event:
     tag = node.tag
     if tag == "EVEN":
@@ -757,14 +967,32 @@ def _event(node: Node, owner: str, tree: Tree) -> Event:
     parsed = parse_date(raw) if raw else None
     if parsed is not None and not parsed.known:
         tree.unread_dates.append((owner, raw))
-    asserted = bool(raw or node.first("PLAC").strip()) or node.value.strip().upper() not in ("", "N", "NO")
+    asserted = not (says_nothing(raw) and says_nothing(node.first("PLAC")) and says_nothing(node.value))
     doubtful = node.first("_DISPUTED_DATE").strip()
     ends = parsed is not None and parsed.known and parsed.high < OPEN_HIGH
-    bare = all(kid.tag == "_DISPUTED_DATE" or kid.tag == "DATE" and not ends for kid in node.kids)
+    bare = all(kid.tag == "_DISPUTED_DATE" or kid.tag == "DATE" and not ends or kid.tag in _ANSWERS and not kid.kids and says_nothing(kid.value) for kid in node.kids)
     return Event(tag, parsed, asserted, bare=bare, held=parse_date(doubtful) if doubtful and not raw else None,
-                 cited=_cited(node))
+                 cited=_cited(node), age=node.first("AGE").strip())
 
 
+def _other_dates(record: Node) -> list[DateValue]:
+    """Readable dates of lines that are no events for the tests, and that show somebody alive all the same."""
+    dates = (parse_date(raw) for kid in record.kids if kid.tag not in EVENT_TAGS and not _NO_SIGN_OF_LIFE.fullmatch(kid.tag) and (raw := kid.first("DATE").strip()))
+    return [value for value in dates if value.known]
+
+
+def _unused_dates(record: Node) -> list[tuple[str, DateValue]]:
+    """(event, date) for each date that the tree keeps and no longer uses."""
+    out = []
+    for kid in record.kids:
+        whole = _UNUSED_EVENT.fullmatch(kid.tag) if kid.tag[:1] == "_" else None
+        if whole or kid.tag in EVENT_TAGS:
+            out += [(whole[1] if whole else kid.tag, parse_date(line.value.strip())) for line in kid.kids
+                    if whole and line.tag == "DATE" or line.tag[:1] == "_" and _UNUSED_DATE.fullmatch(line.tag)]
+    return [(tag, value) for tag, value in out if value.known]
+
+
+_ANSWERS = frozenset({"PLAC", "NOTE", "TYPE", "CAUS", "AGE", "AGNC"})
 _TEXT_TAGS = frozenset({"NOTE", "PAGE", "TEXT", "TITL", "ABBR"})
 _LINE_END = re.compile(r"<br\s*/?>|</(?:p|div|li|tr)>", re.IGNORECASE)
 _MARKUP = re.compile(r"</?[a-zA-Z][^<>]{0,200}>")
@@ -820,6 +1048,25 @@ def _short_fields(node: Node) -> list[tuple[str, str]]:
     return out
 
 
+# Programs have many lines for a nickname, a married name or a name in another script, and most of them stand below NAME. These stand beside it too.
+NAME_LINES = frozenset("ALIA ROMN FONE NICK _AKA _AKAN _MARNM _MARN".split())
+_NO_NAME_BELOW = re.compile(r"\w*(?:NPFX|NSFX|SPFX|TYPE|DATE|PLAC)|LANG|CHAN|CREA|_?UID|EXID|_PRIM|_PREF")
+_IS_A_NAME = re.compile(r"[^\W\d_]{2}|[\u3400-\u9fff]")
+
+
+def _other_names(nodes: Iterable[Node], *, below: bool = False) -> list[tuple[str, str]]:
+    out = []
+    for node in nodes:
+        value = node.value.strip()
+        if node.tag in _OTHER_THINGS or _NO_NAME_BELOW.fullmatch(node.tag):
+            continue
+        if (below or node.tag in NAME_LINES) and _IS_A_NAME.search(value) and not _POINTER.match(value) and not re.search(r"\d", value):
+            out.append((node.tag, value))
+        if below or node.tag == "NAME" or node.tag in NAME_LINES:
+            out += _other_names(node.kids, below=True)
+    return out
+
+
 def _is_natural(node: Node, *tags: str) -> bool:
     return all(kid.value.strip().lower() in _NATURAL for kid in node.get(*tags))
 
@@ -829,12 +1076,17 @@ def _person(record: Node, tree: Tree) -> Person:
     person.names = [kid.value for kid in record.get("NAME")]
     person.sex = record.first("SEX").strip().upper()[:1]
     person.fams = [kid.value.strip() for kid in record.get("FAMS")]
-    person.famc = [ParentLink(kid.value.strip(), _is_natural(kid, "PEDI", "STAT")) for kid in record.get("FAMC")]
+    adoptions, families = record.get("ADOP"), record.get("FAMC")
+    adopted = dict.fromkeys(link.value.strip() for event in adoptions for link in (event.get("FAMC") or (families if len(families) == 1 else ())))
+    person.famc = [ParentLink(family := kid.value.strip(), family not in adopted and _is_natural(kid, "PEDI", "STAT")) for kid in families]
+    person.famc += [ParentLink(family, False) for family in adopted if all(link.family != family for link in person.famc)]
     person.events = [_event(kid, person.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
+    person.other_dates, person.unused_dates = _other_dates(record), _unused_dates(record)
     person.texts = _texts(record, tree)
     person.cited = _cited(record)
     person.sources = _source_links(person.cited)
     person.fields = _short_fields(record)
+    person.other_names = _other_names(record.kids)
     person.associated = bool(record.get("ASSO", "ALIA"))
     return person
 
@@ -848,6 +1100,7 @@ def _family(record: Node, tree: Tree) -> Family:
         kid.value.strip() for kid in record.get("CHIL") if not _is_natural(kid, "PEDI", "_FREL", "_MREL", "STAT")
     }
     family.events = [_event(kid, family.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
+    family.other_dates, family.unused_dates = _other_dates(record), _unused_dates(record)
     family.texts = _texts(record, tree)
     family.cited = _cited(record)
     family.sources = _source_links(family.cited)
@@ -889,8 +1142,10 @@ def parse_tree(raw: bytes) -> Tree:
             tree.sources[record.xref] = "\n".join(_texts(record, tree))
             if not any(kid.value.strip() or kid.kids for kid in record.get(*_SAYS_WHAT_IT_IS)):
                 tree.empty_sources.add(record.xref)
-        elif record.tag == "INDI" and record.xref not in tree.people:
-            tree.people[record.xref] = _person(record, tree)
+        elif record.tag == "INDI":
+            person = _person(record, tree)
+            if tree.people.setdefault(record.xref, person) is not person:
+                tree.repeated.append(person)
         elif record.tag == "FAM" and record.xref not in tree.families:
             tree.families[record.xref] = _family(record, tree)
     tree.warnings = warnings + faults.summary()

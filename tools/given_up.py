@@ -20,7 +20,6 @@ TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
 import harness_io as hio  # noqa: E402
-import public_copy as pc  # noqa: E402
 import same_facts as sf  # noqa: E402
 import tree_rules as tr  # noqa: E402
 
@@ -43,6 +42,7 @@ _WRONG = re.compile(  # 4 May 1700 was wrong
 _SOMEBODY_ELSE = re.compile(  # 4 May 1700 is that of his brother; belongs to a Rosa of Vila Nova
     rf"^[^.;:\d]{{0,30}}?\b(?:belongs? to|pertence a|(?:is|was) (?:that|the (?:{_ANY})) of (?:(?:his|her|their|the) (?!{_ANY})|an? |another )|(?:is|was) (?:(?:of|for) (?:an? |another )|another |an (?-i:[A-ZÀ-ÖØ-Þ]))|"
     r"(?:is|was) that of [^.;]{0,60}?\b(?:another|outr[oa]))", re.IGNORECASE)
+_A_SIBLING = re.compile(r"^\s*,\s*(?:is|was) another (?:daughter|son|child|girl|boy|sister|brother)\b", re.IGNORECASE)  # "Rosa, baptized on 4 May 1700, was another daughter of Ivo" gives Rosa's own date
 _OTHER_EVENT = re.compile(rf"^\W{{0,3}}(?:is|was) (?:(?:that|the (?:day|date)) of (?:his|her|the|their) |(?:the|his|her|their) )({_ANY})\b", re.IGNORECASE)
 _NO_ACT = re.compile(  # no baptism on 4 May 1700; hard negative for 4 May 1700
     r"\b(?:negative(?: controls?)? (?:for|on|of|refuting)|(?:no|zero|0|nenhum|n[aã]o h[aá]) (?:such )?(?:entry|entries|acts?|records?|births?|baptisms?|deaths?|burials?|weddings?|marriages?|"
@@ -59,7 +59,7 @@ class StepBack:
     people: tuple[str, ...]
     event: str
     date: str
-    note: str
+    note: str  # the sentence that gives it up; empty when the tree keeps it in a line such as _PREVIOUS_DATE
 
 
 def steps_back(old: gm.Tree, new: gm.Tree) -> Iterator[StepBack]:
@@ -70,13 +70,18 @@ def steps_back(old: gm.Tree, new: gm.Tree) -> Iterator[StepBack]:
         if before is None:
             continue
         people = (owner.id,) if one else tuple(before.spouses)
+        texts = before.texts if one else before.texts + [text for pid in people if pid in old.people for text in old.people[pid].texts]
         for event in owner.events:
-            had = [e.date for e in before.events if e.tag == event.tag and e.date and e.date.known]
-            if event.tag not in EVENTS or not event.date or not event.date.known or any((d.low, d.high) == (event.date.low, event.date.high) for d in had):
-                continue
-            texts = before.texts if one else before.texts + [text for pid in people if pid in old.people for text in old.people[pid].texts]
-            if note := next(filter(None, (against(text, event.tag, event.date, had) for text in texts)), ""):
+            if note := _note_against(texts, event, before.events):
                 yield StepBack(owner.id, people, EVENTS[event.tag].split("|")[0], event.date.raw, note)
+
+
+def _note_against(texts: list[str], event: gm.Event, now: list[gm.Event]) -> str:
+    """The sentence in these notes that gives up the date of this event, or "". A date that the card still has is not meant."""
+    had = [e.date for e in now if e.tag == event.tag and e.date and e.date.known]
+    if event.tag not in EVENTS or not event.date or not event.date.known or any((d.low, d.high) == (event.date.low, event.date.high) for d in had):
+        return ""
+    return next(filter(None, (against(text, event.tag, event.date, had) for text in texts)), "")
 
 
 def still_standing(tree: gm.Tree) -> Iterator[StepBack]:
@@ -94,20 +99,55 @@ def still_standing(tree: gm.Tree) -> Iterator[StepBack]:
                 yield StepBack(owner.id, people, EVENTS[event.tag].split("|")[0], event.date.raw, note)
 
 
-def shown_in(private: tr.Facts, copy: tr.Facts) -> dict[str, StepBack]:
-    """ID in a public copy -> a date there that the notes of the private tree give up. Whoever reads the copy cannot see that."""
-    same, out = pc.same_people(private.tree, copy.tree), {}
-    for step in still_standing(private.tree):
-        others = [other for pid in step.people for other in same.get(pid, ())]
+def _kept_as_old(tree: gm.Tree) -> Iterator[StepBack]:
+    """Dates that the tree keeps and no longer uses, such as _PREVIOUS_DATE. A copy that was made before still shows them."""
+    for owner in (*tree.people.values(), *tree.families.values()):
+        for tag, date in owner.unused_dates:
+            if tag in EVENTS and not any(event.date and event.date.raw.split() == date.raw.split() for event in owner.events if EVENTS.get(event.tag) == EVENTS[tag]):
+                yield StepBack(owner.id, (owner.id,) if isinstance(owner, gm.Person) else tuple(owner.spouses), EVENTS[tag].split("|")[0], date.raw, "")
+
+
+def _given_up_since(private: tr.Facts, copy: tr.Facts, same: dict[str, str]) -> Iterator[StepBack]:
+    """Dates that only the copy still has: the private tree shows another one by now, and its note gives up the old one."""
+    for pid, other in same.items():
+        person = private.tree.people[pid]
+        for event in copy.tree.people[other].events if person.texts else ():
+            if note := _note_against(person.texts, event, person.events):
+                yield StepBack(pid, (pid,), EVENTS[event.tag].split("|")[0], event.date.raw, note)
+    for family in private.tree.families.values():
+        people = tuple(family.spouses)
+        texts = family.texts + [text for pid in people if pid in private.tree.people for text in private.tree.people[pid].texts]
+        for event in _weddings(copy, [same[pid] for pid in people if pid in same]) if texts else ():
+            if note := _note_against(texts, event, family.events):
+                yield StepBack(family.id, people, EVENTS[event.tag].split("|")[0], event.date.raw, note)
+
+
+def _weddings(copy: tr.Facts, couple: list[str], both: bool = False) -> list[gm.Event]:
+    """The events of these two together, not those of another marriage of one of them. `both`: only where the copy shows both."""
+    families = {family.id: family for pid in couple for family in copy.marriages[pid] if set(couple).issuperset(family.spouses)}
+    return [event for family in families.values() if len(set(family.spouses)) > 1 or not both for event in family.events]
+
+
+def shown_in(private: tr.Facts, copy: tr.Facts, same: dict[str, str]) -> dict[str, StepBack]:
+    """ID in a public copy -> a date there that the private tree has given up, in a note or in a line such as _PREVIOUS_DATE. Whoever reads the copy cannot see that.
+    `same` is the list of who is who, from readback.same_people."""
+    out: dict[str, StepBack] = {}
+    for step in (*still_standing(private.tree), *_kept_as_old(private.tree), *_given_up_since(private, copy, same)):
+        others = [same[pid] for pid in step.people if pid in same]
         if any(pid in private.living for pid in step.people) or any(other in copy.living for other in others):
             continue
         for other in others:
-            events = copy.tree.people[other].events if step.owner in private.tree.people else [event for family in copy.marriages[other] for event in family.events]
+            events = copy.tree.people[other].events if step.owner in private.tree.people else _weddings(copy, others, both=_married_then(private, step))
             if any(event.date and event.date.raw.split() == step.date.split() and _is(event.tag, step.event) for event in events if event.tag in EVENTS):
                 out[other] = step
                 if step.owner in private.tree.families:
                     break  # one wedding, one question
     return out
+
+
+def _married_then(private: tr.Facts, step: StepBack) -> bool:
+    """Does another marriage of one of the two have this day by right? When the copy leaves the partners out, nobody can tell the two weddings apart."""
+    return any(event.date and event.date.raw.split() == step.date.split() for pid in step.people for family in private.marriages[pid] if family.id != step.owner for event in family.events)
 
 
 def _kept(text: str, date: gm.DateValue) -> bool:
@@ -129,7 +169,7 @@ def _given_up(before: str, after: str, tag: str, no_act: bool) -> bool:
     if other := _OTHER_EVENT.search(after):
         return not _is(tag, other[1])
     near = before[-60:]
-    if _WRONG.search(after) or _SOMEBODY_ELSE.search(after):
+    if _WRONG.search(after) or _SOMEBODY_ELSE.search(after) and not _A_SIBLING.search(after):
         return True
     if not (_BEFORE.search(near) or no_act and _NO_ACT.search(near)):
         return False
@@ -145,4 +185,4 @@ def _sentence(text: str, start: int, end: int) -> str:
     first = max((m.end() for m in _SENTENCE_END.finditer(text, 0, start)), default=0)
     last = next((m.start() for m in _SENTENCE_END.finditer(text, end)), len(text))
     cut = text.rfind(" ", first, start - WIDTH // 2) + 1 if start - first > WIDTH // 2 else 0
-    return ("… " if cut else "") + hio.clean_excerpt(text[cut or first:last], WIDTH, "")
+    return hio.Excerpt(("… " if cut else "") + hio.clean_excerpt(text[cut or first:last], WIDTH, ""), text[first:last])

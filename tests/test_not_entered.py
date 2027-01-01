@@ -381,6 +381,65 @@ class CompareTests(unittest.TestCase):
         for word in ("Graça", "Ivo", "1950", "1990", "1991", "1992", "CNT14", "baker"):
             self.assertNotIn(word, answer)
 
+    def test_a_living_person_in_a_line_about_somebody_dead_is_not_named(self) -> None:
+        """"Rosa Papoila (ancestor of Graça Cotovia)", or "4 AUG 1647, told by Graça Cotovia"."""
+        for cells, kept in (
+            ({"name": "Rosa Papoila (ancestor of Graça Cotovia)", "date": "5 AUG 1649"}, "@I1@ Rosa Papoila, baptism 5 AUG 1649. The tree has 4 AUG 1647."),
+            ({"date": "4 AUG 1647, told by Graça Cotovia"}, "@I1@ Rosa Papoila, baptism. This line cannot be compared. The date cannot be read. Write 4 AUG 1647"),
+            ({"date": "5 AUG 1649", "source": "Letter of Graça Cotovia", "state": "enter, says Graça Cotovia"}, "@I1@ Rosa Papoila, baptism 5 AUG 1649. The tree has 4 AUG 1647."),
+            ({"record": "new", "name": "Ivo Pisco, ancestor of Graça Cotovia", "date": "3 MAY 1702"}, "new, baptism 3 MAY 1702. This new person is not in the tree."),
+        ):
+            with self.subTest(**cells):
+                found = ne.compare(ne.rows_of(HEAD + row(**cells), "a.md"), gm.parse_tree(TREE.encode()))
+                answer = ne.format_result(found | {"reports": 1, "without_table": [], "empty_table": [], "broken_reports": []})
+                self.assertIn(kept, answer)
+                self.assertIn(ne.KEPT_BACK, answer)
+                self.assertNotIn("Graça", answer + str(found))
+        self.assertNotIn(ne.KEPT_BACK, self.answer(row(date="5 AUG 1649")))
+
+    YOUNG = "0 @Y1@ INDI\n1 NAME Lina /Ventoinha/\n1 SEX F\n1 BIRT\n2 DATE {born}\n1 DEAT\n2 DATE {died}\n"
+
+    def about_young(self, born: int, **cells: str) -> str:
+        tree = gm.parse_tree((TREE.replace("0 TRLR", "") + self.YOUNG.format(born=born, died=born + 60) + "0 TRLR\n").encode())
+        text = HEAD + row(**{"record": "@Y1@", "name": "Lina Ventoinha", "date": "", **cells})
+        return ne.format_result(ne.compare(ne.rows_of(text, "a.md"), tree) | {"reports": 1, "without_table": [], "empty_table": [], "broken_reports": []})
+
+    def test_a_relative_whom_the_tree_does_not_know_can_be_living(self) -> None:
+        for born, cells, hidden in (
+            (1880, {"fact": "husband", "date": "Gil Cotovia"}, True), (1820, {"fact": "husband", "date": "Gil Cotovia"}, False),
+            (1880, {"fact": "child", "date": "Gil Cotovia"}, True), (1850, {"fact": "child", "date": "Gil Cotovia"}, True), (1790, {"fact": "child", "date": "Gil Cotovia"}, False),
+            (1880, {"fact": "godfather", "date": "Gil Cotovia"}, True), (1790, {"fact": "godfather", "date": "Gil Cotovia"}, False),
+            (1935, {"fact": "father", "date": "Gil Cotovia"}, True), (1920, {"fact": "father", "date": "Gil Cotovia"}, False), (1935, {"fact": "mother", "date": "Gila Cotovia"}, True),
+            (1880, {"fact": "wedding", "name": "Lina Ventoinha and Gil Cotovia", "date": "3 MAY 1965"}, True), (1880, {"fact": "wedding", "name": "Gil Cotovia x Lina Ventoinha", "date": "3 MAY 1965"}, True),
+            (1880, {"fact": "wedding", "name": "Lina Ventoinha and Gil Cotovia", "date": "3 MAY 1901"}, False), (1820, {"fact": "wedding", "name": "Lina Ventoinha and Gil Cotovia", "date": "3 MAY 1841"}, False),
+            (1880, {"fact": "death", "date": "3 MAR 1950"}, False), (1880, {"fact": "wedding", "date": "3 MAY 1965"}, False), (1880, {"fact": "name", "date": "Lina Ventoinha Gil"}, False),
+        ):
+            with self.subTest(born=born, **cells):
+                answer = self.about_young(born, **cells)
+                (self.assertNotIn if hidden else self.assertIn)("Cotovia" if "Cotovia" in "".join(cells.values()) else "Lina Ventoinha", answer)
+                (self.assertIn if hidden else self.assertNotIn)("possibly living", answer)
+
+    def test_the_wedding_day_of_a_living_partner_stays_hidden(self) -> None:
+        """Gil has died, and Lia may be living. Their wedding day is hers, too. A burial of 1950 does not fit his life, and the answer then looks at all his dates."""
+        couple = "0 @Y2@ INDI\n1 NAME Gil /Cotovia/\n1 SEX M\n1 BIRT\n2 DATE 1930\n1 DEAT\n2 DATE 5 MAY 1999\n0 @Y3@ INDI\n1 NAME Lia /Ventoinha/\n1 SEX F\n0 @FY@ FAM\n1 HUSB @Y2@\n1 WIFE @Y3@\n1 MARR\n2 DATE 4 JUN 1960\n"
+        tree = gm.parse_tree((TREE.replace("0 TRLR", "") + couple + "0 TRLR\n").encode())
+        for fact, when in (("burial", "7 MAY 1950"), ("wedding", "8 JUN 1961"), ("wife Lia Ventoinha", "5 MAY 1999"), ("wife", "Lia Ventoinha"), ("letter of Lia Ventoinha", "5 MAY 1999")):
+            with self.subTest(fact=fact):
+                result = ne.compare(ne.rows_of(HEAD + row(record="@Y2@", name="Gil Cotovia", date=when, fact=fact), "a.md"), tree)
+                answer = ne.format_result(result | {"reports": 1, "without_table": [], "empty_table": [], "broken_reports": []})
+                for text in (answer, json.dumps(result, ensure_ascii=False, default=str)):
+                    self.assertNotRegex(text, "Lia|Ventoinha|4 JUN 1960|8 JUN 1961")
+
+    def test_a_wedding_of_two_people_whom_the_tree_has_is_shown(self) -> None:
+        """Both have died, and the wedding was less than 110 years ago."""
+        couple = "0 @Y2@ INDI\n1 NAME Gil /Cotovia/\n1 SEX M\n1 DEAT\n2 DATE 1970\n0 @FY@ FAM\n1 HUSB @Y2@\n1 WIFE @Y1@\n"
+        tree = gm.parse_tree((TREE.replace("0 TRLR", "") + self.YOUNG.format(born=1900, died=1980) + couple + "0 TRLR\n").encode())
+        for name, hidden in (("Lina Ventoinha and Gil Cotovia", False), ("Lina Ventoinha and Rui Cotovia", True)):
+            text = HEAD + row(record="@Y1@", name=name, date="3 MAY 1965", fact="wedding")
+            answer = ne.format_result(ne.compare(ne.rows_of(text, "a.md"), tree) | {"reports": 1, "without_table": [], "empty_table": [], "broken_reports": []})
+            (self.assertIn if hidden else self.assertNotIn)("possibly living", answer)
+            (self.assertNotIn if hidden else self.assertIn)("Cotovia", answer)
+
     def answer(self, *reports: str) -> str:
         rows = [one for number, text in enumerate(reports, 1) for one in ne.rows_of(HEAD + text, f"{number}.md")]
         return ne.format_result(ne.compare(rows, gm.parse_tree(TREE.encode())) | {"reports": len(reports), "without_table": [], "empty_table": [], "broken_reports": []})

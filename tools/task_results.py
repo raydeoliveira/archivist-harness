@@ -128,7 +128,7 @@ def _still_open(line: str) -> str:
 
 def unfinished_lines(text: str) -> list[str]:
     """What the first lines of a findings file still leave open: "in progress", blanks of a form, and headings with nothing below them."""
-    text = re.sub(r"<!--.*?-->", lambda note: "\n" * note[0].count("\n"), text, flags=re.DOTALL)
+    text = hio.without_hidden_parts(text, lambda note: "\n" * note.count("\n"), scripts=False)
     rows, in_code = [], False
     for number, line in enumerate(text.splitlines(), 1):
         if line.lstrip().startswith(("```", "~~~")):

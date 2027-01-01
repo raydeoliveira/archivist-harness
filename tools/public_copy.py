@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares a public copy with the private tree it was made from: who is the same person, and who has lost parents or partners on the way.
+"""Compares a public copy with the private tree it was made from: who has lost parents or partners on the way. `same` is the list of who is who, from readback.same_people.
 
 A program that leaves out everybody without a date also leaves out the parents whom a wedding act names. Every total looks right afterwards.
 It also finds public notes that speak of somebody "who is shown here" although the copy leaves that person out, and the other way round.
@@ -7,7 +7,6 @@ It also finds public notes that speak of somebody "who is shown here" although t
 """
 from __future__ import annotations
 
-from collections import Counter, defaultdict
 from pathlib import Path
 import re
 import sys
@@ -27,39 +26,25 @@ _SHOWN = re.compile(rf"(?:\b({_NAME}),? |(?<!\b[Nn]o )\b(?i:({_ANY_KIN})) )(?:wh
 _NOT_SHOWN = re.compile(rf"\b(?:((?i:no) (?i:{_ANY_KIN})|(?i:none|nobody)) (?:(?:is|are) )?|(?:is|are)(?: not|n[’']t) ){_HERE}")
 
 
-def same_people(private: gm.Tree, copy: gm.Tree) -> dict[str, list[str]]:
-    """Private ID -> the cards in the copy that can be this person: one name, and one ID or the most dated facts in common. A copy often has other record numbers."""
-    by_fact: dict[tuple[str, str, str], list[str]] = defaultdict(list)
-    for person in copy.people.values():
-        for fact in _dated(person):
-            by_fact[fact].append(person.id)
-    out = {}
-    for pid, person in private.people.items():
-        other = copy.people.get(pid)
-        if other is not None and other.key.full == person.key.full:
-            out[pid] = [pid]
-        elif shared := Counter(xref for fact in _dated(person) for xref in by_fact.get(fact, ())):
-            out[pid] = [xref for xref, number in shared.items() if number == max(shared.values())]
-    return out
+def born_and_baptized_on_one_day(private: tr.Facts, same: dict[str, str]) -> set[str]:
+    """People of the copy of whom a note or a source in the private tree says that the two were on one day. Such notes often stay at home."""
+    people = private.tree.people
+    return {other for pid, other in same.items() if private.says_born_that_day(people[pid])}
 
 
-def _dated(person: gm.Person) -> set[tuple[str, str, str]]:
-    return {(event.tag, " ".join(event.date.raw.upper().split()), person.key.full) for event in person.events if event.date and event.date.known}
-
-
-def relatives_left_out(private: tr.Facts, copy: tr.Facts) -> dict[str, dict[str, list[str]]]:
+def relatives_left_out(private: tr.Facts, copy: tr.Facts, same: dict[str, str]) -> dict[str, dict[str, list[str]]]:
     """"parents" and "partners" -> {ID in the copy: names in the private tree} for people who have such relatives there and none at all in the copy.
 
     Relatives who may be living do not count, because they have to be missing. Those without a name do not count either.
     """
     lost: dict[str, dict[str, list[str]]] = {"parents": {}, "partners": {}}
-    for pid, others in same_people(private.tree, copy.tree).items():
-        if pid in private.living or any(other in copy.living for other in others):
+    for pid, other in same.items():
+        if pid in private.living or other in copy.living:
             continue
         for kind, there, here in (("parents", private.homes, copy.homes), ("partners", private.marriages, copy.marriages)):
-            names = [private.tree.people[p].name for p in _couple(private, there[pid], pid) if p not in private.living and private.tree.people[p].key.full]
-            if names and not any(_couple(copy, here[other], other) for other in others):
-                lost[kind][others[0]] = names
+            names = [name for p in _couple(private, there[pid], pid) if private.tree.people[p].key.full and (name := private.name(p))]
+            if names and not _couple(copy, here[other], other):
+                lost[kind][other] = names
     return lost
 
 
@@ -123,4 +108,4 @@ def _named(facts: tr.Facts, name: str, people: Iterable[str]) -> bool:
 
 def _sentence(text: str, match: re.Match[str]) -> str:
     start = max(text.rfind(end, 0, match.start()) for end in (". ", "\n", "; ")) + 1
-    return hio.clean_excerpt(text[start:match.end() + 60], 200, "")
+    return hio.Excerpt(hio.clean_excerpt(text[start:match.end() + 60], 200, ""), text[start:match.end() + 140])

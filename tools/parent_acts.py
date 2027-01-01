@@ -53,7 +53,7 @@ def look_up(gedcom: str, people: list[str], years: tuple[int, int], with_tree: s
             out.names.append(pid)
             out.notes.append(f"By the dates in the tree {pid} may be living, so the name and the family stay out of this answer. Died long ago? Then the tree needs a date for this person or for a relative.")
         else:
-            out.names.append(person if name else f"{tree.people[pid].name} {pid}")
+            out.names.append(person if name else f"{facts.name(pid)} {pid}".strip())
             out.notes += naming_the_parents(facts, pid)
     return out
 
@@ -71,7 +71,7 @@ def _wrong_id(facts: tr.Facts, pid: str, name: str) -> str:
     if not (known := facts.tree.people.get(pid)):
         return f"Not in this tree: {pid}. Is it the number from another tree? Ask for the name, and the gate gives the IDs."
     if name and all(gm.same_first_name(gm.name_key(name), gm.name_key(raw)) is False for raw in known.names):
-        return f"In this tree {pid} is {known.name}, and you wrote {name}. One of the two is wrong, and a search for the wrong person is lost. Ask for the name, and the gate gives the IDs."
+        return f"In this tree {pid} is {facts.name(pid) or 'somebody else'}, and you wrote {name}. One of the two is wrong, and a search for the wrong person is lost. Ask for the name, and the gate gives the IDs."
     return ""
 
 

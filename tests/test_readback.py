@@ -219,6 +219,19 @@ class ReadbackTests(unittest.TestCase):
         self.assertEqual(report["differences"]["birth"], [{"id": "@P8@", "id_in_the_export": "@P8@", "name": "(may be living)", "file": "hidden", "export": "hidden", "way": "contradicts"}])
         self.assertIn("1 person in this file may really be living. They do not belong in a public file.", self.run_it(tree)[1])
 
+    def test_a_name_that_also_names_somebody_living_is_not_printed(self) -> None:
+        """Zita's name on the website also tells who her daughter is."""
+        tree = FILE.replace("0 @F1@ FAM", LIVING + "0 @F1@ FAM")
+        export = tree.replace("1 NAME Zita /Melra/", "1 NAME Zita /Melra/ aunt of Quiteria Rouxinol")
+        for options in ((), ("--json",)):
+            text = self.run_it(tree, export, options=options)[1]
+            self.assertNotRegex(text, "Quiteria|Rouxinol")
+            self.assertIn("Zita Melra", text)
+        name = "1 NAME Zita /Melra/", "1 NAME Zita /Melra/ aunt of Quiteria Rouxinol"
+        for file, back in ((tree, export), (FILE, export), (tree, FILE.replace(*name))):  # both know the living one, or only the website does, or only the file
+            self.assertEqual([(row["id"], row["export"]) for row in self.report(file, back)["differences"]["name"]], [("@P2@", "(name not shown)")])
+        self.assertEqual([row["export"] for row in self.report(FILE, FILE.replace(*name))["differences"]["name"]], ["Zita Melra aunt of Quiteria Rouxinol"], "nobody of this name is known as living")
+
     def test_somebody_whom_only_the_export_shows_as_born_recently_is_not_printed(self) -> None:
         tree = FILE.replace("0 @F1@ FAM", LIVING.replace("1 BIRT\n2 DATE 7 JUL 1988\n", "1 DEAT Y\n") + "0 @F1@ FAM")
         report = self.report(tree, tree.replace("/Rouxinol/\n1 SEX F\n1 DEAT Y\n", "/Rouxinol/\n1 SEX F\n1 BIRT\n2 DATE 7 JUL 1988\n"))
@@ -291,6 +304,30 @@ class ReadbackTests(unittest.TestCase):
         report = self.report(FILE.replace("1 BIRT\n2 DATE 4 MAY 1722\n2 PLAC Moinho Velho\n", ""), FILE.replace(birth, baptism))
         self.assertEqual(report["differences"]["birth"][0]["way"], "other event")
         self.assertEqual(self.report(FILE.replace(baptism, ""), FILE)["differences"]["baptism"][0]["way"], "only there")
+
+    def test_a_date_that_the_file_has_given_up_is_named(self) -> None:
+        """The old day lies before the new limit, so the two dates fit together, and nobody sees that the website still has the mistake."""
+        birth, baptism, wedding = "2 DATE 4 MAY 1722\n", "1 BAPM\n2 DATE 11 MAY 1722\n", "2 DATE 9 JUN 1720\n"
+        for kind, old, new in (
+            ("birth", birth, "2 DATE BEF 12 MAY 1722\n2 _PREVIOUS_DATE 4 MAY 1722\n"),
+            ("birth", birth, "2 _DISPUTED_DATE 4 MAY 1722\n"),
+            ("birth", birth, "2 DATE BEF 12 MAY 1722\n1 NOTE She was born before 12 May 1722, not on 4 May 1722.\n"),
+            ("baptism", baptism, "1 _X7_PRIOR_BAPM\n2 DATE 11 MAY 1722\n"),
+            ("wedding", wedding, "2 DATE BEF 1722\n2 _PREVIOUS_DATE 9 JUN 1720\n"),
+            ("wedding", wedding, "2 DATE BEF 1722\n1 NOTE They were not married on 9 June 1720.\n"),
+        ):
+            with self.subTest(new=new):
+                self.assertEqual(FILE.count(old), 1)
+                file = FILE.replace(old, new)
+                report = self.report(file, FILE)
+                self.assertEqual([(row["kind"], row["way"]) for row in report["correct_first"]], [(kind, "given up")])
+                self.assertIn("(the file has given up this date or put it on hold)\n", self.run_it(file, FILE)[1])
+        on_his_card = FILE.replace(wedding, "2 DATE BEF 1722\n").replace("1 NOTE Miller.", "1 NOTE The wedding of 9 June 1720 was wrong. Miller.")
+        self.assertEqual(self.report(on_his_card, FILE)["differences"]["wedding"][0]["way"], "given up")
+        for new, other, way in (("BEF 12 MAY 1722", "4 MAY 1722", "more exact"), ("BEF 12 MAY 1722\n2 _SDATE 4 MAY 1722", "4 MAY 1722", "more exact"), ("6 MAY 1722\n2 _PREVIOUS_DATE 1722", "1722", "less exact"),
+                                ("4 MAY 1723\n2 _PREVIOUS_DATE 4 MAY 1722", "4 MAY 1722", "contradicts"), ("BEF 12 MAY 1722\n2 _PREVIOUS_DATE 3 MAY 1722", "4 MAY 1722", "more exact")):
+            with self.subTest(new=new):
+                self.assertEqual(self.report(FILE.replace(birth, f"2 DATE {new}\n"), FILE.replace(birth, f"2 DATE {other}\n"))["differences"]["birth"][0]["way"], way)
 
     def test_wrong_dates_come_before_missing_ones(self) -> None:
         people = "".join(f"0 @P{n}@ INDI\n1 NAME Filipe{n} /Pardal/\n1 BIRT\n2 DATE {n} MAR 1700\n1 BAPM\n2 DATE {n + 5} MAR 1700\n" for n in range(10, 25))
@@ -479,6 +516,10 @@ class ReadbackTests(unittest.TestCase):
         report = self.report(file, export)
         self.assertEqual((report["matched"], report["only_in_the_file"], report["only_in_the_export"]), (1, ["@P2@"], ["@P7@"]))
         self.assertEqual(self.run_it(file, export, options=("--root", "Gil Tordo"))[0], 2)
+        for early in ("DEAT 1700", "BIRT 1650"):
+            for later in ("BAPM 5 JUN 1730", "BIRT BEF 6 JUN 1730; BAPM 5 JUN 1730"):
+                with self.subTest(early=early, later=later):
+                    self.assertEqual(self.report(small_tree(rosa, f"P2 Gil /Tordo/ M; {early}"), small_tree(rosa, f"P7 Gil /Tordo/ M; {later}"))["matched"], 1)
 
     def test_every_date_of_a_person_is_compared(self) -> None:
         """Some cards have two births. A wrong second one is not covered by a right first one."""

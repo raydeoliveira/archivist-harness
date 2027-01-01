@@ -33,7 +33,7 @@ This toolkit helps you research a family tree with an AI model, without letting 
    *Twice, the one tree that disagreed with all the others was right.*
 8. **Change one thing at a time and keep the old value.** Then search for the old value everywhere else: notes, other copies, websites.
    *Corrections were made in the tree while the wrong date stayed in the note beside it.*
-9. **Living people stay out.** That covers names, dates, photos and DNA matches. Look in titles, notes and file names too. No death on record and born less than 110 years ago means living.
+9. **Living people stay out.** That covers names, dates, photos and DNA matches. Look in titles, notes and file names too. No death on record and born less than 110 years ago means living. If you find such data, say where it stands, and don't repeat it.
    *One public file had clean names and dates, and private information in its source titles.*
 10. **Say what you did not check.** An honest gap helps the next person. A smooth answer hides it.
 

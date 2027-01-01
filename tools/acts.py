@@ -160,6 +160,7 @@ def compare(vault: Path, gedcom: Path, wanted: list[str], folder: str = "") -> d
         "gedcom": str(gedcom), "people": len(tree.tree.people), "families": len(tree.tree.families),
         "lists": [acts.name for acts in lists], "acts": len(found), am.KNOWN: levels[am.KNOWN], am.HIDDEN: levels[am.HIDDEN],
         **{level: [{"act": one.acts.shown(one.act), "hint": one.hint.text, "people": one.hint.people} for one in found if one.hint.level == level] for level in GROUPS},
+        "dates_without_source": [{"date": date, "act": one.acts.shown(one.act)} for one in found for date in one.no_source],
         "wrong_empty_searches": [{"row": one.entry.shown(), "acts": [acts.shown(act) for acts, act in one.found]} for one in wrong],
         "empty_searches_without_names": unclear, "empty_searches_compared": vault.is_dir(),
         "lines_not_used": sum(len(ai.check(acts)[0]) for acts in lists),
@@ -180,6 +181,9 @@ def format_comparison(found: dict[str, Any], limit: int, option: str) -> str:
     if rows := found["wrong_empty_searches"]:
         lines += ["", f"Empty searches that a list contradicts ({len(rows)}). Open the page. When the act is there, write \"corrected\" and the picture into that row:"]
         lines += _limited([f"- {one['row']}\n" + "\n".join(f"  The list has it: {act}" for act in one["acts"][:3]) for one in rows], limit)
+    if rows := found["dates_without_source"]:
+        lines += ["", f"Dates of the tree that name no source, on the very day of an act ({len(rows)}). Open the page. When it is their act, cite it:"]
+        lines += _limited([f"- {one['date']}\n  {one['act']}" for one in rows], limit)
     for level, title in GROUPS.items():
         if found[level]:
             lines += ["", f"{title} ({len(found[level])}):"]

@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import struct
 import sys
@@ -23,6 +24,7 @@ import preflight as gate  # noqa: E402
 import printed_commands as pc  # noqa: E402
 import research_tasks as rt  # noqa: E402
 import sample_text as sx  # noqa: E402
+import tree_check as tc  # noqa: E402
 from test_tree_check import family, gedcom, person  # noqa: E402
 
 
@@ -65,6 +67,12 @@ class GateCase(unittest.TestCase):
             if command.startswith("archivist "):
                 self.assertEqual(pc.problem_with(command), "", command)
         return result
+
+    def hides(self, result: dict, *secrets: str) -> None:
+        """Nothing in the whole answer. Hashes and the name of the test folder are left out, because any four digits can stand there by chance."""
+        text = re.sub(r"[0-9a-f]{10,}", "", json.dumps(result, ensure_ascii=False).replace(self.dir.name, ""))
+        for secret in secrets:
+            self.assertNotIn(secret, text)
 
     def says(self, result: dict, *pieces: str) -> None:
         text = "\n".join([r["text"] for r in result["reasons"]] + result["next"])
@@ -562,6 +570,53 @@ class LinkTests(GateCase):
         self.says(self.link("STOP", *proof, person=["@C@", "@X9@"], **two), "Not in this tree")
         self.says(self.link("STOP", self.ACT, "parents=named in the wedding of 1720, f. 9", person=["@S@", "@G@"], relation="same-as", **two), "cannot be one person")
 
+    def test_a_new_link_through_somebody_without_a_date(self) -> None:
+        """Her father would have been born in 1850, and her own daughter in 1860. She has no date herself. An older mistake in the same family hides nothing."""
+        for name, more in (("only this", []), ("an older one", [person("N", "Rui /Melro/", "M", "BIRT 1858"), person("O", "Eva /Melro/", "F"), family("F3", "N", "", "O"), family("F4", "", "O", "K")])):
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F"), person("F", "Tomé /Papoila/", "M", "BIRT 1850"), person("K", "Ana /Melro/", "F", "BIRT 1860"), family("F2", "", "C", "K"), *more)
+            with self.subTest(name):
+                self.says(
+                    self.link("STOP", self.ACT, self.HAMLET, gedcom=tree, person=["@C@", "@F@"], namesakes="nobody else of this name"),
+                    "With this link: These dates do not fit together: @F@ Tomé Papoila (born 1850), father of @C@ Rosa Papoila (no date), mother of @K@ Ana Melro (born 1860).")
+
+    def test_a_couple_that_can_never_have_met(self) -> None:
+        """He died before she was born, or her son was born a hundred years after his death. More than 50 years between the two births is only a question."""
+        def answer(expected: str, man: str, woman: str, *more: str) -> dict:
+            tree = self.tree(person("M", "Gil /Melro/", "M", *filter(None, [man])), person("W", "Ana /Gaio/", "F", *filter(None, [woman])), *more)
+            return self.link(expected, self.ACT, self.PARENTS, gedcom=tree, person=["@M@", "@W@"], relation="spouse-of")
+
+        self.says(answer("STOP", "DEAT 1700", "BIRT 1750"), "With this link: These dates do not fit together: @W@ Ana Gaio (born 1750), wife of @M@ Gil Melro (died 1700).")
+        self.says(answer("STOP", "BIRT 1700", "BIRT 1880"), "These dates do not fit together", "were born 179 years apart")
+        self.says(answer("STOP", "DEAT 1700", "", person("C", "Ivo /Melro/", "M", "BIRT 1800"), family("F", "", "W", "C")), "@C@ Ivo Melro (born 1800), child of @W@ Ana Gaio (no date), wife of @M@")
+        self.says(answer("ASK", "BIRT 1700", "BIRT 1752"), "@M@ Gil Melro and @W@ Ana Gaio were born 51 years apart.", "from another generation?")
+        self.assertNotIn("years apart", json.dumps(answer("GO", "BIRT 1700", "BIRT 1750")))
+        living = answer("ASK", "BIRT 1830", "BIRT 1950")
+        self.says(living, "were born more than 50 years apart")
+        self.assertNotIn("119", json.dumps(living))
+
+    def test_a_parent_who_may_be_living_and_a_child_of_long_ago(self) -> None:
+        """Whoever is living was born less than 110 years ago. So this is a question, and the answer shows no date of the parent."""
+        tree = self.tree(person("C", "Ivo /Melro/", "M", "BIRT 1850", "DEAT 1900"), person("L", "Lia /Papoila/", "F", "CENS 1976"))
+        result = self.link("ASK", self.ACT, self.HAMLET, gedcom=tree, person=["@C@", "@L@"], namesakes="nobody else of this name")
+        self.says(result, "With this link: These dates do not fit together: @L@ (possibly living), mother of @C@ Ivo Melro (born 1850). If the first one is living, the last one was born in",
+                  "One date or one link is wrong, or the first one died long ago.")
+        self.assertNotIn("1976", json.dumps(result))
+        self.assertNotIn("Lia", json.dumps(result))
+
+    def test_a_new_link_beside_somebody_who_may_be_living(self) -> None:
+        """Born four months after the sister. Her date is hidden, so the answer says only that something is too close."""
+        def answer(death: str) -> dict:
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F", "BIRT 1 JUN 1971", "DEAT 1999"), person("M", "Eva /Melro/", "F", "BIRT 1946", "DEAT 1999"),
+                person("B", "Ana /Papoila/", "F", "BIRT 1 OCT 1971", *([death] if death else [])), family("F", "", "M", "B"))
+            return self.link("STOP" if death else "ASK", self.ACT, self.HAMLET, gedcom=tree, person=["@C@", "@M@"], namesakes="nobody else of this name")
+
+        self.says(answer("DEAT 1998"), "With this link: @C@ Rosa Papoila", "are 122 days apart")
+        hidden = answer("")
+        self.says(hidden, "With this link, a date of somebody who may be living is equal or too close to another one in the family.")
+        self.assertNotIn("apart", json.dumps(hidden))
+
     def test_a_namesake_with_a_hyphen_in_the_number_can_be_named(self) -> None:
         tree = self.tree(
             person("KWZ1-AB2", "Rosa /Papoila/", "F", "BIRT 1700"), person("KWZ1-AB23", "Rosa /Papoila/", "F", "BIRT 1705"), person("F", "Tomé /Papoila/", "M", "BIRT 1670"),
@@ -579,6 +634,134 @@ class LinkTests(GateCase):
         who, proof = "@L@ is the elder sister, died 1727, burials f. 30", ("parents=named in the wedding of 1750, f. 9", "spouse=named in the burial of 1780, f. 3")
         self.says(self.link("STOP", *proof, person=["@C@", "@L@"], relation="same-as", gedcom=tree), "cannot be one person")
         self.link("GO", self.ACT, self.PARENTS, person=["@C@", "@H@"], gedcom=tree, namesakes=who)
+
+    def joined(self, expected: str, *records: str) -> dict:
+        """Two records, @A@ and @B@, as one person."""
+        proof = "parents=named in the wedding of 1750, f. 9", "spouse=named in the burial of 1780, f. 3"
+        return self.link(expected, *proof, person=["@A@", "@B@"], relation="same-as", gedcom=self.tree(*records), namesakes="Nobody else of this name in the books of 1690 to 1760")
+
+    def test_two_records_are_joined_on_trial(self) -> None:
+        """One record has the birth, the other one a wedding or children. Each of them is right, and together they are impossible."""
+        def man(xref: str, *facts: str) -> str:
+            return person(xref, "Tomé /Papoila/", "M", *facts)
+
+        def child(name: str, *facts: str) -> str:
+            return person("C", f"{name} /Papoila/", "F", *facts)
+
+        wife, his = person("W", "Zita /Melro/", "F"), family("F", "B", "W", "C")
+        self.says(self.joined("STOP", man("A", "BIRT 31 OCT 1722"), man("B"), wife, family("F", "B", "W", wedding="12 MAY 1723")), "As one person: @A@ Tomé Papoila (born 31 OCT 1722) was at most 0 at the wedding (12 MAY 1723)")
+        self.says(self.joined("STOP", man("A", "BIRT 1700"), man("B"), wife, child("Rosa", "BIRT 1690"), his), "As one person: Age of the father @A@ Tomé Papoila (born 1700) does not fit", "not yet born")
+        self.says(self.joined("STOP", man("A", "DEAT 1720"), man("B"), wife, child("Rosa", "BIRT 1730"), his), "As one person: The father @A@ Tomé Papoila (died 1720) was dead at the birth")
+        parents = person("H", "Rui /Papoila/", "M"), person("M", "Inês /Cotovia/", "F")
+        self.says(self.joined("STOP", man("A"), man("B"), *parents, child("Rosa"), family("F1", "H", "M", "A", "C"), family("F2", "B", "C")), "As one person: ", "have the same parents")
+        line = [person("C", "Rui /Papoila/", "M"), person("D", "Gil /Papoila/", "M"), person("E", "Ivo /Papoila/", "M")]
+        line += [family("F1", "A", "", "C"), family("F2", "C", "", "D"), family("F3", "D", "", "E"), family("F4", "E", "", "B")]
+        self.says(self.joined("STOP", man("A"), man("B"), *line), "As one person: ", "own ancestor")
+        self.joined("GO", man("A", "BIRT 31 OCT 1700"), man("B"), wife, child("Rosa", "BIRT 1730"), his)
+        # @A@ is no child of @B@, so nobody asks in which marriage he was born
+        mother = person("W", "Zita /Melro/", "F", "BIRT 1705", "DEAT 1770")
+        self.assertEqual(self.joined("GO", man("A", "BIRT 1700"), man("B"), mother, child("Rosa", "BIRT 1730", "DEAT 1790"), his)["reasons"], [])
+
+    def test_an_old_fault_of_one_record_is_not_blamed_on_the_link(self) -> None:
+        for facts in ((), ("DEAT 1770",)):  # without any date @A@ may be living, and then the finding hides its dates
+            with self.subTest(facts):
+                result = self.joined("GO", person("A", "Tomé /Papoila/", "M", *facts), person("B", "Tomé /Papoila/", "M", "BIRT 3 MAY 1700", "BAPM 1 MAY 1700"))
+                self.assertNotIn("As one person", str(result["reasons"]))
+
+    def test_two_wives_are_two_people_also_with_one_first_name(self) -> None:
+        """Two records of one wife have one name. Two wives with other surnames and other parents are two weddings of one man within a week."""
+        records = [record for n, surname, father, day in (("A", "Melro", "Ivo", "3 MAY 1725"), ("B", "Cotovia", "Gil", "10 MAY 1725")) for record in (
+            person(n, "Tomé /Papoila/", "M"), person(f"W{n}", f"Zita /{surname}/", "F", "+1 DEAT Y"), person(f"P{n}", f"{father} /{surname}/", "M"),
+            family(f"G{n}", f"P{n}", "", f"W{n}"), family(f"F{n}", n, f"W{n}", wedding=day))]
+        result = self.joined("ASK", *records)
+        self.says(result, "As one person: @A@ Tomé Papoila married @WA@ Zita Melro on 3 MAY 1725 and @WB@ Zita Cotovia only 7 days later, and no death stands between the two.")
+        self.assertNotIn("stand in one family", str(result["reasons"]))
+
+    def test_father_and_son_of_one_name_are_not_one_person_entered_twice(self) -> None:
+        records = (
+            person("F", "Rui /Papoila/", "M", "DEAT 1750"), person("A", "Tomé /Papoila/", "M", "BIRT 1700", "DEAT 3 MAY 1740"), family("F0", "F", "", "A"),
+            person("B", "Tomé /Papoila/", "M"), person("C", "Tomé /Papoila/", "M", "BIRT 1725", "DEAT 3 MAY 1740"), family("F1", "B", "", "C"))
+        proof = "parents=named in the wedding of 1750, f. 9", "spouse=named in the burial of 1780, f. 3"
+        result = self.link("ASK", *proof, person=["@A@", "@B@"], relation="same-as", gedcom=self.tree(*records), namesakes="@C@ is the son, born in 1725")
+        self.says(result, "As one person: ", "3 MAY 1740")
+        self.assertNotIn("stand in one family", str(result["reasons"]))
+
+    def test_only_one_of_two_records_has_a_father(self) -> None:
+        for child in "AB":
+            with self.subTest(child):
+                result = self.joined("GO", person("F", "Rui /Papoila/", "M", "DEAT 1750"), person("A", "Tomé /Papoila/", "M", "DEAT 1790"), person("B", "Tomé /Papoila/", "M", "DEAT 1790"), family("F0", "F", "", child))
+                self.assertEqual(result["reasons"], [])
+
+    def test_the_wife_and_the_child_can_stand_twice_as_well(self) -> None:
+        records = [record for n, day in (("A", "BIRT 3 MAY 1730"), ("B", "BAPM 12 MAY 1730")) for record in (
+            person(n, "Tomé /Papoila/", "M", *["BIRT 1700"] * (n == "A")), person(f"W{n}", "Zita /Melro/", "F", "DEAT 1760"), person(f"C{n}", "Rosa /Papoila/", "F", day), family(f"F{n}", n, f"W{n}", f"C{n}"))]
+        self.says(self.joined("GO", *records), "Then @WA@ Zita Melro and @WB@ Zita Melro stand in one family. Are these two records of one person as well?", "If not, @A@ Tomé Papoila and @B@ Tomé Papoila are two people.")
+        other = [record.replace("Zita", "Inês") if "@WB@ INDI" in record else record for record in records]
+        self.says(self.joined("ASK", *other), "As one person: @A@ Tomé Papoila was with @WB@ Inês Melro by the first child")
+
+    def test_two_records_with_other_parents(self) -> None:
+        def parents(first: str, second: str, *years: str) -> dict:
+            facts = [[f"BIRT {year}"] for year in years] or [["+1 DEAT Y"]] * 2
+            return self.tree_with_fathers(person("X", first, "M", *facts[0]), person("Y", second, "M", *facts[1]))
+
+        self.says(self.joined("STOP", *parents("Rui /Papoila/", "Gil /Papoila/")), "they have not the same father: @X@ Rui Papoila and @Y@ Gil Papoila", "correct a wrong link before you join")
+        self.says(self.joined("GO", *parents("Rui /Papoila/", "Rui /Papoila/")), "Their fathers are two records as well: @X@ Rui Papoila and @Y@ Rui Papoila", "join them too")
+        self.says(self.joined("ASK", *parents("Rui /Papoila/", "Rui /Papoila/", "1650", "1680")), "by the dates in this tree they are two people")
+        self.says(self.joined("STOP", *parents("Rui /Papoila/", "Rui /Papoila/", "1650", "1720")), "As one person: These dates do not fit together")
+        self.says(self.joined("ASK", *parents("Rui /Papoila/", "Rui /Lagarto/")), "Is this one father with two surnames? @X@ Rui Papoila and @Y@ Rui Lagarto")
+        living = self.joined("GO", *parents("Rui /Gaio/", "Rui /Gaio/", "1950", "1650"))
+        self.says(living, "Their fathers are two records as well: @X@")
+        self.hides(living, "Rui", "Gaio", "1950")
+
+    @staticmethod
+    def tree_with_fathers(*fathers: str) -> tuple[str, ...]:
+        return (*fathers, person("A", "Tomé /Papoila/", "M", "+1 DEAT Y"), person("B", "Tomé /Papoila/", "M", "+1 DEAT Y"), family("F1", "X", "", "A"), family("F2", "Y", "", "B"))
+
+    def test_a_child_is_tried_in_each_marriage_of_the_parent(self) -> None:
+        def link(expected: str, *second: str) -> dict:
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F", "BIRT 3 MAY 1740"), person("H", "Tomé /Papoila/", "M", "BIRT 1700"), person("W", "Zita /Melro/", "F", "DEAT 1735"), person("V", "Inês /Cotovia/", "F"),
+                family("F1", "H", "W", wedding="4 MAY 1725"), *second)
+            return self.link(expected, self.ACT, self.PARENTS, person=["@C@", "@H@"], gedcom=tree)
+
+        why = "@F1@: The mother @W@ Zita Melro (died 1735) was dead at the birth of the only child: @C@ Rosa Papoila (born 3 MAY 1740)"
+        self.says(link("ASK"), f"This child does not fit the only marriage that @H@ Tomé Papoila has in this tree: {why}. Was there another marriage, or is this the wrong parent?")
+        self.says(link("GO", family("F2", "H", "V", wedding="8 JAN 1737")), f"This child cannot belong to this marriage of @H@ Tomé Papoila: {why}.")
+
+    def test_when_a_child_is_tried_in_a_marriage(self) -> None:
+        def link(expected: str, born: str, *mother: str) -> str:
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F", f"BIRT {born}"), person("H", "Tomé /Papoila/", "M", "BIRT 1700"), person("W", "Zita /Melro/", "F", *mother), family("F1", "H", "W", wedding="4 MAY 1725"))
+            return "; ".join(reason["text"] for reason in self.link(expected, self.ACT, self.PARENTS, person=["@C@", "@H@"], gedcom=tree)["reasons"])
+
+        marriage = "This child does not fit the only marriage"
+        impossible = link("STOP", "1698", "DEAT 1735")  # the father is too young, so no marriage of his matters
+        self.assertIn("With this link: ", impossible)
+        self.assertNotIn(marriage, impossible)
+        old = link("ASK", "1773", "DEAT 1735")  # a father of 73 is rare, and the wife was dead by then
+        self.assertIn("With this link: ", old)
+        self.assertIn(marriage, old)
+        self.assertEqual(link("GO", "1742", "BIRT 1690", "DEAT 1780"), "")  # a mother of 51 is rare, and no error
+
+    def test_a_child_who_died_as_a_father(self) -> None:
+        """Without a birth date, the death of somebody with children still says something."""
+        def link(expected: str, died: str) -> dict:
+            tree = self.tree(
+                person("C", "Gil /Papoila/", "M", f"DEAT {died}"), person("H", "Tomé /Papoila/", "M", "BIRT 4 MAY 1697"), person("D", "Zita /Papoila/", "F"), family("F1", "C", "", "D"))
+            return self.link(expected, self.ACT, self.HAMLET, person=["@C@", "@H@"], gedcom=tree)
+
+        self.says(link("STOP", "13 NOV 1719"), "With this link: These dates do not fit together", "(died 13 NOV 1719 as a father)")
+        link("GO", "13 NOV 1749")
+
+    def test_a_father_with_signs_of_life_long_after_the_child(self) -> None:
+        """With the link the child of 1690 would count as possibly living. Then nothing was compared."""
+        def link(expected: str, *last: str) -> dict:
+            tree = self.tree(person("C", "Rui /Papoila/", "M", "BIRT 11 MAR 1690"), person("H", "Tomé /Papoila/", "M", *last))
+            return self.link(expected, self.ACT, self.HAMLET, person=["@C@", "@H@"], gedcom=tree)
+
+        self.says(link("STOP", "DEAT AFT 1850"), "With this link: These dates do not fit together")
+        self.hides(link("ASK", "+1 RESI", "+2 DATE AFT 1850"), "1850")
+        link("GO", "DEAT AFT 1750")
 
     def test_a_parent_who_married_twice_needs_the_name_of_the_other_parent(self) -> None:
         tree = self.tree(
@@ -673,12 +856,38 @@ class LinkTests(GateCase):
         tree = self.tree(person("C", "Graça /Cotovia/", "F", "BIRT 3 MAY 1990", "+1 NOTE The father is not proved, she says."), person("F", "Hélder /Cotovia/", "M", "BIRT 1960"))
         result = self.link("GO", self.ACT, self.HAMLET, person=["@C@", "@F@"], gedcom=tree)
         self.says(result, "were not searched for doubts")
-        for secret in ("Graça", "Hélder", "1990", "she says"):
-            self.assertNotIn(secret, json.dumps(result, ensure_ascii=False))
+        self.hides(result, "Graça", "Hélder", "1990", "she says")
         tree = self.tree(person("C", "Graça /Cotovia/", "F", "BIRT 3 MAY 1990"), person("F", "Hélder /Cotovia/", "M", "BIRT 1960", "DEAT 2001", "+1 NOTE Two men of this name."))
         result = self.link("ASK", self.ACT, self.HAMLET, person=["@C@", "@F@"], gedcom=tree)
         self.assertEqual([shlex.split(command)[-1] for command in result["next"]], ["Hélder Cotovia"])
         self.assertNotIn("Graça", json.dumps(result, ensure_ascii=False))
+
+    def test_a_living_namesake_is_only_counted(self) -> None:
+        """Somebody dead has the name of the living one. So that name beside the number of the living one would give it away."""
+        mother = person("M", "Rosa /Melro/", "F", "BIRT 1905", "DEAT 1990")
+        tree = self.tree(person("L", "Lia /Ventoinha/", "F", "CENS 1950"), person("D", "Lia /Ventoinha/", "F", "BIRT 1930", "DEAT 1931"), mother)
+        about_the_dead = self.link("STOP", self.ACT, self.HAMLET, person=["@D@", "@M@"], gedcom=tree)
+        self.says(about_the_dead, "1 person who may be living has the name of @D@ Lia Ventoinha too. Look in your tree, and say in --namesakes, with the number of the record")
+        self.assertEqual(about_the_dead["facts"]["namesakes_in_tree"], {"@D@": [], "@M@": []})
+        self.hides(about_the_dead, "@L@")
+        self.link("GO", self.ACT, self.HAMLET, person=["@D@", "@M@"], gedcom=tree, namesakes="@L@ was seen in 1950, the child of this act died in 1931")
+        about_the_living = self.link("STOP", self.ACT, self.HAMLET, person=["@L@", "@M@"], gedcom=tree)
+        self.says(about_the_living, "Same name as @L@ (possibly living), not mentioned in --namesakes: @D@ (born 1930, died 1931).")
+        self.hides(about_the_living, "Lia", "Ventoinha")
+        for evidence in ((self.PARENTS, "spouse=named in the burial of 1980, f. 3"), (self.ACT,)):
+            self.hides(self.link("STOP", *evidence, person=["@D@", "@L@"], relation="same-as", gedcom=tree), "Lia", "Ventoinha")
+
+    def test_a_living_child_of_the_same_name_is_only_counted(self) -> None:
+        mother = person("M", "Rosa /Melro/", "F", "BIRT 1905", "DEAT 1990")
+        living, dead = person("L", "Lia /Ventoinha/", "F", "CENS 1950"), person("D", "Lia Graça /Ventoinha/", "F", "BIRT 1930", "DEAT 1999")
+        tree = self.tree(living, dead, mother, family("F", "", "M", "L"))
+        result = self.link("ASK", self.ACT, self.PARENTS, person=["@D@", "@M@"], gedcom=tree, namesakes="nobody else of this name")
+        self.says(result, "@M@ Rosa Melro has 1 child already who may be living, with a name and dates that fit. Look in your tree. Is it the same person?")
+        self.hides(result, "@L@")
+        tree = self.tree(living, dead, mother, family("F", "", "M", "D"))
+        result = self.link("ASK", self.ACT, self.PARENTS, person=["@L@", "@M@"], gedcom=tree, namesakes="nobody else of this name")
+        self.says(result, "@M@ Rosa Melro has a child of this name already: @D@ (born 1930, died 1999). Is it the same person?")
+        self.hides(result, "Lia", "Ventoinha")
 
 
 class WriteTests(GateCase):
@@ -900,8 +1109,7 @@ class WriteTests(GateCase):
             )
         result = self.change("ASK", cards("BIRT 3 MAY 1971"), cards("BIRT 4 MAY 1971"))
         self.says(result, "You changed the birth date of @A@ (possibly living), but @B@ still has the old one (date hidden).")
-        for secret in ("Zulmira", "1971"):
-            self.assertNotIn(secret, json.dumps(result, ensure_ascii=False))
+        self.hides(result, "Zulmira", "1971")
 
     def test_a_change_names_the_warnings_that_it_brings(self) -> None:
         def mother_and(*births: str) -> bytes:
@@ -956,6 +1164,23 @@ class PublishTests(GateCase):
         self.publish("ASK", "Three books of Vila Nova were read.", "note.md")
         self.publish("ASK", png(9, 9) + b"\xff\xfe", "page.png")
 
+    def test_the_comparison_after_the_upload_fits_the_file(self) -> None:
+        """A web page cannot be exported as a tree, so the command for a tree would only fail."""
+        self.assertEqual(self.publish("ASK", "Three books of Vila Nova were read.", "note.md")["next"], ["After the yes: upload. Then open the page on the website and compare it with this file."])
+        tree = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE))
+        self.assertEqual(tree["next"][-1], f"archivist readback {hio.quoted(str(self.dir / 'public.ged'))} EXPORT")
+
+    def test_what_no_program_can_read_needs_a_person(self) -> None:
+        text = "Thanks to the archive of São João."
+        for name, content in (("page.png", png(9, 9) + b"\xff\xfe"), ("book.pdf", b"%PDF-1.7\n" + text.encode()), ("letter.rtf", b"{\\rtf1 " + text.encode("cp1252")), ("letter.docx", b"PK\x03\x04" + text.encode()),
+                              ("letter.txt", text.encode("utf-16-le")), ("letter.txt", text.encode("utf-16-be")), ("letter.txt", text.encode("utf-32"))):
+            with self.subTest(name=name, content=content[:12]):
+                self.says(self.publish("ASK", content, name), "This is not a plain text file, so no program has looked for private data in all of it.")
+        self.says(self.publish("ASK", text.encode("mac_roman"), "letter.txt"), "It was read as Windows-1252; accents may be wrong. So a name with accents can stand in it unseen.")
+        for encoding in ("utf-8", "utf-8-sig", "utf-16"):
+            self.assertEqual(len(self.publish("ASK", text.encode(encoding), "letter.txt")["reasons"]), 3, encoding)  # the yes of a person, and two notes
+        self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).decode().encode("mac_roman")), "accents may be lost. A website can show wrong letters then.")
+
     def test_living_people_stop_the_release(self) -> None:
         for lines in (
             ("BIRT 5 MAY 1950",), ("BAPM 1990",), ("BIRT 1920",), (), ("BIRT 1950", "+1 DEAT Y"), ("BIRT 1950", "DEAT AFT 1990"), ("BIRT 1950", "DEAT unknown"),
@@ -982,16 +1207,35 @@ class PublishTests(GateCase):
             self.says(result, kind, "@P@")
             self.assertNotIn("000 111", json.dumps(result))
 
+    def test_an_answer_never_repeats_a_private_value(self) -> None:
+        """Answers are copied into chats and reports. So they tell only where a value stands."""
+        lia = person("L", "Lia /Ventoinha/", "F", "BIRT 17 SEP 1977", "+1 EMAIL lia.melro@example.com", "+1 PHON +351 912 345 678", "+1 NOTE /Users/lia/tree/a.md")
+        couple = family("F", "A", "L", wedding="3 MAY 1999", extra=("2 PLAC Rua das Flores 7, but living at the mill",))
+        title = "0 @T@ SOUR\n1 TITL Letters of the archive to lia.melro@example.com"
+        result = self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, title, lia, couple))
+        self.says(result, "e-mail address, 2 times. For example @T@ TITL; @L@ EMAIL.", "phone number, 1 time. For example @L@ PHON.", "local path, 1 time. For example @L@ NOTE.", "the title of @T@, which holds something private")
+        self.hides(result, "lia", "Lia", "912", "Flores", "1977", "1999")
+        result = self.publish("STOP", "The mill\nWrite to lia.melro@example.com\nor call +351 912 345 678 (born 1977)", "page.txt")
+        self.says(result, "e-mail address, 1 time. For example line 2.", "phone number, 1 time. For example line 3.", "1 birth less than 110 years ago: line 3.")
+        self.hides(result, "lia", "912", "1977")
+
     def test_a_recent_birth_in_a_title_or_a_note_needs_a_person(self) -> None:
         tree = gedcom(*self.PEOPLE, self.SOURCE, "0 @T@ SOUR\n1 TITL Letter from Zulmira Cotovia (born 1984) to the archive")
-        self.says(self.publish("ASK", tree), "1 birth less than 110 years ago: @T@ TITL (1984)")
+        result = self.publish("ASK", tree)
+        self.says(result, "1 birth less than 110 years ago: @T@ TITL.", "First ones: Baptisms of Vila Nova, 1690-1710; the title of @T@, which may name somebody who is living.")
+        self.hides(result, "Zulmira", "1984")
         for text, asked in (("Rui Melro, b. 3 MAY 1950, a grandson", True), ("nascida em Vila Nova em 1961", True), ("born 1850, seen again in 1990", False), ("born 1750", False)):
             shown = json.dumps(self.publish("ASK", text, "note.md")["reasons"])
             self.assertEqual("years ago" in shown, asked, text)
             self.assertNotIn("Melro", shown)
 
     def test_the_author_of_a_tree_may_be_a_living_person(self) -> None:
-        self.says(self.publish("ASK", gedcom(*self.PEOPLE, self.SOURCE, "0 @U@ SUBM\n1 NAME Zulmira Cotovia")), "names its author: Zulmira Cotovia")
+        tree = gedcom(*self.PEOPLE, self.SOURCE, "0 @U@ SUBM\n1 NAME Zulmira Cotovia")
+        self.says(self.publish("ASK", tree), "names its author: \"Zulmira Cotovia\". That may be a living person.")
+        private = self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, person("Z", "Zulmira /Cotovia/", "F", "BIRT 1984")))
+        result = self.publish("STOP", tree, made_from=str(private))
+        self.says(result, "@Z@ (@U@ NAME)", "names its author: (these words may name somebody who is living. Read them in the tree)")
+        self.hides(result, "Zulmira")
         result = self.publish("STOP", gedcom(*self.PEOPLE, "0 @U@ SUBM\n1 NAME Zulmira Cotovia\n1 ADDR Rua do Moinho 3"))
         self.says(result, "postal address of the author", "@U@ ADDR")
         self.assertNotIn("Rua do Moinho", json.dumps(result))
@@ -1032,6 +1276,8 @@ class PublishTests(GateCase):
         self.publish("STOP", b"")
         self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("C", "Ivo /Papoila/", "M", "BIRT 1674"), family("F", "A", "", "C"))), "has 1 probable error.")
         self.says(self.publish("STOP", whole(*self.PEOPLE)), "Fault in the file: No such record in the file: @B@ SOUR @S@. Add the record, or take the link out.")
+        circle = (person("C", "Ivo /Papoila/", "M", "DEAT 1770"), person("D", "Gil /Papoila/", "M", "DEAT 1790"), family("F", "C", "", "D"), family("G", "D", "", "C"))
+        self.says(self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, *circle)), "Fault in the file: These links make somebody their own ancestor: @C@, child of @D@, child of @C@. One of them is wrong.")
 
     def test_a_first_name_of_the_other_sex_needs_a_person(self) -> None:
         roses = [person(f"R{n}", "Rosa /Melro/", "F", "DEAT 1770") for n in range(6)]
@@ -1044,6 +1290,62 @@ class PublishTests(GateCase):
         ivos = [person(f"V{n}", "Ivo /Melro/", "M", "DEAT 1770") for n in range(11)]
         twice = [person("C", "Rosa /Cotovia/", "M", "DEAT 1770"), *(person(x, "Ivo /Papoila/", "F", "DEAT 1770") for x in "DE"), family("F1", "C", "D"), family("F2", "C", "E")]
         self.assertEqual(sorted(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *roses, *ivos, *twice))["facts"]["name_and_sex"]), ["@C@", "@D@", "@E@"])
+
+    @staticmethod
+    def children(same: int, later: int, *more: str) -> list[str]:
+        """Children with birth and baptism on one day, and others who were baptized a week later."""
+        return [person(f"T{n}", f"Tecla /Melro {n}/", "F", f"BIRT {n % 20 + 1} JUN {1730 + n // 20}", f"BAPM {n % 20 + 1 + 7 * (n > same)} JUN {1730 + n // 20}", "DEAT 1790", *(more if n <= same else ()))
+                for n in range(1, same + later + 1)]
+
+    def test_birthdays_copied_from_the_baptism_need_a_person(self) -> None:
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *self.children(5, 20)))
+        self.says(result, "5 people have birth and baptism on one day", "So many of these birthdays may be copies of the baptism. Only the acts show which.", "For example @T1@ Tecla Melro 1", "--limit 0 --only birth-is-baptism")
+        self.assertEqual(len(result["facts"]["birthday_is_the_baptism"]), 5)
+        for same, later in ((4, 20), (5, 5)):
+            quiet = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *self.children(same, later)))
+            with self.subTest(same=same, later=later):
+                self.assertEqual(quiet["facts"]["birthday_is_the_baptism"], [], "too few to tell")
+                self.assertNotIn("on one day", json.dumps(quiet))
+
+    def test_the_private_tree_proves_that_a_child_was_baptized_at_once(self) -> None:
+        note = "+1 NOTE The act says: born and baptized the same day."
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20, note))))
+        copy = whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20))
+        self.assertEqual(len(self.publish("ASK", copy)["facts"]["birthday_is_the_baptism"]), 6)
+        self.assertEqual(self.publish("ASK", copy, made_from=private)["facts"]["birthday_is_the_baptism"], [], "the copy has no notes, but the tree at home has them")
+
+    def test_dates_of_somebody_who_may_be_living_stay_out_of_the_questions(self) -> None:
+        living = person("L", "Zita /Cotovia/", "F", "BIRT 3 MAY 1985", "BAPM 3 MAY 1985")
+        husband, wife = person("M", "Rui /Cotovia/", "M", "BIRT BEF 1965", "DEAT 1999", "+2 PLAC Vila Nova"), person("N", "Graça /Melro/", "F", "BIRT 1950")
+        result = self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20), living, husband, wife, "0 @F9@ FAM\n1 HUSB @M@\n1 WIFE @N@\n1 MARR\n2 DATE 7 AUG 1977"))
+        self.hides(result, "1985", "1977", "Zita", "Graça")
+
+    COUPLE = ("0 @F9@ FAM\n1 HUSB @G@\n1 WIFE @H@\n1 MARR\n2 DATE 7 FEB 1673", person("H", "Rosa /Melro/", "F", "BIRT BEF 1662", "DEAT 1741"))
+
+    def test_limits_that_could_be_closer_are_named(self) -> None:
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("G", "Ivo /Papoila/", "M", "BIRT BEF 1700", "DEAT 1740"), *self.COUPLE))
+        notes = [r["text"] for r in result["reasons"] if r["answer"] == "note"]
+        self.assertIn("1 person has a \"before\" or \"after\" that another date in this tree makes closer.", " ".join(notes))
+        self.assertIn("--limit 0 --only loose-limit", " ".join(notes))
+        self.assertEqual((result["facts"]["limits_that_could_be_closer"], result["facts"]["limits_that_cannot_be_true"]), (["@G@"], []))
+
+    def test_dates_that_do_not_fit_into_one_life_need_a_person(self) -> None:
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("G", "Ivo /Papoila/", "M", "BIRT BEF 1700", "DEAT 1790"), *self.COUPLE))
+        questions = " ".join(r["text"] for r in result["reasons"] if r["answer"] == gate.ASK)
+        self.assertIn("The dates of 1 person don't fit into one life. For example @G@ Ivo Papoila. One of the dates belongs to somebody else.", questions)
+        self.assertEqual((result["facts"]["limits_that_could_be_closer"], result["facts"]["limits_that_cannot_be_true"]), ([], ["@G@"]))
+
+    def test_findings_that_a_person_has_accepted_are_not_asked_again(self) -> None:
+        tree = whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20))
+        findings = tc.check_file(self.file("public.ged", tree), only=["birth-is-baptism"])["findings"]
+        accepted = self.file("accepted.json", json.dumps({"ignore": [{"key": f["key"], "reason": "Read the act"} for f in findings[:5]]}))
+        result = self.publish("ASK", tree, ignore=str(accepted))
+        self.says(result, "1 person has birth and baptism on one day", "5 findings are not counted here, because", f"--ignore {hio.quoted(str(accepted))} --limit 0 --only birth-is-baptism")
+        self.assertEqual(result["facts"]["birthday_is_the_baptism"], findings[5]["records"])
+        living = person("L", "Zita /Cotovia/", "F", "BIRT 3 MAY 1985")
+        keys = [f["key"] for f in tc.check_tree(whole(living))["findings"]]
+        everything = self.file("accepted.json", json.dumps({"ignore": [{"key": key, "reason": "I want to"} for key in keys]}))
+        self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, living), ignore=str(everything))
 
     def test_facts_that_wait_in_the_reports_need_a_person(self) -> None:
         def report(*rows: str) -> None:
@@ -1127,6 +1429,136 @@ class PublishTests(GateCase):
         result = self.publish("ASK", copy, made_from=str(self.file("private.ged", private)))
         self.says(result, "1 entry no longer names its source, so nobody can check it: birth (date hidden) of @L@ (possibly living).")
         self.assertNotIn("Zulmira", json.dumps([r["text"] for r in result["reasons"]] + result["next"]))
+
+    LIA = person("L", "Lia Graça /Ventoinha/", "F", "BIRT 17 SEP 1977")
+
+    def test_no_text_may_name_somebody_who_may_be_living(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        copy = whole(*self.PEOPLE, self.SOURCE)
+        for note in ("Her daughter Lia Ventoinha, who is shown here, has the photo.", "Perhaps born earlier, as Lia da Ventoinha told.", "(LIA GRAÇA VENTOINHA)", "Lia\u00a0Ventoinha"):
+            with self.subTest(note=note):
+                result = self.publish("STOP", copy.replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+                self.says(result, f"names 1 person who may be living, by the record number of {private}: @L@ (@A@ NOTE).", "Take the names out, or find a death record.")
+                self.hides(result, "Lia", "LIA", "Ventoinha", "VENTOINHA")
+        for name, text in (("page.html", "<p>Our cousin Lia <b>Ventoinha</b> sent this.</p>"), ("page.md", "Thanks to Lia&nbsp;Ventoinha.")):
+            with self.subTest(name=name):
+                self.says(self.publish("STOP", text, name, made_from=private), "private.ged: @L@ (line 1). Take the names out")
+                self.says(self.publish("ASK", text, name), "name your own tree with --made-from")
+        for harmless in ("Her daughter Lia has the photo.", "Family Ventoinha", "Lia Papoila"):
+            with self.subTest(harmless=harmless):
+                result = self.publish("ASK", copy.replace(b"1 BIRT", f"1 NOTE {harmless}\n1 BIRT".encode(), 1), made_from=private)
+                self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["perhaps_names_of_living_people"]), ({}, {}))
+
+    def test_a_tree_is_a_tree_under_any_file_name(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        tree = whole(*self.PEOPLE, self.SOURCE, self.LIA)
+        as_tree, as_text = (self.publish("STOP", tree, name, made_from=private) for name in ("public.ged", "public.txt"))
+        self.assertEqual([reason["text"].replace("public.ged", "public.txt") for reason in as_tree["reasons"]], [reason["text"] for reason in as_text["reasons"]])
+        self.says(self.publish("STOP", b"The mill stood here.", "public.ged", made_from=private), "public.ged")
+
+    def test_words_that_may_name_somebody_living_go_to_a_person(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        for note in ("The act of 1841 names Lia Ventoinha.", "Lia, Ventoinha", "Photo: Lia Graça, Porto", "The parish of Santa Lia Ventoinha"):
+            with self.subTest(note=note):
+                result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+                self.says(result, "These places may name somebody who is living, or a namesake of long ago: @L@ (@A@ NOTE).", "take out the name of a living person")
+                self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["perhaps_names_of_living_people"]), ({}, {"@L@": ["@A@ NOTE"]}))
+                self.hides(result, "Lia", "Ventoinha")
+
+    def test_words_that_hardly_name_somebody_living_are_told_apart(self) -> None:
+        """Two things speak against it. Silence would be wrong, and so would the same weight as for the others."""
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        for note in ("The act of 1841 names Lia, Ventoinha.", "In 1841 the parish of Santa Lia Ventoinha", "In 1841 the parish of Santa Lia, Ventoinha"):
+            with self.subTest(note=note):
+                result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+                self.says(result, "Here the words hardly mean somebody who is living, because two things speak against it, such as an old year and a loose form: @L@ (@A@ NOTE).")
+                self.assertEqual([result["facts"][f"{how}names_of_living_people"] for how in ("", "perhaps_", "hardly_")], [{}, {}, {"@L@": ["@A@ NOTE"]}])
+                self.hides(result, "Lia", "Ventoinha")
+
+    def test_the_answer_says_for_whom_nothing_was_looked_for(self) -> None:
+        page, name = "Our cousin Lia Ventoinha sent this.", "page.txt"
+        nobody = "0 @N@ INDI\n1 SEX F\n1 BIRT\n2 DATE 1980"
+        for people, answer, text in (
+            ((self.LIA, nobody), "STOP", "1 person who may be living has no first name and surname in"), ((nobody,), "ASK", "so nothing was looked for: @N@."),
+            ((self.LIA, person("P", "/Ventoinha/", "F", "BIRT 1985"), person("Q", "Zita", "F", "BIRT 1986")), "STOP", "2 people who may be living have no first name and surname in"),
+            ((self.LIA,), "STOP", ""),
+            ([nobody.replace("@N@", f"@N{n}@") for n in range(1, 7)], "ASK", "so nothing was looked for: @N1@, @N2@, @N3@, @N4@, @N5@, @N6@."),
+            ([nobody.replace("@N@", f"@N{n}@") for n in range(1, 9)], "ASK", "so nothing was looked for: @N1@, @N2@, @N3@, @N4@, @N5@, @N6@ and 2 more."),
+        ):
+            result = self.publish(answer, page, name, made_from=str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, *people))))
+            self.says(result, text)
+            self.assertEqual("nothing was looked for" in json.dumps(result), bool(text))
+
+    def test_faults_of_the_tree_at_home_can_hide_people(self) -> None:
+        page, private = "Our cousin Lia Ventoinha sent this.", whole(*self.PEOPLE, self.SOURCE, self.LIA)
+        twice = whole(*self.PEOPLE, self.SOURCE, self.LIA.replace("@L@", "@A@"))
+        result = self.publish("STOP", page, "page.txt", made_from=str(self.file("twice.ged", twice)))
+        self.says(result, "twice.ged has faults, so people or names can be missing from this check. One number for two records: @A@.", "twice.ged: @A@ (line 1). Take the names out")
+        marked = private.replace(b"0 @L@", "\ufeff0 @L@".encode())
+        self.says(self.publish("STOP", page, "page.txt", made_from=str(self.file("marked.ged", marked))), "marked.ged: @L@ (line 1). Take the names out")
+        for encoding in ("utf-16-le", "utf-32"):
+            unread = self.file("unread.ged", private.decode().encode(encoding))
+            self.says(self.publish("STOP", page, "page.txt", made_from=str(unread)), f"No people were found in {unread}, so nobody was looked for.")
+
+    def test_a_web_page_is_searched_line_by_line_and_so_is_its_name(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        page = "<html>\n<p>The mill</p>\n<img src='a.jpg' alt='Lia Ventoinha'>\n<p>Lia Papoila</p>\n<p>Thanks to Lia &amp; Gil Ventoinha</p>\n</html>"
+        result = self.publish("STOP", page, "page.html", made_from=private)
+        self.says(result, "private.ged: @L@ (line 3 and 1 more). Take the names out")
+        self.assertEqual(result["facts"]["names_of_living_people"], {"@L@": ["line 3", "line 5"]})
+        for name, content in (("Lia Ventoinha.html", "<p>The mill</p>"), ("lia_ventoinha.ged", whole(*self.PEOPLE, self.SOURCE)), ("lia_ventoinha.png", png(9, 9) + b"\xff\xfe"), ("Lia-Ventoinha.pdf", b"%PDF-1.7")):
+            with self.subTest(name=name):
+                self.assertEqual(self.publish("STOP", content, name, made_from=private)["facts"]["names_of_living_people"], {"@L@": ["the file name"]})
+
+    def test_a_person_can_accept_words(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        page = "<p>The mill of Lia Ventoinha stood here.</p>"
+        for allowed, answer in (("mill of Lia Ventoinha", "ASK"), ("lia ventoinha", "ASK"), ("Ventoinha", "STOP"), ("mill of Lia", "STOP")):
+            with self.subTest(allowed=allowed):
+                (self.vault / "living_shield_patterns.json").write_text(json.dumps({"forbidden_patterns": ["Zulmira"], "allowed_patterns": [allowed]}), encoding="utf-8")
+                result = self.publish(answer, page, "page.html", made_from=private)
+                self.assertEqual(result["facts"]["names_of_living_people"], {} if answer == "ASK" else {"@L@": ["line 1"]})
+        self.says(result, "Then a person adds the words to allowed_patterns in living_shield_patterns.json.")
+
+    def test_a_name_that_somebody_dead_has_too_gives_nobody_away(self) -> None:
+        for name, note, answer in (
+            ("Lia /Ventoinha Melro/", "The act of 1841 names Lia Ventoinha.", "ASK"), ("Lia /Ventoinha Melro/", "Told by Lia Graça Ventoinha.", "STOP"),
+            ("Ana Lia /Ventoinha/", "The act of 1841 names Ana Lia Ventoinha.", "ASK"), ("Ana Lia /Ventoinha/", "The act names Lia Ventoinha.", "STOP"),
+            ("Lia /Ventoinha/", "Lia Ventoinha stands in the act of 1841.", "ASK"), ("Ana Lia /Ventoinha/", "Ana Lia Ventoinha stands in the act of 1841.", "ASK"),
+        ):
+            with self.subTest(name=name, note=note):
+                dead = person("D", name, "F", "BIRT 1802", "DEAT 1870")
+                private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA, dead)))
+                self.publish(answer, whole(*self.PEOPLE, self.SOURCE, dead).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+
+    def test_a_person_of_the_copy_with_the_name_of_somebody_living_needs_a_look(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("P7", "Lia /Ventoinha/", "F", "BIRT 1702", "DEAT 1760")), made_from=private)
+        self.says(result, f"1 person of this file has a name that {private} has only for somebody who may be living: @P7@ (@L@).", "One person?")
+        self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["names_like_living_people"]), ({}, {"@P7@": "@L@"}))
+
+    def test_a_quoted_note_names_nobody_who_may_be_living(self) -> None:
+        tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)
+        for note in ("Not proved: Lia Ventoinha says that the father is another man.", "Rosa was born on 4 May 1700, not 3 May 1700, as Lia Ventoinha found."):
+            with self.subTest(note=note):
+                private = str(self.file("private.ged", whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE, self.LIA).replace(b"1 FAMC @F@", f"1 NOTE {note}\n1 FAMC @F@".encode())))
+                result = self.publish("ASK", tree, made_from=private)
+                self.hides(result, "Lia", "Ventoinha")
+                self.says(result, "(these words may name somebody who is living. Read them in the tree)")
+
+    def test_a_quotation_that_ends_inside_a_name_gives_nothing_away(self) -> None:
+        """An answer shows only the first part of a long note. The cut can fall between the words of a name, and "Lia Vent..." alone is no name for the search."""
+        tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)
+        hidden = 0
+        for start, end in (("Not proved: another man can be the father,", "as Lia Ventoinha says"), ("Rosa was born on 4 May 1700, not 3 May 1700,", "as Lia Ventoinha found"), ("So Ivo Melro, who is shown here, is not her father,", "as Lia Ventoinha told")):
+            for length in range(0, 260, 5):
+                note = f"{start} {'and so on ' * 26}"[:len(start) + 1 + length] + f" {end}."
+                private = str(self.file("private.ged", whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE, self.LIA).replace(b"1 FAMC @F@", f"1 NOTE {note}\n1 FAMC @F@".encode())))
+                copy = tree if "shown here" not in start else tree.replace(b"1 FAMC @F@", f"1 NOTE {note}\n1 FAMC @F@".encode())
+                result = self.before("publish", "ASK" if copy == tree else "STOP", file=str(self.file("public.ged", copy)), to="example.org", made_from=private)
+                self.hides(result, "Lia", "Vent")
+                hidden += "these words may name somebody who is living" in json.dumps(result)
+        self.assertGreater(hidden, 60)
 
     def test_a_copy_that_drops_a_doubt_needs_a_person(self) -> None:
         tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)

@@ -23,6 +23,9 @@ Each lesson below has a rule, what happened, and a check that would have caught 
 **A search that finds nothing may be broken.** One search index left out the whole family tree when the file grew too large. After that it answered "0 hits" for people who are in the tree. Another tool said that no page was saved for 543 of 894 books. It was asked for `CNT07/4/8`, and the files are named `CNT07-004-0008`.
 *Check:* search the same place for something that you know is there. `archivist held` knows both spellings.
 
+**The search knew one spelling.** We compared 7,134 weddings from our own lists with 293 couples and thought we were done. Then we taught this search about 200 more spellings, and the same lists gave 110 more weddings in their families. Three of them were new to us. Another search asked for the name of the village, and so it missed the act that leaves the village out. The program that compares act lists with the tree had gaps of its own. `D.o` is short for Diogo. It had dropped these letters 364 times, because it took them for the little word *do*.
+*Check:* before you search, write down how the clerks of those years wrote each name, and list in your note the spellings you tried. The [table of short forms](HANDWRITING_STEP_BY_STEP.md#short-forms) is a start. `archivist acts match` knows more than 400.
+
 **A label is a claim.** A film called "confirmations" held baptisms. A cover said 1741 on a book of 1841.
 *Check:* open the first and the last page before you use a book, or rule it out.
 
@@ -48,6 +51,12 @@ The method is in [Reading old handwriting, step by step](HANDWRITING_STEP_BY_STE
 **The same page, opened again and again.** Of 649 tasks that named exact pages, 358 named one that an earlier task had already named, mostly for another person. Then five books were listed entry by entry, by readers who didn't know the tree. The list has 3,664 entries. Comparing it with the tree changed 334 records and brought 37 new direct ancestors.
 *Check:* when you open a page, write one line for every entry on it, with all the names. Keep one list for each book.
 
+**The source was in our own lists.** 458 dates in our tree named no source. The acts stood in lists that we had made for other questions, so nobody had to open a picture. 77 of the dates turned out to be wrong or too exact, and 60 of these were birthdays that were really the day of the baptism.
+*Check:* `archivist acts match --gedcom TREE` names the dates without a source that stand on the very day of an act. Do this again after each new list.
+
+**Row 120.** A program had compared all our weddings with the couples we were looking for. One row of its table was the wedding of two ancestors, with the names of both pairs of parents. Nobody followed it up. Somebody else found the same act again by another way.
+*Check:* a table of matches is a list of work. Every row gets a result: opened and right, opened and wrong, or waiting for somebody.
+
 **The date does not fit between its neighbors.** A baptism of 1802 was read as 1810, with "94% confidence". The entry above it is dated 16 August 1802 and the one below 29 August 1802.
 *Check:* write four dates on one line: the years of the book, the entry before, yours, the entry after.
 
@@ -64,6 +73,9 @@ The method is in [Reading old handwriting, step by step](HANDWRITING_STEP_BY_STE
 
 **The same name is not the same person.** In one parish 42 of every 100 couples shared both names with another couple married within 30 years. Inside a single hamlet it was between 4 and 9. In the summer of 1743 two women called Maria Gomes each had a son called Manuel, nine weeks apart.
 *Check:* list everyone of that name, 30 years either way, and write why each of the others is not the person.
+
+**The same day is not the same wedding.** On 27 February 1718 a Manuel married in one parish and another Manuel in the next. The parents of both were called Manuel and Maria Francisca. Our program took the day as proof and didn't look at the brides. It was the last Sunday before Lent, and our lists have eight weddings on it.
+*Check:* compare the bride too. A day says least just before Lent: 384 of 3,029 weddings in our lists were in the last ten days before Ash Wednesday.
 
 **The child hangs on the wrong marriage.** This was our most common wrong link. Of 83 wrong parent links, 50 were children placed with the other wife or husband of a parent who had married twice. A right father beside a wrong mother is what it looks like.
 *Check:* take both parents from that child's own baptism. Never pass the parents of one child on to its brothers and sisters.
@@ -185,8 +197,17 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **Our list of changes was no comparison.** We corrected more than a thousand values on one website and read each of them again. Then we went up both trees from the same person, and 28 dates of direct ancestors still didn't fit. With the side lines it was 116. They had been wrong before our list began.
 *Check:* compare the trees themselves. `archivist readback your-tree.ged export.ged --root PERSON` begins with the direct line.
 
-**A baptism as a birthday.** Of 44 birthdays that were still wrong on that website, 29 were the day of the baptism. Our own tree had both dates in the right place.
-*Check:* look for birthdays that are the day of the baptism, and move them. `archivist readback` marks them.
+**Called right, and never compared.** On a small website we had compared births, deaths, parents and places, and we called it right. Nobody had written down that weddings were left out. Of 80 weddings nine were wrong, inexact or missing, one of them by a year.
+*Check:* keep a table with one row for each website and one column for each kind of fact. Write "not compared" where it is true.
+
+**No right date, so the wrong one stayed.** Our own tree had given up 24 births, baptisms and deaths and seven weddings. They were impossible, or they belonged to somebody else. On one website they still stood, because nobody knew the right dates and we had nothing to write in their place.
+*Check:* an empty field is a correction too. Take the wrong date off every website, and the place that came with it.
+
+**The old date fitted the new one.** We had taken exact birthdays out of our tree, because those acts belonged to somebody else, and had written a limit such as "before 1690" in their place. Two websites still showed the old days. Our comparisons passed them by, because 7 April 1688 doesn't contradict "before 1690". 16 people stood there like that, after we had written that everything wrong was corrected.
+*Check:* keep the old date, in the note or in a line `2 _PREVIOUS_DATE`. `archivist readback` then says that your tree has given it up. Without it, look at every date that is more exact on the website than in your tree.
+
+**A baptism as a birthday.** On the website with more than a thousand corrections 44 birthdays were still wrong, and 29 of them were the day of the baptism. Then we counted in our own tree. 182 people had birth and baptism on one day. Only seven children were baptized the day after birth, and about 1,800 later. Our check had listed the 182 all along, but it called them only "advice", so nobody went through the list.
+*Check:* `archivist tree-check your-tree.ged --only birth-is-baptism`. It now looks at the whole tree before it decides how serious the list is. Then open the acts, because some children really were baptized at once. `archivist readback` marks such birthdays on a website.
 
 **The click on an empty spot.** A helper wanted to close a list of places and clicked beside the form. On that spot stood "Delete this individual". A safety check stopped the click, so nothing happened.
 *Check:* before the first click, look where Delete, Remove and Merge stand. More is in [Filling in web forms safely](PUBLISHING_AND_CORRECTING_TREES.md#filling-in-web-forms-safely).
@@ -228,6 +249,48 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 
 **The form was clear to the people who wrote it.** Small models filled in our new table for an invented page. They told the people of one name apart. But one of them wrote the husband into the column for the date, and the program hid most names, because a line without a date can be about somebody living. Another one left out the parents of a new child, so nobody could have said where it belongs. And most of them took a burial for certain that doesn't name the mother. We improved the form and the program after each round.
 *Check:* let a small model try a new form or command on an invented case. Ask it what it had to guess.
+
+**Good advice hid eight of nine mistakes.** A new check told people to write "born before 6 June 1730" when they had only the baptism of 5 June. That is right. But such a birth has no beginning, and the other checks left it out. In nine invented families with a plain mistake, eight mistakes were no longer found after somebody had followed the advice. The same check could also have printed the wedding date of a living couple. An agent that hadn't written it found both, and 23 more faults. We repaired them all. Three more reviews found 15, 17 and 30 others. Now the program writes its advice into a copy of the tree and runs the other checks there before it says anything.
+*Check:* do what a check advises, and run all the others again. What they found before must still be there.
+
+**A rule that fits your own tree may accuse others.** We counted birthdays that are copies of the baptism, and made a rule from the numbers of our tree. Then we tried it on invented trees without a single copy. It accused 18 of 100, most of them from places where children were baptized at once. The rule that we use now accuses two of 100 when most families waited as ours did. Where many weak children were baptized at once and hardly any on the next day, it still accuses most trees. So it only asks, and the act decides.
+*Check:* try a new rule on trees that are right, and with other customs than your own.
+
+**It should have kept quiet.** A new check names dates that a public file still shows although the tree has given them up. We gave it our public file and the very tree that the file was made from, so it should have named hardly any. It named 19, and 17 of those dates were right: they belonged to a namesake. The program went by name and dates alone, and for every fifth person it took a namesake along. For the same reason the check before publishing had found only 73 of the 220 people who had lost their parents in that file. Now it finds 217.
+*Check:* try a new check on files whose answer you know, and also on a pair where it has hardly anything to say.
+
+**Hidden, and still easy to work out.** Our list of findings hides the dates of people who may be living. All the examples that we had thought of were clean. Then we made thousands of invented families, moved every hidden date by a few years, and compared the two lists. They should have been the same. They weren't: an age beside a known date gave the hidden year away, and the order of two children said who was older. In another case two harmless lines together named the day. And "on the same day as" needs no number at all.
+*Check:* change what has to stay secret, and run the program again. If the answer changes, it tells something. Also make it equal to something known, and then one day apart.
+
+**One wrong link made a living woman dead.** To break our check, an agent built a small tree. A woman in it had married in 1970. She had no birth date, and by mistake her mother was born in 1700. So the program took her for long dead, and the check before publishing let her name through.
+*Check:* when dates contradict each other, a recent one counts more than an old one. Nobody is dead because of one relative or one old date, if anything shows that person alive in the last 110 years.
+
+**A few good examples proved nothing.** We repaired that rule, and it passed every example that we had. Then we invented thousands of families, put one mistake into each, and counted. Of about 74,000 living people the repaired rule still took 1,541 for dead, and the next one only five. Then another agent thought of two more kinds of mistakes, such as somebody living who was linked into an old family of the same name. With these two the rule took 873 of 21,000 living people for dead. It was rebuilt once more, and now it misses seven of 95,000.
+*Check:* judge a rule that protects somebody by many invented cases, and count what it misses. Let somebody else choose the mistakes, because you invent only those that you have thought of.
+
+**The name was there, in another form.** We searched our texts for the names of living people as the tree writes them. But texts write *Ventoinha, Lia*, *Lia M. Ventoinha* or `lia-ventoinha.html`. When we searched for these forms too, we found a real relative in our own test data, before it went out. A search for first names alone would have stopped at every old text.
+*Check:* `archivist before publish --made-from your-tree.ged`, also for your guides, web pages and examples.
+
+**The warning repeated the secret.** Our check before publishing looked for telephone numbers, e-mail addresses and names of living people. When it found one, it printed it, so that the reader could find the place. But such an answer gets copied into reports and chats. And when an AI model runs the check, the answer goes to the company behind the model. So the warning itself spread the secret.
+*Check:* an answer names the record and the line, never the value. Search the answers of your own tools for what they have to hide.
+
+**Nothing was found, because nothing was read.** The same check went through a page in an old encoding, a PDF and a tree without people, and found no living person in any of them. It hadn't been able to read them, and didn't say so.
+*Check:* before you believe a "nothing found", put one name into the file that the program must find.
+
+**The gap hid the mistake.** A man who "died in 1994" had a son born in 1703. A woman born in 1847 had a grandson born in 1868. Our checks were silent about both. A birth date was missing each time, so nothing was compared. We found 19 such places in one tree. It is the same with couples: he had died before she was born, and no test said a word, because the day of the wedding was missing.
+*Check:* when somebody has no date, compare the people on both sides. A missing date is no reason to skip a family.
+
+**Each check believed that another one had looked.** We wrote a second calculation that shares no code with our checks. It works out whether the dates of an invented family can be right at all. In 8,000 families they couldn't, and 34 of these got no warning. In one, a mother was born "about 1571", baptized in 1575, and had a child in 1585. One test went by the vague birth and was content. The other one left the pair out, because comparing mothers and children was the work of the first.
+*Check:* let a second calculation judge the same cases. It must not use the code or the examples of the first.
+
+**Two people fitted, and their families didn't.** Before two records are joined, our program compared the two: name, sex, birth, death. Of 635 invented pairs that can't be one person it let 158 through. After such a join a woman had married at the age of two, and a man was younger than his own child. Nobody had looked at the families. Now the program makes the change in a copy, runs the tests on it and tells what is new. It stops all 635.
+*Check:* try a change in a copy before you make it. Run every check before and after, and read only what is new.
+
+**A stricter check stops right things too.** The first version of that trial also stopped records that were surely one person, because a wife or a child stood in the tree twice as well. We noticed it only because we had tried it on pairs from our real tree. Then we took true links out of 4,000 invented families and asked for them again. None of the 5,536 may be stopped.
+*Check:* when you make a check stricter, count what it stops wrongly, not only what it finds.
+
+**The example was wrong, not the program.** To see whether a check accuses anybody without reason, a helper invented families that were meant to be right. The check accused some. In these a man had married a woman who was born after his death. The helper's program had never compared couples.
+*Check:* when a check accuses an example that should be right, look at the example first.
 
 **Every new sentence can be wrong.** Ten rounds of review of one large clean-up found 97 errors. About four in five were sentences in notes and reports, not links in the tree.
 *Check:* put each sentence next to its record, and delete the ones you can't point to.

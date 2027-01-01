@@ -186,14 +186,14 @@ def private_fields(records: Iterable[gm.Node]) -> dict[str, list[str]]:
 
 def _privacy_hits(raw: bytes, text: str, living_cutoff_year: int | None, patterns_path: Path | None) -> list[str]:
     """People who may be living, addresses, telephone numbers and the private patterns of the vault."""
-    facts = tr.Facts(gm.parse_tree(raw), gm.day_of(date.today()))
+    facts = _facts(raw)
     hits = []
     living = set(facts.living)
     if living_cutoff_year:
         first_day = gm.day_number(living_cutoff_year, 1, 1)
         living |= {
-            pid for pid, latest in tr.latest_births(facts).items()
-            if first_day <= latest < gm.OPEN_HIGH and not tr.shown_dead(facts.tree.people[pid])
+            pid for pid, latest in facts.births.latest.items()
+            if first_day <= latest < gm.OPEN_HIGH and (pid in facts.births.deaths_not_believed or not tr.shown_dead(facts.tree.people[pid], facts.today))
         }
     if living:
         hits.append(f"{hio.count(len(living), 'person', 'people')} may be living: no death with a date, place or source, and born less than {tr.LIVING_YEARS} years ago or without any date ({', '.join(sorted(living)[:5])})")
@@ -207,13 +207,15 @@ def _privacy_hits(raw: bytes, text: str, living_cutoff_year: int | None, pattern
             kinds[leak.kind] += 1
         elif leak.kind == "private pattern":
             kinds[f"private pattern, {leak.found}"] += 1
-    return hits + [f"{kind[0].upper()}{kind[1:]}: {count} times" for kind, count in kinds.items()]
+    return hits + [f"{kind[0].upper()}{kind[1:]}: {hio.count(count, 'time')}" for kind, count in kinds.items()]
 
 
 def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
     """Faults of the file itself: cut off, cut letters, broken or one-sided links, loops, and faults in single lines."""
     cut_letters = _cut_letters(raw_bytes)
     text = raw_bytes.decode("utf-8", errors="replace") if raw_bytes[:2] not in (b"\xff\xfe", b"\xfe\xff") else gm.decode_gedcom(raw_bytes)[0]
+    mark = text.find("\ufeff", 1)  # the first letter of a file may be one
+    text, joined = text.replace("\ufeff", ""), text[:mark].count("\n") + 1 if mark > 0 else 0
     indis: dict[str, dict[str, Any]] = {}
     fams: dict[str, dict[str, Any]] = {}
     sours: set[str] = set()
@@ -280,41 +282,17 @@ def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
             elif fid not in indis[ptr]["famc"]:
                 reciprocity_errors.append(f"{fid} CHIL {ptr} missing FAMC back-pointer")
 
-    # Cycle detection (iterative DFS)
-    cycles: list[str] = []
-    state: dict[str, int] = {}
-    for start in indis:
-        if state.get(start):
-            continue
-        stack: list[tuple[str, int]] = [(start, 0)]
-        while stack:
-            node, idx = stack[-1]
-            if idx == 0:
-                if state.get(node) == 1:
-                    cycles.append(node)
-                    stack.pop()
-                    continue
-                if state.get(node) == 2:
-                    stack.pop()
-                    continue
-                state[node] = 1
-            plist = parents_of.get(node, [])
-            if idx < len(plist):
-                stack[-1] = (node, idx + 1)
-                nxt = plist[idx]
-                if state.get(nxt) == 1:
-                    cycles.append(f"{node}->{nxt}")
-                elif state.get(nxt, 0) == 0:
-                    stack.append((nxt, 0))
-            else:
-                state[node] = 2
-                stack.pop()
-
+    cycles = [
+        f"These links make somebody their own ancestor: {', child of '.join((*loop, loop[0]))}. One of them is wrong."
+        for loop in gm.circles({child: list(dict.fromkeys(parents)) for child, parents in parents_of.items()})
+    ]
     faults = []
     if not indis:
         faults.append("There is no person in this file.")
     if not re.search(r"(?:^|\r)0 TRLR", text, re.MULTILINE):
         faults.append("The last line \"0 TRLR\" is missing. The file is cut off.")
+    if joined:
+        faults.append(f"A byte order mark, which belongs at the beginning of a file, stands in line {joined}. Somebody joined two files. Some programs lose the record behind it, so take it out.")
     if cut_letters:
         faults.append(f"A CONC line cuts a letter in two in {len(cut_letters)} places, for example in {', '.join(list(dict.fromkeys(cut_letters))[:5])}. Join the lines.")
     return {
@@ -344,9 +322,13 @@ def faults_in(audit: dict[str, Any], kinds: Iterable[str] = (*_BROKEN, "line_fau
     return [text for name in kinds for text in audit[name]]
 
 
-def _probable_errors(raw: bytes) -> dict[str, str]:
-    """Key and text of what tree-check calls an error, such as a child that is older than the mother."""
-    return {f["key"]: f["message"] for f in tc.check_tree(raw)["findings"] if f["level"] == "error"}
+def _facts(raw: bytes, before: tr.Facts | None = None) -> tr.Facts:
+    """A wrong link or date in a new version can make a living person look dead. Only a death that the version `before` did not have takes the cover away."""
+    facts = tr.Facts(gm.parse_tree(raw), gm.day_of(date.today()))
+    if before:
+        people = facts.tree.people
+        facts.living |= {pid: why for pid, why in before.living.items() if pid in people and not tr.shown_dead(people[pid], facts.today)}
+    return facts
 
 
 def audit_gedcom_bytes(
@@ -356,12 +338,16 @@ def audit_gedcom_bytes(
     living_cutoff_year: int | None = None,
     extra_patterns_path: Path | None = None,
     label: str = "<inline>",
+    before: bytes | None = None,
 ) -> dict[str, Any]:
-    """`structure_ok`: people and families hang together, and nothing private was found. `clean`: also no fault in a single line and no probable error."""
+    """`structure_ok`: people and families hang together, and nothing private was found. `clean`: also no fault in a single line and no probable error.
+
+    `before`: the version that this one replaces. It may know better who is living.
+    """
     audit = audit_structure(raw_bytes)
     text, _ = gm.decode_gedcom(raw_bytes)
     private = _privacy_hits(raw_bytes, text, living_cutoff_year, extra_patterns_path) if public_check else []
-    errors = list(_probable_errors(raw_bytes).values()) if audit["indi"] else []
+    errors = [f.message for f in _findings(_facts(raw_bytes, _facts(before) if before else None)) if f.level == "error"] if audit["indi"] else []
     structure_ok = not (faults_in(audit, _BROKEN) or private)
     return {
         "source": label, **audit, "privacy_hits": private, "probable_errors": errors,
@@ -468,25 +454,39 @@ def _new_warnings(before: list[tr.Finding], after: list[tr.Finding], told: list[
 
     A warning that only got another date is not new, but a group that has grown is. `told` holds what another check says already.
     """
+    def about(finding: tr.Finding) -> set[str]:
+        return {*(finding.people or finding.families), *finding.others}
+
+    same = {tc.finding_key(finding) for finding in before}  # nothing about these people has changed, even if the whole file now makes it more serious
     known: dict[str, list[tuple[set[str], int]]] = defaultdict(list)
     for finding in before:
         if finding.level != "advice":
-            known[finding.test].append((set(finding.records), len(finding.families)))
+            known[finding.test].append(({*finding.records, *finding.others}, len(finding.families)))
 
     def is_new(finding: tr.Finding) -> bool:
-        who, families = set(finding.people or finding.families), len(finding.families)
+        who, families = about(finding), len(finding.families)
         return not any(who <= records and families <= count for records, count in known[finding.test]) and not any(who <= set(t.records) for t in told)
 
-    return [f"{f.test}: {f.message}" for f in after if f.level == "review" and is_new(f)]
+    new = [f for f in after if f.level == "review" and tc.finding_key(f) not in same and is_new(f)]
+    pairs = sum(f.test == tr.COMPARE for f in new)
+    return [f"{f.test}: {f.message}" for f in new if f.test != tr.COMPARE] + [f"{tr.COMPARE}: {tc.pairs_to_compare(pairs)}"] * bool(pairs)
+
+
+def _dated_people(finding: tr.Finding) -> set[str]:
+    """Who stands in a contradiction of `undated-between`, with the dates. When one of them leaves the tree, the rest is no new mistake."""
+    if finding.test != "undated-between" or not finding.basis:
+        return {finding.test, tc.finding_key(finding)}
+    first, last, *more = finding.basis
+    return {f"{finding.people[0]} {first}", f"{finding.people[-1]} {last}", *more}
 
 
 def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
     """What a new version loses against the old one, and which faults and warnings are new. Old ones are not repeated."""
-    today = gm.day_of(date.today())
-    facts_before, facts_after = (tr.Facts(gm.parse_tree(raw), today) for raw in (before, after))
+    facts_after = _facts(after, facts_before := _facts(before))
     old, new = facts_before.tree, facts_after.tree
     found_before, found_after = _findings(facts_before), _findings(facts_after)
     known = {tc.finding_key(f) for f in found_before if f.level == "error"}
+    groups = [_dated_people(f) for f in found_before if f.test == "undated-between"]
     left_behind = list(tr.old_date_on_a_namesake(facts_before, facts_after))
     return {
         "people": [len(old.people), len(new.people)],
@@ -498,7 +498,7 @@ def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
         "facts_without_their_source": facts_without_their_source(old, new),
         "old_dates_on_namesakes": [f.message for f in left_behind],
         "new_faults": sorted(set(faults_in(audit_structure(after))) - set(faults_in(audit_structure(before)))),
-        "new_probable_errors": [f.message for f in found_after if f.level == "error" and tc.finding_key(f) not in known],
+        "new_probable_errors": [f.message for f in found_after if f.level == "error" and tc.finding_key(f) not in known and not any(_dated_people(f) <= group for group in groups)],
         "new_warnings": _new_warnings(found_before, found_after, left_behind),
     }
 
@@ -515,7 +515,7 @@ def stage_b_preflight(
 ) -> dict[str, Any]:
     """Refuse a new version that is damaged, loses people or families, or brings new probable errors."""
     before, after = hio.read_verified(before_path), hio.read_verified(after_path)
-    rep = audit_gedcom_bytes(after, public_check=public_check, extra_patterns_path=extra_patterns_path if public_check else None, label=str(after_path))
+    rep = audit_gedcom_bytes(after, public_check=public_check, extra_patterns_path=extra_patterns_path if public_check else None, label=str(after_path), before=before)
     result: dict[str, Any] = {"pass": False, "audit": rep}
     if not rep["structure_ok"]:
         why = "privacy check" if rep["privacy_hits"] else "structural audit"
@@ -524,7 +524,7 @@ def stage_b_preflight(
     removed = len(changes["people_lost"]) + len(changes["families_lost"])
     if removed > allow_removed:
         return result | {"reason": (
-            f"{len(changes['people_lost'])} people and {len(changes['families_lost'])} families of the old version are missing in the new one. "
+            f"{hio.count(len(changes['people_lost']), 'person', 'people')} and {hio.count(len(changes['families_lost']), 'family', 'families')} of the old version are missing in the new one. "
             f"That usually comes from a failed read. If you removed them on purpose, add --allow-removed {removed}."
         )}
     for name, what in (("new_faults", "new fault"), ("new_probable_errors", "new probable error")):

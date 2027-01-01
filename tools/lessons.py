@@ -75,7 +75,7 @@ def _problems_in_one(item: dict[str, Any]) -> list[str]:
     if isinstance(item.get("command"), str) and not item["command"].startswith("archivist "):
         found.append("the command must start with \"archivist \".")
     text = "\n".join(str(value) for key, value in item.items() if key != "id")
-    return found + [f"{leak.kind} in public text: {leak.found}" for leak in pt.leaks(text)]
+    return found + [f"{leak.kind} in public text: {leak.shown}" for leak in pt.leaks(text)]
 
 
 def load_lessons(path: Path | None = None) -> list[dict[str, Any]]:

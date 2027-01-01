@@ -64,7 +64,7 @@ def exact_days(text: str) -> frozenset[Day]:
 
 
 def shown(day: Day) -> str:
-    return f"{day[2]} {'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split()[day[1] - 1]} {day[0]}"
+    return f"{day[2]} {gm.MONTH_NAMES[day[1] - 1]} {day[0]}"
 
 
 def baptism_days(text: str) -> set[Day]:
