@@ -53,7 +53,7 @@ def _years(number: float) -> int:
 
 
 def _place_words(text: str) -> set[str]:
-    return set(re.findall(r"[^\W\d_]{3,}", gm.strip_accents(text).lower())) - gm.PARTICLES
+    return {word for word in gm.fold_words(text) if len(word) > 2} - gm.PARTICLES
 
 
 def _close(a: gm.DateValue, b: gm.DateValue) -> bool:
@@ -360,9 +360,19 @@ class Matcher:
             return self._that_day(act, couple.family)
         if event == "burial":
             return self._that_day(act, self.tree.people[couple.ids["person"]])
-        role = "person" if "father" in couple.ids else "partner"
+        role = _child_of(couple)
         children = [child for child in self.tree.natural_children(couple.family) if role in act.keys and child in self.first.who(act.keys[role].first)]
-        return any(self._that_day(act, record) for child in children for record in (self.facts.marriages[child] if act.kind == "wedding" else [self.tree.people[child]]))
+        return any(self._that_day(act, record) for child in children if not self._with_somebody_else(act, role, child)
+                   for record in (self.facts.marriages[child] if act.kind == "wedding" else [self.tree.people[child]]))
+
+    def _with_somebody_else(self, act: ai.Act, role: str, pid: str) -> bool:
+        """This person had another wedding on the day of the act: no name of that husband or wife is in the act. Nobody marries two people on one day."""
+        other = next(one for one in ai.PARENTS if one != role)
+        if act.kind != "wedding" or other not in act.keys:
+            return False
+        named = _Named(self, act, other)
+        mates = [mate for home in self.facts.marriages[pid] if self._that_day(act, home) for mate in home.spouses if mate != pid and mate not in self.unnamed]
+        return bool(mates) and not any(self.named(act.keys[other], mate) or named.surname(mate) > 0 for mate in mates)
 
     def couples(self, act: ai.Act, roles: tuple[str, str], time: Time) -> list[Couple]:
         """Couples of the tree who may be the two people of an act, the best first."""
@@ -384,7 +394,7 @@ class Matcher:
             return None
         surnames = [people[role].surname(pid) for role, pid in couple.ids.items()]
         day = self._same_day(act, couple, time.event)
-        years = SAME_DAY if day else self._years(act, couple.family, time) if max(surnames) > 0 else None
+        years = SAME_DAY if day else self._years(act, couple.family, time, _child_of(couple)) if max(surnames) > 0 else None
         if years is None:
             return None
         parents = [self._parents(act, role, pid) for role, pid in couple.ids.items()]
@@ -393,7 +403,7 @@ class Matcher:
         couple.timed = years > 0 or max(parents) >= 1
         return couple
 
-    def _years(self, act: ai.Act, family: gm.Family, time: Time) -> float | None:
+    def _years(self, act: ai.Act, family: gm.Family, time: Time, role: str) -> float | None:
         """Points for the years. None when they are impossible, 0 when the tree has no dates of this couple."""
         possible = self._can_be(family, time)
         if not possible or not act.date.known:
@@ -401,7 +411,7 @@ class Matcher:
         told = family.date("MARR") if time.event == "wedding" else None
         if told and told.exact and act.date.exact:
             return 2 * EQUAL if _close(told, act.date) else -EQUAL if _near(told, act.date) else OTHER_DAY
-        if self._married_that_day(act, family):
+        if self._married_that_day(act, family, role):
             return DOUBLE_WEDDING
         if not self._can_be(family, time, usual=True):
             return -EQUAL
@@ -416,9 +426,12 @@ class Matcher:
             self._child_weddings[family.id] = {child: days for child, days in dates.items() if days}
         return self._child_weddings[family.id]
 
-    def _married_that_day(self, act: ai.Act, family: gm.Family) -> list[str]:
-        """The children of this couple who married on the day of this wedding. Brothers and sisters often did that together."""
-        return [child for child, days in self._weddings(family).items() if act.kind == "wedding" and act.date.exact and any(day.exact and day.low == act.date.low for day in days)]
+    def _married_that_day(self, act: ai.Act, family: gm.Family, role: str) -> list[str]:
+        """The children of this couple who married on the day of this wedding. Brothers and sisters often did that together, but not two of one name."""
+        if act.kind != "wedding" or not act.date.exact:
+            return []
+        namesakes = self.first.who(act.keys[role].first) if role in act.keys else ()
+        return [child for child, days in self._weddings(family).items() if child not in namesakes and any(day.exact and day.low == act.date.low for day in days)]
 
     def _apart(self, family: gm.Family, wedding: Span) -> int:
         """Days between this wedding and the nearest one of a child."""
@@ -475,7 +488,7 @@ class Matcher:
             wed = [day for home in self.facts.marriages[child] if (day := home.date("MARR"))]
             if child not in self.first.who(act.keys[role].first) and not (self.named(act.keys[role], child) and self._same_birth(act, child)):
                 continue
-            if window and (window.low > born.high + NEAR or window.high < born.low - NEAR):
+            if window and (window.low > born.high + NEAR or window.high < born.low - NEAR) or self._with_somebody_else(act, role, child):
                 continue
             if act.kind != "burial" or all(day.low <= act.date.high for day in wed):
                 found.append((window is None, abs(window.high - act.date.low) if window and act.kind == "baptism" else 0, child))
@@ -619,7 +632,7 @@ class Matcher:
             married = [other for child in children for family in self.facts.marriages[child] for other in family.spouses if other != child]
             told = f"{' or '.join(map(self.facts.show, children))}, child of" if children else "a child, not in the tree yet, of"
             now = f" The tree has {f'another marriage, with {self.facts.show(*married)}' if married else 'no marriage of this child'}." if children else ""
-            together = [child for child in self._married_that_day(act, couple.family) if child not in children]
+            together = [child for child in self._married_that_day(act, couple.family, role) if child not in children]
             now += f" On the same day {self.facts.show(*together)} married, another child of this couple." if together else ""
             parts.append((_ORDER.index(level), -couple.score, couple, f"The {who} is {told} {self._show(couple)}.{now}{others}"))
         parts.sort(key=lambda part: part[:2])
@@ -772,6 +785,11 @@ class Matcher:
 
 def _best_first(couples: Iterable[Couple]) -> list[Couple]:
     return sorted(couples, key=lambda couple: (-couple.score, -couple.points, couple.family.id))
+
+
+def _child_of(couple: Couple) -> str:
+    """Whose parents these two would be: of the "person" of the act, or of the "partner"."""
+    return "person" if "father" in couple.ids else "partner"
 
 
 def _places(text: str) -> dict[str, set[str]]:

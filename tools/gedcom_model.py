@@ -240,35 +240,35 @@ def _bare(text: str) -> str:
 _ABBREVIATIONS = {
     "antonio": "ant anto antt antto antonyo",
     "antonia": "anta antta",
-    "maria": "ma mara mra marja",
+    "maria": "ma mara mra marja mria m.ia",
     "manuel": "mel mnel manl manel mael manoel",
-    "joao": "j.o joam jono johao joa joan jeam",
+    "joao": "j.o joam jono johao joa joan jeam jao jhoao i.o y.o",
     "jose": "j.e je joze jozeph joseph jph jos josef josefe jusef jusepe juse jusep jusefe",
-    "francisco": "fro frco fran.co franco. fco franc fransisco franc.o",
-    "francisca": "frca fran.ca fca fransisca franc.a",
+    "francisco": "fro frco fran.co franco. fco franc fransisco franc.o franc.co fran.o",
+    "francisca": "frca fran.ca fca fransisca franc.a franc.ca fran.a",
     "domingos": "d.os domos dgos domgos",
     "domingas": "d.as domas dgas domgas",
     "pedro": "p.o p.ro pero",
-    "sebastiao": "seb sebam sebao sebastiam sbam sbao",
+    "sebastiao": "seb sebam sebao sebastiam sbam sbao bastiao sabastiao seb.tam",
     "goncalo": "g.lo g.co gco glo gonco g.o",
-    "jeronimo": "jmo jeromo jermo hieronimo hiermo jero jrmro",
+    "jeronimo": "jmo jeromo jermo hieronimo hiermo jero jrmro jrm.o",
     "jeronima": "jma jeroma jerma hieronima hierma",
     "lourenco": "l.co lourco loureco lourenso",
-    "miguel": "mgel migl mig.el",
-    "margarida": "margda mgda marga marda",
-    "madalena": "magdalena madanela magdanela madaglena madala mag.da",
-    "catarina": "c.na cata catna catherina catharina caterina cn.a chatarina chaterina",
-    "isabel": "izel isel iz.el ysabel izabel isabela",
+    "miguel": "mgel migl mig.el migel",
+    "margarida": "margda mgda marga marda margaida",
+    "madalena": "magdalena madanela magdanela madaglena madala mag.da magda mad.a",
+    "catarina": "c.na cata catna catherina catharina caterina cn.a chatarina chaterina cat.ra catra cathra cna catrina",
+    "isabel": "izel isel iz.el ysabel izabel isabela iz.a iza isa isabe",
     "bernardo": "berndo bernado",
     "bernarda": "bernda",
-    "barbara": "barb.a barbora",
-    "custodio": "custo",
+    "barbara": "barb.a barbora barb.ra barbr.a",
+    "custodio": "custo costodio",
     "custodia": "custa",
-    "agostinho": "agost.o agto ago",
+    "agostinho": "agost.o agto ago agustinho",
     "alexandre": "alexe",
     "afonso": "affo af.o a.o",
     "andre": "and.e",
-    "vicente": "vte victe",
+    "vicente": "vte victe visente",
     "joaquim": "joaqm joachim",
     "joaquina": "joaqna joachina",
     "pascoal": "paschoal pasqual",
@@ -276,7 +276,7 @@ _ABBREVIATIONS = {
     "teresa": "tha thera thereza taresa tareja",
     "brigida": "brizida brisida brisda briseda",
     "ines": "ignes ignez",
-    "bartolomeu": "bertolameu bertolameo bartolameu bartolameo bartolomeo",
+    "bartolomeu": "bertolameu bertolameo bartolameu bartolameo bartolomeo b.meu",
     "ursula": "ursela ursola",
     "marcelina": "marsalina marcalina",
     "josefa": "josepha jozepha",
@@ -287,20 +287,20 @@ _ABBREVIATIONS = {
     "engracia": "ingracia emgracia",
     "belchior": "melchior",
     "gregorio": "grigorio",
-    "diogo": "dgo",
-    "mateus": "matheos",
-    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez frez fres frs",
-    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves",
-    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs rods rodrs",
-    "alves": "alz alvz alvs alvares alvrz alvarez alvez",
-    "martins": "miz mrz martz mriz martinz",
-    "pires": "piz pirz pz",
+    "diogo": "dgo di.o",
+    "mateus": "matheos mateos",
+    "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez frez fres frs friz fris fern.des",
+    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves gls",
+    "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs rods rodrs riz",
+    "alves": "alz alvz alvs alvares alvrz alvarez alvez alures alurez alvres alveres alvis aluis",
+    "martins": "miz mrz martz mriz martinz martis martinis",
+    "pires": "piz pirz pz priz pris prz p.es pyz pis",
     "pereira": "pera perra pra p.ra per.a",
     "peres": "perz perez",
     "lopes": "lopz lpz",
-    "gomes": "gomz goz gmz",
-    "marques": "marqz marqs mqs",
-    "simoes": "simz simois simoens simoins smz simonis simoniis",
+    "gomes": "gomz goz gmz gom.",
+    "marques": "marqz marqs mqs marq. marqes marges",
+    "simoes": "simz simois simoens simoins smz simonis simoniis simoi",
     "domingues": "domingz dmz dgz dom.es d.es d.ez d.oz dominges",
     "dias": "diz dis",
     "nunes": "nunz",
@@ -312,15 +312,15 @@ _ABBREVIATIONS = {
     "carvalho": "carvo carvlho",
     "carvalha": "carva",
     "conceicao": "concam concao",
-    "oliveira": "olivra oliva. oliv.a olvra oliv.ra olra doliveira doliura",
-    "ferreira": "ferra frra ferr.a fr.a f.ra",
+    "oliveira": "olivra oliva. oliv.a olvra oliv.ra olra doliveira doliura dolivra dolivera olivera",
+    "ferreira": "ferra frra ferr.a fr.a f.ra fer.a",
     "silva": "s.a sva dasilva",
     "santos": "stos",
     "santo": "sto",
-    "ribeiro": "ribro",
-    "ribeira": "ribra",
+    "ribeiro": "ribro rib.o",
+    "ribeira": "ribra rib.a",
     "teixeira": "teixra txra teixa texra",
-    "almeida": "almda",
+    "almeida": "almda dalmda dalmeida",
     "nogueira": "nogra",
     "loureiro": "lour.o lourro",
     "fonseca": "fonsca fonca",
@@ -331,21 +331,43 @@ _ABBREVIATIONS = {
     "cristovao": "xpao xpovao xptovao",
     "gaspar": "g.ar gpar gasp.ar",
     "cecilia": "sisilia sesilia cisilia cicilia cesilia",
-    "inacio": "inasio",
+    "inacio": "inasio ign.o",
     "apolonia": "polonia pelonia",
     "filipa": "felipa",
     "estevao": "stevao",
     "nicolau": "nicolao niculao",
     "batista": "bapta bauta bautista",
-    "jorge": "jorze jorse jorgue jorije gorge george",
-    "monteiro": "montro",
+    "jorge": "jorze jorse jorgue jorije gorge george jorje jorie",
+    "monteiro": "montro monro",
     "monteira": "montra",
     "cruz": "crux",
     "sa": "saa",
     "moco": "moso",
     "velho": "v.o",
+    "sebastiana": "bastiana sabastiana",
+    "inacia": "ign.a",
+    "alvaro": "alv.o alu.o alvro",
+    "baltasar": "b.ar baltesar",
+    "tome": "tomee",
+    "simao": "sim.o",
+    "onofre": "inofre ignofre",
+    "lourenca": "l.ca lour.ca",
+    "anes": "enes eanes",
+    "correia": "corra",
+    "vaz": "vaaz",
+    "sousa": "sosa soza",
+    "migueis": "migeis migues miguis",
+    "moreira": "mor.a",
+    "branco": "br.co",
+    "branca": "br.ca",
+    "senhora": "sen.ra snra",
 }
 _EXPAND = {form: modern for modern, forms in _ABBREVIATIONS.items() for form in forms.split()}
+# These mean a first name only where a first name stands: "C.a Jorge" is Catarina, and "Ana da C.a" can be Cunha or Costa.
+_FIRST = {"c.a": "catarina", "d.o": "diogo", "r.o": "rodrigo", "martim": "martinho"}
+# A raised ending: "Camarn.ra", "Pinhr.o" and "Caldr.a" are Camarneira, Pinheiro and Caldeira. "Pedr.a" and "Mour.a" stay, because they can be whole words.
+_RAISED = re.compile(r"(\w{3,})\.r([oa])|(\w+(?:l[dmtuv]|[ln]h|r[bntuv]))r\.([oa])")
+_WHOLE = frozenset("alexandra alvaro castro isidro leandro pedra pedro sandra".split())
 
 _SPELLING = tuple(
     (re.compile(pattern), repl)
@@ -353,7 +375,7 @@ _SPELLING = tuple(
         (r"[pf]h", "f"), (r"th", "t"), (r"chr", "cr"), (r"y", "i"), (r"z", "s"), (r"mp(?=[tc])", "n"),
         (r"^h", ""), (r"^i(?=[aeou]..)", "j"), (r"j(?=[^aeiou])", "i"), (r"^u(?=[aeiou])", "v"), (r"^v(?=[^aeiou])", "u"), (r"gu(?=[ao])", "g"), (r"qu(?=[ao])", "c"),
         (r"([bcdfgklmnprst])\1", r"\1"), (r"(?:(?<=[aeiour])|(?<=.l))u(?=[aeio])", "v"), (r"gn", "n"), (r"[cp]t", "t"), (r"am$", "ao"),
-        (r"(?<=[ao])ens$", "es"), (r"aes$", "ais"), (r"ea$", "eia"),
+        (r"(?<=[ao])ens$", "es"), (r"aes$", "ais"), (r"(?:oes|oins)$", "ois"), (r"ea$", "eia"), (r"(?<=\w{3})aa$", "ao"), (r"(?<=[aeiou])m(?=[cdfgjlqrstvz])", "n"),
     )
 )
 _WORD = re.compile(r"[^\W\d_]+(?:\.[^\W\d_]+)*\.?")
@@ -374,12 +396,16 @@ def _respell(word: str) -> str:
 @lru_cache(maxsize=65536)
 def fold_word(word: str) -> str:
     """One word in its comparison form: `M.el`, `Manoel` and `Manuel` give the same text."""
-    low = strip_accents(re.sub("(?<=.[^a])ã$", "ão", word.lower()))  # Simã is Simão, but Saã is Sá
+    low = re.sub("(?<=.[^a])ã$", "ão", word.lower())  # Simã is Simão, but Saã is Sá
+    low = strip_accents(re.sub("([ãẽĩõũ])(?=[b-df-hj-np-tv-z])", r"\1n", low))  # Fernãdes, Martĩs
     plain = low.replace(".", "")
     respelled = _respell(plain)
     for form in (low, low.rstrip("."), plain, plain.replace("u", "v"), respelled):
         if form in _EXPAND:
             return _respell(_EXPAND[form])
+    if (m := _RAISED.fullmatch(low.rstrip("."))) and plain not in _WHOLE:
+        stem = re.sub("[gq]$", r"\g<0>u", m[1] or m[3])  # Fig.ra is Figueira
+        return _respell(f"{stem}eir{m[2] or m[4]}")
     return respelled
 
 
@@ -391,7 +417,7 @@ def _words(text: str) -> frozenset[str]:
 PARTICLES = _words("de da do das dos d e a o as os del della di la le y von van")
 TITLES = _words(
     "padre pe frei fr dom dona doutor dr dra alferes capitao cap sargento licenciado ldo bacharel reverendo revdo "
-    "senhor senhora sr sra snr mr mrs miss dor capam cappam captam cpam sargto lecenciado"
+    "senhor senhora sr sra snr mr mrs miss dor capam cappam captam cpam sargto lecenciado rdo"
 )
 GENERATION_MARKS = _words("moco velho novo junior jr filho senior")
 UNKNOWN_NAME_WORDS = _words("unknown desconhecido desconhecida incognito incognita ignorado ignorada nn unnamed")
@@ -435,23 +461,38 @@ class NameKey:
         return self.first in UNKNOWN_NAME_WORDS or self.first in _KIN_WORDS and bool(UNKNOWN_NAME_WORDS & set(self.rest))
 
 
-def _fold_words(text: str) -> list[str]:
+def _written_words(text: str) -> list[str]:
     text = unicodedata.normalize("NFC", text)  # some programs write ã as two signs
     text = re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
-    text = re.sub(r"\b[dD]'", " ", text)
-    return [fold_word(w) for w in _WORD.findall(text)]
+    return _WORD.findall(re.sub(r"\b[dD]'", " ", text))
+
+
+def fold_words(text: str) -> list[str]:
+    return [fold_word(w) for w in _written_words(text)]
+
+
+def _name_words(text: str) -> list[str]:
+    """The words of one name without titles and particles. Some short forms count as a first name only, and "D.o" is Diogo there, not "do"."""
+    words: list[str] = []
+    for written in _written_words(text):
+        word = fold_word(written)
+        if not words:
+            word = _FIRST.get(written.lower(), word)
+        if word and word not in PARTICLES and word not in TITLES:
+            words.append(word)
+    return words
 
 
 @lru_cache(maxsize=65536)
 def name_key(raw: str) -> NameKey:
     given, slash, _ = raw.partition("/")
     text = raw.replace("/", " ")
-    aside = {w for part in _ASIDE.findall(text) for w in _fold_words(part)}
+    aside = {w for part in _ASIDE.findall(text) for w in fold_words(part)}
     main, *others = _ALTERNATIVE.split(_ASIDE.sub(" ", text))
     for other in others:
-        aside.update(_fold_words(other))
-    words = [w for w in _fold_words(main) if w and w not in PARTICLES and w not in TITLES]
-    if slash and not _fold_words(_ASIDE.sub(" ", given)):
+        aside.update(fold_words(other))
+    words = _name_words(main)
+    if slash and not fold_words(_ASIDE.sub(" ", given)):
         words.insert(0, "")  # "/Pires/" is a surname without a first name
     marks = {w for w in words[1:] if w in GENERATION_MARKS} | (aside & GENERATION_MARKS) | set(re.findall(r"\d+", raw))
     words = words[:1] + [w for w in words[1:] if w not in GENERATION_MARKS]

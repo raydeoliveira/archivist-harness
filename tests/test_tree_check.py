@@ -135,6 +135,32 @@ class NameTests(unittest.TestCase):
         for one, other in (("Ana Vidal", "Ana Vital"), ("Ivo Melro", "Joel Melro"), ("Urbano Pisco", "Vitorino Pisco"), ("Leandro Pisco", "Leonor Pisco")):
             self.assertNotEqual(gm.name_key(one).full, gm.name_key(other).full, one)
 
+    def test_short_forms_that_hid_weddings_from_a_search(self) -> None:
+        """Each of them stands at least eight times in 54,000 lines of real lists of acts."""
+        for old, modern in (
+            ("Jam Enes", "João Anes"), ("Y.o Priz", "João Pires"), ("Iz.a Jorie", "Isabel Jorge"), ("Alu.o Friz", "Álvaro Fernandes"), ("Bastiam Alures", "Sebastião Alves"),
+            ("Magda Gomcalues", "Madalena Gonçalves"), ("Amdre P.es", "André Pires"), ("Cat.ra Vaaz", "Catarina Vaz"), ("Ign.o Mor.a", "Inácio Moreira"), ("Di.o Corra", "Diogo Correia"),
+            ("M.ria Marges", "Maria Marques"), ("B.meu Gls", "Bartolomeu Gonçalves"), ("Thomee Sosa", "Tomé Sousa"), ("Lour.ca Dolivra", "Lourença de Oliveira"), ("Franc.co Riz", "Francisco Rodrigues"),
+            ("R.do P.e Ivo Melro", "Ivo Melro"), ("Fernãdo Martĩs", "Fernando Martins"),
+        ):
+            with self.subTest(old=old):
+                self.assertEqual(gm.name_key(old).full, gm.name_key(modern).full)
+
+    def test_some_short_forms_are_first_names_only(self) -> None:
+        """"D.o" was lost as the word "do", and then the surname stood as the first name."""
+        for old, modern in (("D.o Melro", "Diogo Melro"), ("P.e D.o Melro", "Diogo Melro"), ("C.a Pisco", "Catarina Pisco"), ("R.o Pisco", "Rodrigo Pisco"), ("Martim Pisco", "Martinho Pisco")):
+            with self.subTest(old=old):
+                self.assertEqual(gm.name_key(old).full, gm.name_key(modern).full)
+        self.assertEqual(gm.name_key("Rui d.o Melro").full, gm.name_key("Rui do Melro").full)
+        self.assertNotIn("catarina", gm.name_key("Ana da C.a").full)
+        self.assertIn("martim", gm.name_key("Ana Martim").full)
+
+    def test_a_raised_ending_stands_for_eira_or_eiro(self) -> None:
+        for short, whole in (("Camarn.ra", "Camarneira"), ("Pinhr.o", "Pinheiro"), ("Caldr.a", "Caldeira"), ("Silu.ra", "Silveira"), ("Fig.ra", "Figueira"), ("Siq.ra", "Siqueira")):
+            self.assertEqual(gm.fold_word(short), gm.fold_word(whole), short)
+        for short, whole in (("Pedr.a", "Pedra"), ("Mour.a", "Moura"), ("Serr.a", "Serra"), ("Barb.ra", "Bárbara"), ("Leand.ro", "Leandro"), ("Cast.ro", "Castro"), ("Ped.ro", "Pedro"), ("Alu.ro", "Álvaro")):
+            self.assertEqual(gm.fold_word(short), gm.fold_word(whole), short)
+
     def test_words_that_sound_the_same_are_alike(self) -> None:
         for one, other in (("felepa", "filipa"), ("bentura", "ventura"), ("conseisao", "conceicao"), ("geronima", "jeronima"), ("lourenco", "lourenso"), (gm.fold_word("Loyza"), gm.fold_word("Luísa"))):
             self.assertTrue(gm.alike(one, other), one)

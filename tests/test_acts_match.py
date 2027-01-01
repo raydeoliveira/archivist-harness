@@ -303,6 +303,24 @@ class PointTests(MatchCase):
         self.assertNotIn("On the same day", other.text)
         self.assertEqual(hint("11 NOV 1722", surname="Dourado").level, am.NOBODY)
 
+    def test_the_same_day_with_another_bride_is_another_wedding(self) -> None:
+        """A real error: a man of the tree and a namesake in the next parish, whose parents had the same first names, married on one day."""
+        tree = (*self.UNDATED[:2], person("I3", "Ivo /Melro/", "M"), person("I4", "Zita /Cotovia/", "F"), family("F1", "I1", "I2", "I3"), family("F2", "I3", "I4", wedding="11 NOV 1722"))
+
+        def hint(bride: str, surname: str = "Papoila") -> am.Hint:
+            return self.hint(wedding("Ivo Pisco", bride, father="Bras Pisco", mother=f"Rosa {surname}"), tree=tree)
+
+        other = hint("Luisa Ventoinha")
+        self.assertNotIn("The husband is @I3@", other.text)
+        self.assertNotIn("On the same day", other.text)
+        self.assertLess(other.score, hint("Zita Cotovia").score - am.EQUAL)
+        self.assertIn("@I3@ Ivo Melro", hint("Zita Cotovia").text)
+        self.assertIn("@I3@ Ivo Melro", hint("Zita Ventoinha").text)  # one name of the bride is enough
+
+    def test_a_village_counts_in_every_spelling(self) -> None:
+        for act, place in (("da Camarn.ra", "Camarneira, Covões"), ("nos Couoins", "Covões"), ("Auelans de Cima", "Avelãs de Cima"), ("da Quintam", "Quintã")):
+            self.assertTrue(am._place_words(act) & am._place_words(place), act)
+
     def test_before_and_after_are_not_open_for_ever(self) -> None:
         for told, near, far in (("BIRT BEF 1700", "9 JUN 1720", "9 JUN 1580"), ("BIRT AFT 1700", "9 JUN 1730", "9 JUN 1890"), ("DEAT AFT 1640", "9 JUN 1660", "9 JUN 1850")):
             tree = (person("I1", "Brás /Melro/", "M", told), person("I2", "Rosa /Papoila/", "F"), family("F1", "I1", "I2"))

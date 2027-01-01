@@ -30,7 +30,7 @@ What most often settled a dispute was not a better look at the word. It was the 
 10. **Test every surname and title** against the list of ordinary words below. *Stop if an ordinary word fits the letters.* Take the ordinary word and note the surname as the second choice.
 11. **For each doubtful word, find a sure example of every candidate** in the same hand. *Stop if one candidate has no sure example.* Leave the word open and list the candidates.
 12. **Check what the act leaves out:** child, parents, grandparents, bride, witnesses, will, sacraments, place of burial. *Stop before you fill an empty field.* Write "not in the act".
-13. **Do the sums.** Entry numbers, ages, weekday, church season, birth before baptism. *Stop if something doesn't fit.* Read that one word once more. If it still doesn't fit, report both facts.
+13. **Do the sums.** Entry numbers, ages, weekday, church season, birth before baptism. *Stop if something doesn't fit.* Read that one word once more. If it still doesn't fit, report both facts. In five of our wedding books 4 in 100 weddings were in Lent, and 13 in 100 in the ten days before it. That helps to choose between two readings. It doesn't make a clear date wrong.
 14. **Only now open the family tree and older readings.** Write "agrees", "differs" or "can't compare". *Stop if you want to change your text at this point.* Don't. Write down the difference.
 15. **Record it and leave.** Enter the reading, all candidates, and what could decide the open points. If it matters, ask one other reader, who gets only the crop and the request "Write down everything you see." *Stop here.* If the answer is the same, write "agreed, not settled". If it is different, write "open".
 
@@ -141,6 +141,12 @@ Check the decade first. The last figure is often right when the decade is wrong.
 | `Glz`, `Gz` | Gonçalves | `Fr.co`, `Roiz` |
 | `Piz` | Pires | Dias, `Riz` |
 | `D.os` | Domingos | `D.es` is Domingues; `D.s` can be *Deus*, God |
+| `D.o` at the head of a name | Diogo | the little word *do*; in some hands Domingos |
+| `C.a`, `Cat.ra` at the head of a name | Catarina | `C.a` at the end is Cunha or Costa |
+| `Y.o`, `I.o`, `Jam`, `Jhoam` | João | passed over |
+| `Iz.a`, `Alu.o`, `Ign.o` | Isabel, Álvaro, Inácio | passed over |
+| `Enes`, `Alures`, `Friz`, `Priz`, `Jorie` | Anes, Alves, Fernandes, Pires, Jorge | taken for other families |
+| `-.ra`, `-r.a`, `-r.o` at the end | *-eira*, *-eiro*: `Camarn.ra` is Camarneira, `Pinhr.o` is Pinheiro | `Pedr.a` is Pedra, `Barb.ra` is Bárbara |
 | `P.e` / `P.o` / `P.or` | *Padre*, priest / Pedro / *Prior* | one another |
 | `testam.to` | will | the word before it decides: *sem* without, *tem* has, *fez* made |
 | `soltr.o`, `soltr.a` | unmarried | taken for a surname |
@@ -148,6 +154,8 @@ Check the decade first. The last figure is often right when the decade is wrong.
 | `V.a`, `V.o` | town, widow / *velho*, the elder | one another |
 
 Always copy the short form first. Then write it out on a second line.
+
+Use the table for searches as well. An index that has `Enes` shows nothing for *Anes*.
 
 ### Ordinary words that were taken for names or ranks
 

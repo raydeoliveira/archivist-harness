@@ -23,6 +23,9 @@ Each lesson below has a rule, what happened, and a check that would have caught 
 **A search that finds nothing may be broken.** One search index left out the whole family tree when the file grew too large. After that it answered "0 hits" for people who are in the tree. Another tool said that no page was saved for 543 of 894 books. It was asked for `CNT07/4/8`, and the files are named `CNT07-004-0008`.
 *Check:* search the same place for something that you know is there. `archivist held` knows both spellings.
 
+**The search knew one spelling.** We compared 7,134 weddings from our own lists with 293 couples and thought we were done. Then the program learned about 200 more spellings, and the same lists gave 110 more weddings of these couples. Three of them were new to us. `D.o` is short for Diogo. The program had dropped it 364 times, because it took it for the little word *do*.
+*Check:* before you search, write down how the clerks of those years wrote each name, and list in your note the spellings you tried. The [table of short forms](HANDWRITING_STEP_BY_STEP.md#short-forms) is a start. `archivist acts match` knows more than 400.
+
 **A label is a claim.** A film called "confirmations" held baptisms. A cover said 1741 on a book of 1841.
 *Check:* open the first and the last page before you use a book, or rule it out.
 
@@ -64,6 +67,9 @@ The method is in [Reading old handwriting, step by step](HANDWRITING_STEP_BY_STE
 
 **The same name is not the same person.** In one parish 42 of every 100 couples shared both names with another couple married within 30 years. Inside a single hamlet it was between 4 and 9. In the summer of 1743 two women called Maria Gomes each had a son called Manuel, nine weeks apart.
 *Check:* list everyone of that name, 30 years either way, and write why each of the others is not the person.
+
+**The same day is not the same wedding.** On 27 February 1718 a Manuel married in one parish and another Manuel in the next. The parents of both were called Manuel and Maria Francisca. Our program took the day as proof and didn't look at the brides. It was the last Sunday before Lent, and our lists have eight weddings on it.
+*Check:* compare the bride too. A day says least just before Lent: 384 of 3,029 weddings in our lists were in the last ten days before Ash Wednesday.
 
 **The child hangs on the wrong marriage.** This was our most common wrong link. Of 83 wrong parent links, 50 were children placed with the other wife or husband of a parent who had married twice. A right father beside a wrong mother is what it looks like.
 *Check:* take both parents from that child's own baptism. Never pass the parents of one child on to its brothers and sisters.
