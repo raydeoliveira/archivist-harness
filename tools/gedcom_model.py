@@ -49,6 +49,7 @@ _MONTH_WORDS = {
     12: "dec december dezembro dez diciembre dic",
 }
 MONTHS = {word.upper(): number for number, words in _MONTH_WORDS.items() for word in words.split()}
+MONTH_NAMES = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
 
 _CALENDAR = re.compile(r"^(?:@#D([A-Z ]+?)@|(GREGORIAN|JULIAN|FRENCH_R|HEBREW)\b)\s*(.*)$")
 _BETWEEN = re.compile(r"^(?:BET(?:WEEN)?\.?|ENTRE)\s+(.+?)\s+(?:AND|E|TO|-)\s+(.+)$")
@@ -88,6 +89,16 @@ class DateValue:
     def known(self) -> bool:
         return self.low > OPEN_LOW or self.high < OPEN_HIGH
 
+    @property
+    def closed(self) -> bool:
+        """Both ends are known. "BEF 1700" and "AFT 1700" are open on one side."""
+        return self.low > OPEN_LOW and self.high < OPEN_HIGH
+
+    @property
+    def sure(self) -> bool:
+        """It may prove something: no guess, a day that the calendar has, and an end that is not before the beginning."""
+        return self.known and not self.approx and not self.problem and self.low <= self.high
+
 
 def day_number(year: int, month: int, day: int, *, julian: bool = False) -> int:
     """Julian Day Number, so that dates of both calendars can be compared."""
@@ -102,9 +113,27 @@ def day_of(value: date) -> int:
     return day_number(value.year, value.month, value.day)
 
 
+def _calendar(day: int) -> date:
+    """Python knows only the years 1 to 9999, so a day outside them counts as the first or the last one."""
+    return date.fromordinal(min(max(1, day - 1721425), date.max.toordinal()))
+
+
 def year_of(day: int) -> int:
-    """The Gregorian year of a Julian Day Number. Python knows no year before 1, so an older day counts as year 1."""
-    return date.fromordinal(max(1, day - 1721425)).year
+    """The Gregorian year of a Julian Day Number."""
+    return _calendar(day).year
+
+
+def day_text(day: int) -> str:
+    """A Julian Day Number as GEDCOM writes it, such as 31 DEC 1702."""
+    found = _calendar(day)
+    return f"{found.day} {MONTH_NAMES[found.month - 1]} {found.year}"
+
+
+def years_earlier(day: int, years: int) -> int:
+    """The same day of the calendar so many years before. The 29th of February becomes the 1st of March."""
+    found = _calendar(day)
+    year = found.year - years
+    return day_number(year, *((3, 1) if (found.month, found.day) == (2, 29) and _month_length(year, 2, False) == 28 else (found.month, found.day)))
 
 
 def _month_length(year: int, month: int, julian: bool) -> int:
@@ -585,6 +614,7 @@ class Event:
     bare: bool = False  # only "DEAT Y" or "AFT 1990": no date with an end, no place, source or note
     held: DateValue | None = None  # a doubtful date that somebody put on hold
     cited: tuple[str, ...] = ()  # what stands in its SOUR lines: links to source records, or a source in words
+    age: str = ""
 
 
 @dataclass(slots=True)
@@ -618,6 +648,11 @@ class Person:
     def date(self, *tags: str) -> DateValue | None:
         """The first (preferred) readable date among events with these tags."""
         return next((e.date for t in tags for e in self.events if e.tag == t and e.date and e.date.known), None)
+
+    def born_or_baptized(self) -> DateValue | None:
+        """The birth, or else the baptism. "Born before 6 June 1730" has no beginning, so there the baptism of 5 June says more."""
+        birth, baptism = self.date("BIRT"), self.date("BAPM", "CHR")
+        return next((value for value in (birth, baptism) if value and value.low > OPEN_LOW), birth or baptism)
 
     def held(self, *tags: str) -> DateValue | None:
         """The first date on hold among events that have no other date."""
@@ -808,7 +843,7 @@ def _event(node: Node, owner: str, tree: Tree) -> Event:
     ends = parsed is not None and parsed.known and parsed.high < OPEN_HIGH
     bare = all(kid.tag == "_DISPUTED_DATE" or kid.tag == "DATE" and not ends for kid in node.kids)
     return Event(tag, parsed, asserted, bare=bare, held=parse_date(doubtful) if doubtful and not raw else None,
-                 cited=_cited(node))
+                 cited=_cited(node), age=node.first("AGE").strip())
 
 
 _TEXT_TAGS = frozenset({"NOTE", "PAGE", "TEXT", "TITL", "ABBR"})
@@ -875,7 +910,9 @@ def _person(record: Node, tree: Tree) -> Person:
     person.names = [kid.value for kid in record.get("NAME")]
     person.sex = record.first("SEX").strip().upper()[:1]
     person.fams = [kid.value.strip() for kid in record.get("FAMS")]
-    person.famc = [ParentLink(kid.value.strip(), _is_natural(kid, "PEDI", "STAT")) for kid in record.get("FAMC")]
+    adopted = dict.fromkeys(link.value.strip() for event in record.get("ADOP") for link in event.get("FAMC"))
+    person.famc = [ParentLink(family := kid.value.strip(), family not in adopted and _is_natural(kid, "PEDI", "STAT")) for kid in record.get("FAMC")]
+    person.famc += [ParentLink(family, False) for family in adopted if all(link.family != family for link in person.famc)]
     person.events = [_event(kid, person.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
     person.texts = _texts(record, tree)
     person.cited = _cited(record)

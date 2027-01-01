@@ -327,10 +327,10 @@ def _by_name(file: Side, export: Side, pairs: dict[str, str]) -> dict[str, str]:
 
 def _lived_apart(a: gm.Person, b: gm.Person) -> bool:
     """One had died before the other was born, or a generation lies between their births or their deaths. Then an equal name proves nothing."""
-    far, begin, end = 30 * 366, ("BIRT", "BAPM", "CHR"), ("DEAT", "BURI", "CREM")
+    far, end = 30 * 366, ("DEAT", "BURI", "CREM")
     for x, y in ((a, b), (b, a)):
         if any(one and two and one.high + gap < two.low for one, two, gap in (
-                (x.date(*end), y.date(*begin), 0), (x.date(*begin), y.date(*begin), far), (x.date(*end), y.date(*end), far))):
+                (x.date(*end), y.born_or_baptized(), 0), (x.born_or_baptized(), y.born_or_baptized(), far), (x.date(*end), y.date(*end), far))):
             return True
     return False
 

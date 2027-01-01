@@ -43,6 +43,12 @@ def same_people(private: gm.Tree, copy: gm.Tree) -> dict[str, list[str]]:
     return out
 
 
+def born_and_baptized_on_one_day(private: tr.Facts, copy: tr.Facts) -> set[str]:
+    """People of the copy of whom a note or a source in the private tree says that the two were on one day. Such notes often stay at home."""
+    people = private.tree.people
+    return {other for pid, others in same_people(private.tree, copy.tree).items() if private.says_born_that_day(people[pid]) for other in others}
+
+
 def _dated(person: gm.Person) -> set[tuple[str, str, str]]:
     return {(event.tag, " ".join(event.date.raw.upper().split()), person.key.full) for event in person.events if event.date and event.date.known}
 

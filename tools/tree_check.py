@@ -64,7 +64,15 @@ def run_tests(facts: tr.Facts, names: Iterable[str]) -> list[tr.Finding]:
     """Run the chosen tests. Two test names can share one function."""
     wanted = set(names)
     functions = dict.fromkeys(tr.TESTS[name].run for name in tr.TESTS if name in wanted)
-    return [finding for run in functions for finding in run(facts) if finding.test in wanted]
+    return [_without_private_dates(facts, finding) for run in functions for finding in run(facts) if finding.test in wanted]
+
+
+def _without_private_dates(facts: tr.Facts, finding: tr.Finding) -> tr.Finding:
+    """The key of a finding is made from its dates. Somebody could try every day until the key fits, so the dates of people who may be living stay out of it."""
+    couples = (facts.tree.families[fid].spouses for fid in finding.families if fid in facts.tree.families)
+    if any(pid in facts.living for pid in (*finding.people, *(pid for couple in couples for pid in couple))):
+        finding.basis = []
+    return finding
 
 
 def person_id(tree: gm.Tree, said: str) -> str:
@@ -137,8 +145,14 @@ def check_tree(
         "ignored": ignored,
         "unused_exceptions": sorted(left),
         "file_warnings": tree.warnings,
-        "dates_not_understood": [f"{pid}: {'(hidden)' if pid in facts.living else raw}" for pid, raw in tree.unread_dates],
+        "dates_not_understood": [f"{owner}: {'(hidden)' if _may_be_living(facts, owner) else raw}" for owner, raw in tree.unread_dates],
     }
+
+
+def _may_be_living(facts: tr.Facts, owner: str) -> bool:
+    """The person, or one of the couple."""
+    family = facts.tree.families.get(owner)
+    return any(pid in facts.living for pid in (family.spouses if family else [owner]))
 
 
 def _test_table(names: Iterable[str], shown: list[dict[str, Any]]) -> dict[str, Any]:

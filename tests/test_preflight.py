@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import struct
 import sys
@@ -23,6 +24,7 @@ import preflight as gate  # noqa: E402
 import printed_commands as pc  # noqa: E402
 import research_tasks as rt  # noqa: E402
 import sample_text as sx  # noqa: E402
+import tree_check as tc  # noqa: E402
 from test_tree_check import family, gedcom, person  # noqa: E402
 
 
@@ -65,6 +67,12 @@ class GateCase(unittest.TestCase):
             if command.startswith("archivist "):
                 self.assertEqual(pc.problem_with(command), "", command)
         return result
+
+    def hides(self, result: dict, *secrets: str) -> None:
+        """Nothing in the whole answer. Hashes and the name of the test folder are left out, because any four digits can stand there by chance."""
+        text = re.sub(r"[0-9a-f]{10,}", "", json.dumps(result, ensure_ascii=False).replace(self.dir.name, ""))
+        for secret in secrets:
+            self.assertNotIn(secret, text)
 
     def says(self, result: dict, *pieces: str) -> None:
         text = "\n".join([r["text"] for r in result["reasons"]] + result["next"])
@@ -673,8 +681,7 @@ class LinkTests(GateCase):
         tree = self.tree(person("C", "Graça /Cotovia/", "F", "BIRT 3 MAY 1990", "+1 NOTE The father is not proved, she says."), person("F", "Hélder /Cotovia/", "M", "BIRT 1960"))
         result = self.link("GO", self.ACT, self.HAMLET, person=["@C@", "@F@"], gedcom=tree)
         self.says(result, "were not searched for doubts")
-        for secret in ("Graça", "Hélder", "1990", "she says"):
-            self.assertNotIn(secret, json.dumps(result, ensure_ascii=False))
+        self.hides(result, "Graça", "Hélder", "1990", "she says")
         tree = self.tree(person("C", "Graça /Cotovia/", "F", "BIRT 3 MAY 1990"), person("F", "Hélder /Cotovia/", "M", "BIRT 1960", "DEAT 2001", "+1 NOTE Two men of this name."))
         result = self.link("ASK", self.ACT, self.HAMLET, person=["@C@", "@F@"], gedcom=tree)
         self.assertEqual([shlex.split(command)[-1] for command in result["next"]], ["Hélder Cotovia"])
@@ -900,8 +907,7 @@ class WriteTests(GateCase):
             )
         result = self.change("ASK", cards("BIRT 3 MAY 1971"), cards("BIRT 4 MAY 1971"))
         self.says(result, "You changed the birth date of @A@ (possibly living), but @B@ still has the old one (date hidden).")
-        for secret in ("Zulmira", "1971"):
-            self.assertNotIn(secret, json.dumps(result, ensure_ascii=False))
+        self.hides(result, "Zulmira", "1971")
 
     def test_a_change_names_the_warnings_that_it_brings(self) -> None:
         def mother_and(*births: str) -> bytes:
@@ -1045,22 +1051,61 @@ class PublishTests(GateCase):
         twice = [person("C", "Rosa /Cotovia/", "M", "DEAT 1770"), *(person(x, "Ivo /Papoila/", "F", "DEAT 1770") for x in "DE"), family("F1", "C", "D"), family("F2", "C", "E")]
         self.assertEqual(sorted(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *roses, *ivos, *twice))["facts"]["name_and_sex"]), ["@C@", "@D@", "@E@"])
 
-    def test_birthdays_copied_from_the_baptism_need_a_person(self) -> None:
-        def children(number: int) -> list[str]:
-            return [person(f"T{n}", "Tecla /Melro/", "F", f"BIRT {n} JUN 1730", f"BAPM {n} JUN 1730", "DEAT 1790") for n in range(1, number + 1)]
+    @staticmethod
+    def children(same: int, later: int, *more: str) -> list[str]:
+        """Children with birth and baptism on one day, and others who were baptized a week later."""
+        return [person(f"T{n}", f"Tecla /Melro {n}/", "F", f"BIRT {n % 20 + 1} JUN {1730 + n // 20}", f"BAPM {n % 20 + 1 + 7 * (n > same)} JUN {1730 + n // 20}", "DEAT 1790", *(more if n <= same else ()))
+                for n in range(1, same + later + 1)]
 
-        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *children(5)))
-        self.says(result, "5 people have birth and baptism on one day", "For example @T1@ Tecla Melro", "--limit 0 --only birth-is-baptism")
+    def test_birthdays_copied_from_the_baptism_need_a_person(self) -> None:
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *self.children(5, 20)))
+        self.says(result, "5 people have birth and baptism on one day", "So many of these birthdays may be copies of the baptism. Only the acts show which.", "For example @T1@ Tecla Melro 1", "--limit 0 --only birth-is-baptism")
         self.assertEqual(len(result["facts"]["birthday_is_the_baptism"]), 5)
-        few = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *children(4)))
-        self.assertEqual(few["facts"]["birthday_is_the_baptism"], [], "four are too few to tell")
-        self.assertNotIn("on one day", json.dumps(few))
+        for same, later in ((4, 20), (5, 5)):
+            quiet = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *self.children(same, later)))
+            with self.subTest(same=same, later=later):
+                self.assertEqual(quiet["facts"]["birthday_is_the_baptism"], [], "too few to tell")
+                self.assertNotIn("on one day", json.dumps(quiet))
+
+    def test_the_private_tree_proves_that_a_child_was_baptized_at_once(self) -> None:
+        note = "+1 NOTE The act says: born and baptized the same day."
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20, note))))
+        copy = whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20))
+        self.assertEqual(len(self.publish("ASK", copy)["facts"]["birthday_is_the_baptism"]), 6)
+        self.assertEqual(self.publish("ASK", copy, made_from=private)["facts"]["birthday_is_the_baptism"], [], "the copy has no notes, but the tree at home has them")
+
+    def test_dates_of_somebody_who_may_be_living_stay_out_of_the_questions(self) -> None:
+        living = person("L", "Zita /Cotovia/", "F", "BIRT 3 MAY 1985", "BAPM 3 MAY 1985")
+        husband, wife = person("M", "Rui /Cotovia/", "M", "BIRT BEF 1965", "DEAT 1999", "+2 PLAC Vila Nova"), person("N", "Graça /Melro/", "F", "BIRT 1950")
+        result = self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20), living, husband, wife, "0 @F9@ FAM\n1 HUSB @M@\n1 WIFE @N@\n1 MARR\n2 DATE 7 AUG 1977"))
+        self.hides(result, "1985", "1977", "Zita", "Graça")
+
+    COUPLE = ("0 @F9@ FAM\n1 HUSB @G@\n1 WIFE @H@\n1 MARR\n2 DATE 7 FEB 1673", person("H", "Rosa /Melro/", "F", "BIRT BEF 1662", "DEAT 1741"))
 
     def test_limits_that_could_be_closer_are_named(self) -> None:
-        couple = (person("G", "Ivo /Papoila/", "M", "BIRT BEF 1700", "DEAT 1740"), person("H", "Rosa /Melro/", "F", "BIRT BEF 1661", "DEAT 1741"), "0 @F9@ FAM\n1 HUSB @G@\n1 WIFE @H@\n1 MARR\n2 DATE 7 FEB 1673")
-        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *couple))
-        self.says(result, "1 person has a \"before\" or \"after\" that a wedding or a child in this tree makes closer", "--only loose-limit")
-        self.assertEqual(result["facts"]["limits_that_could_be_closer"], ["@G@"])
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("G", "Ivo /Papoila/", "M", "BIRT BEF 1700", "DEAT 1740"), *self.COUPLE))
+        notes = [r["text"] for r in result["reasons"] if r["answer"] == "note"]
+        self.assertIn("1 person has a \"before\" or \"after\" that another date in this tree makes closer.", " ".join(notes))
+        self.assertIn("--limit 0 --only loose-limit", " ".join(notes))
+        self.assertEqual((result["facts"]["limits_that_could_be_closer"], result["facts"]["limits_that_cannot_be_true"]), (["@G@"], []))
+
+    def test_dates_that_do_not_fit_into_one_life_need_a_person(self) -> None:
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("G", "Ivo /Papoila/", "M", "BIRT BEF 1700", "DEAT 1790"), *self.COUPLE))
+        questions = " ".join(r["text"] for r in result["reasons"] if r["answer"] == gate.ASK)
+        self.assertIn("The dates of 1 person don't fit into one life. For example @G@ Ivo Papoila. One of the dates belongs to somebody else.", questions)
+        self.assertEqual((result["facts"]["limits_that_could_be_closer"], result["facts"]["limits_that_cannot_be_true"]), ([], ["@G@"]))
+
+    def test_findings_that_a_person_has_accepted_are_not_asked_again(self) -> None:
+        tree = whole(*self.PEOPLE, self.SOURCE, *self.children(6, 20))
+        findings = tc.check_file(self.file("public.ged", tree), only=["birth-is-baptism"])["findings"]
+        accepted = self.file("accepted.json", json.dumps({"ignore": [{"key": f["key"], "reason": "Read the act"} for f in findings[:5]]}))
+        result = self.publish("ASK", tree, ignore=str(accepted))
+        self.says(result, "1 person has birth and baptism on one day", "5 findings are not counted here, because", f"--ignore {hio.quoted(str(accepted))} --limit 0 --only birth-is-baptism")
+        self.assertEqual(result["facts"]["birthday_is_the_baptism"], findings[5]["records"])
+        living = person("L", "Zita /Cotovia/", "F", "BIRT 3 MAY 1985")
+        keys = [f["key"] for f in tc.check_tree(whole(living))["findings"]]
+        everything = self.file("accepted.json", json.dumps({"ignore": [{"key": key, "reason": "I want to"} for key in keys]}))
+        self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, living), ignore=str(everything))
 
     def test_facts_that_wait_in_the_reports_need_a_person(self) -> None:
         def report(*rows: str) -> None:

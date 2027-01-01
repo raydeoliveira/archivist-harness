@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import gedcom_history as gh  # noqa: E402
 import gedcom_model as gm  # noqa: E402
+import tree_check as tc  # noqa: E402
 from test_preflight import whole  # noqa: E402
 from test_tree_check import COUPLE, family, gedcom, person, source  # noqa: E402
 
@@ -72,6 +73,18 @@ class ReplaceTests(TreeCase):
         code, result = self.replace(right, wrong)
         self.assertEqual(code, 2)
         self.assertIn("1 new probable error.", result["reason"])
+
+    def test_an_old_finding_that_only_weighs_more_is_not_new(self) -> None:
+        """One more child with birth and baptism on one day can make all the others suspicious. Nothing about them has changed."""
+        def tree(same: int) -> bytes:
+            return whole(*(person(f"T{n}", f"Tecla /Melro {n}/", "F", f"BIRT {n} JUN 1730", f"BAPM {n + 7 * (n > same)} JUN 1730", "DEAT 1790") for n in range(1, 21)))
+
+        old, new = tree(4), tree(5)
+        levels = [{f["level"] for f in tc.check_tree(raw, only=["birth-is-baptism"])["findings"]} for raw in (old, new)]
+        self.assertEqual(levels, [{"advice"}, {"review"}])
+        warnings = self.replace(old, new)[1]["changes"]["new_warnings"]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("@T5@ Tecla Melro 5", warnings[0])
 
     def test_only_new_faults_in_single_lines_block(self) -> None:
         """An old link that leads nowhere is no reason to refuse every correction."""

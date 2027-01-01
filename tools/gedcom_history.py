@@ -468,6 +468,7 @@ def _new_warnings(before: list[tr.Finding], after: list[tr.Finding], told: list[
 
     A warning that only got another date is not new, but a group that has grown is. `told` holds what another check says already.
     """
+    same = {tc.finding_key(finding) for finding in before}  # nothing about these people has changed, even if the whole file now makes it more serious
     known: dict[str, list[tuple[set[str], int]]] = defaultdict(list)
     for finding in before:
         if finding.level != "advice":
@@ -477,7 +478,7 @@ def _new_warnings(before: list[tr.Finding], after: list[tr.Finding], told: list[
         who, families = set(finding.people or finding.families), len(finding.families)
         return not any(who <= records and families <= count for records, count in known[finding.test]) and not any(who <= set(t.records) for t in told)
 
-    return [f"{f.test}: {f.message}" for f in after if f.level == "review" and is_new(f)]
+    return [f"{f.test}: {f.message}" for f in after if f.level == "review" and tc.finding_key(f) not in same and is_new(f)]
 
 
 def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:

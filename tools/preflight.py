@@ -99,6 +99,7 @@ FACTS: dict[str, Fact] = {
     "candidate": Fact("The new version, saved beside the old one. It is compared before you replace the file. Needed for a tree.", ("write",), example="FILE"),
     "to": Fact("Where the file will be published.", ("publish",), ("publish",), "SITE"),
     "made_from": Fact("The private tree from which this public copy was made, to see what the copy lost.", ("publish",), example="FILE"),
+    "ignore": Fact("JSON file with findings of tree-check that a person has checked and accepted. Each needs a reason.", ("publish",), example="FILE"),
     "titles_out": Fact("Write the source titles to this new file, for the person who approves.", ("publish",), example="FILE"),
 }
 _EXAMPLES = {
@@ -988,16 +989,18 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     if facts.living:
         some = ", ".join(list(facts.living)[:SHOWN_AT_MOST])
         gate.stop(f"{hio.count(len(facts.living), 'person', 'people')} may be living: {some}. Remove them, or find their death records.", f"archivist tree-check {hio.quoted(gate.given['file'])} --only maybe-living --limit 0")
-    found = tc.run_tests(facts, tr.TESTS)
+    private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today) if (private_tree := gate.given.get("made_from")) else None
+    if private_one:
+        facts.same_day_elsewhere = pc.born_and_baptized_on_one_day(private_one, facts)
+    found = _not_accepted(gate, tc.run_tests(facts, tr.TESTS))
     if errors := sum(finding.level == "error" for finding in found):
-        gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {hio.quoted(gate.given['file'])}")
+        gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", _tree_check(gate))
     _wrong_sex(gate, facts, [*dict.fromkeys(pid for finding in found if finding.test == "name-and-sex" for pid in finding.people)])
     _dates_to_settle(gate, facts, found)
     _titles(gate, tree)
     _places(gate, [record for record in records if record.xref not in facts.living])
     _shown_here(gate, pc.notes_that_do_not_fit(facts))
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
-    private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today) if (private_tree := gate.given.get("made_from")) else None
     _facts_in_reports(gate, (private_one or facts).tree, private_tree or gate.given["file"], own_numbers=private_one is None)
     if private_one:
         _lost_relatives(gate, pc.relatives_left_out(private_one, facts), facts)
@@ -1006,6 +1009,20 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
         _given_up_dates(gate, gu.shown_in(private_one, facts), facts)
     else:
         gate.note("Is this a public copy of a private tree? Name that tree with --made-from. Then parents, sources and doubts that got lost on the way are counted, and dates that the private notes give up.")
+
+
+def _not_accepted(gate: Gate, found: list[tr.Finding]) -> list[tr.Finding]:
+    """Without the findings that a person has accepted. Living people are counted apart from this, so no list can hide them."""
+    accepted = tc.read_exceptions(Path(file)) if (file := gate.given.get("ignore")) else {}
+    left = [finding for finding in found if tc.finding_key(finding) not in accepted]
+    if len(left) < len(found):
+        gate.note(f"{hio.count(len(found) - len(left), 'finding is', 'findings are')} not counted here, because {file} says that a person has checked them.")
+    return left
+
+
+def _tree_check(gate: Gate, *options: str) -> str:
+    ignored = f" --ignore {hio.quoted(file)}" if (file := gate.given.get("ignore")) else ""
+    return " ".join([f"archivist tree-check {hio.quoted(gate.given['file'])}{ignored}", *options])
 
 
 def _facts_in_reports(gate: Gate, tree: gm.Tree, name: str, own_numbers: bool) -> None:
@@ -1053,19 +1070,25 @@ def _wrong_sex(gate: Gate, facts: tr.Facts, people: list[str]) -> None:
         some = "; ".join(f"{facts.show(pid)} ({'man' if facts.tree.people[pid].sex == 'M' else 'woman'})" for pid in people[:SHOWN_AT_MOST])
         gate.ask(f"{hio.count(len(people), 'person has', 'people have')} a first name that in this tree nearly always belongs to the other sex. For example {some}. "
                  "A website shows such a father as the mother. Settle each one, or let a person accept it.",
-                 f"archivist tree-check {hio.quoted(gate.given['file'])} --only name-and-sex --limit 0")
+                 _tree_check(gate, "--only name-and-sex --limit 0"))
 
 
 def _dates_to_settle(gate: Gate, facts: tr.Facts, found: list[tr.Finding]) -> None:
-    """Birthdays that are very probably the day of the baptism, and limits that could be closer."""
-    command = f"archivist tree-check {hio.quoted(gate.given['file'])} --limit 0 --only "
+    """Birthdays that may be the day of the baptism, and limits that could be closer or cannot be true."""
     copied = gate.facts["birthday_is_the_baptism"] = [f.people[0] for f in found if f.test == "birth-is-baptism" and f.level == "review"]
     if copied:
-        gate.ask(f"{hio.count(len(copied), 'person has', 'people have')} birth and baptism on one day, and in this tree hardly anybody was baptized the day after birth. So most of these birthdays were copied from the baptism. "
-                 f"For example {'; '.join(facts.show(pid) for pid in copied[:SHOWN_AT_MOST])}. Settle them, or let a person accept them.", command + "birth-is-baptism")
-    loose = gate.facts["limits_that_could_be_closer"] = [*dict.fromkeys(f.people[0] for f in found if f.test == "loose-limit")]
+        gate.ask(f"{hio.count(len(copied), 'person has', 'people have')} birth and baptism on one day. In this tree the day after birth is rare for a baptism, and many children waited longer. "
+                 "So many of these birthdays may be copies of the baptism. Only the acts show which. "
+                 f"For example {'; '.join(facts.show(pid) for pid in copied[:SHOWN_AT_MOST])}. Settle them, or let a person accept them.", _tree_check(gate, "--limit 0 --only birth-is-baptism"))
+    limits = [f for f in found if f.test == "loose-limit"]
+    loose = gate.facts["limits_that_could_be_closer"] = [*dict.fromkeys(f.people[0] for f in limits if f.level == "advice")]
+    torn = gate.facts["limits_that_cannot_be_true"] = [*dict.fromkeys(f.people[0] for f in limits if f.level == "review")]
+    command = _tree_check(gate, "--limit 0 --only loose-limit")
+    if torn:
+        gate.ask(f"The dates of {hio.count(len(torn), 'person', 'people')} don't fit into one life. For example {'; '.join(facts.show(pid) for pid in torn[:SHOWN_AT_MOST])}. "
+                 "One of the dates belongs to somebody else. Settle them, or let a person accept them.", command)
     if loose:
-        gate.note(f"{hio.count(len(loose), 'person has', 'people have')} a \"before\" or \"after\" that a wedding or a child in this tree makes closer. See them with: {command}loose-limit")
+        gate.note(f"{hio.count(len(loose), 'person has', 'people have')} a \"before\" or \"after\" that another date in this tree makes closer. See them with: {command}")
 
 
 def _places(gate: Gate, records: Iterable[gm.Node]) -> None:

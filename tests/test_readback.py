@@ -479,6 +479,10 @@ class ReadbackTests(unittest.TestCase):
         report = self.report(file, export)
         self.assertEqual((report["matched"], report["only_in_the_file"], report["only_in_the_export"]), (1, ["@P2@"], ["@P7@"]))
         self.assertEqual(self.run_it(file, export, options=("--root", "Gil Tordo"))[0], 2)
+        for early in ("DEAT 1700", "BIRT 1650"):
+            for later in ("BAPM 5 JUN 1730", "BIRT BEF 6 JUN 1730; BAPM 5 JUN 1730"):
+                with self.subTest(early=early, later=later):
+                    self.assertEqual(self.report(small_tree(rosa, f"P2 Gil /Tordo/ M; {early}"), small_tree(rosa, f"P7 Gil /Tordo/ M; {later}"))["matched"], 1)
 
     def test_every_date_of_a_person_is_compared(self) -> None:
         """Some cards have two births. A wrong second one is not covered by a right first one."""
