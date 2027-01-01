@@ -16,7 +16,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 6. **Impossible dates.** `archivist tree-check your-tree.ged` finds children older than their mothers, brothers with the same birthday, one person on two cards with other parents, and more. Each result is a question, not a verdict. [Checking a tree for mistakes](CHECKING_A_TREE.md) says how often each test was right.
 7. **A person says yes.** Not an AI model. The person looks at the list of source titles, five random people, and the number of people in the file.
 
-`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It names public notes that speak of somebody "who is shown here" when the file shows nobody of that name. It asks about facts that stand only in your reports, about facts that a report rejects and the file still has, and about people with a first name of the other sex. It never answers "go". That is on purpose.
+`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It names public notes that speak of somebody "who is shown here" when the file shows nobody of that name. It asks about facts that stand only in your reports, about facts that a report rejects and the file still has, about people with a first name of the other sex, about birthdays that may be copies of the baptism, and about two dates that don't fit into one life. What a person has checked and accepted goes into a list, and `--ignore FILE` leaves it out, [as in `tree-check`](CHECKING_A_TREE.md#working-through-the-list). People who may be living can't be left out that way. The command never answers "go". That is on purpose.
 
 ## What each site does with your file
 
@@ -39,7 +39,7 @@ If you want readers to find a remark, such as "this link is uncertain", put it i
 ## Things sites get wrong about dates
 
 - **A limit is not a date.** "Before 1610" means nobody knows. A site may calculate with 1610, and then warn that a mother was eight years old. All five warnings we had on one site came from this. The tree was right and the arithmetic was wrong. Leave the limit as it is.
-- **An act date is not always the event.** A baptism is not a birth. If you only have the baptism, enter a baptism.
+- **An act date is not always the event.** A baptism is not a birth. If you only have the baptism, enter the baptism. For the birth enter "before" the next day, or leave it empty.
 - **Two dates for one event** confuse most sites. Put the better one first and explain the other in a note.
 - **A date that is only probable needs a mark that readers see.** On Geneanet choose "Possibly" as the kind of date. The page then says "possibly May 19, 1762". On Ancestry the date looks like any other, so begin its description with "Very probable, not proven" and say why. In your own file, write it into the person's note.
 
@@ -61,7 +61,7 @@ Rosa Papoila stands for the person from whom you go up, as your own file writes 
 - **No export?** Many sites show ten or more generations of one person on one page. Read the ancestors there, one generation after the other.
 - **That page doesn't show everything.** Ours had no baptisms and no weddings. Compare those separately, or write down that you didn't.
 - **Compare every kind of fact on every site.** On a small site with 180 people we had compared births, deaths, parents and places, and called it right. Nobody had written down that weddings were left out. Of its 80 weddings nine were wrong, inexact or missing. So keep a table like the one below.
-- **Look for the usual mistake first.** 44 birthdays on that site were still wrong, most of them in side lines. 29 of the 44 were the day of the baptism.
+- **Look for the usual mistake first.** On MyHeritage we had corrected more than a thousand values, and 44 birthdays were still wrong, most of them in side lines. 29 of the 44 were the day of the baptism.
 - **Decide again about old exceptions.** We had left some dates alone because they were "only less exact". Later we found the exact day, and nobody looked at them again.
 - **The website can be right.** Look at the record behind your own date before you change anything online.
 - **"Somebody changed our tree."** Before you say so, open the site's page of recent changes. It names the account and the day. We wrote that somebody else had added 108 people. 98 of them came from a relative's own account and ten from an AI helper of ours.

@@ -2163,11 +2163,14 @@ TESTS: dict[str, Test] = {
     "maybe-living": Test(
         maybe_living, "Names and dates of living people must never be published.", "Find a death record, or keep the person private."),
     "birth-is-baptism": Test(
-        birth_baptism, "Often the baptism date was typed in both fields. It can be right when a weak baby was baptized at once, or where that was the custom.",
-        f"{_ACT}: it usually says \"nasceu a\" (born on) with an earlier day. If it names no day of birth, keep the baptism, and enter the birth as \"before\" the day after it."),
+        birth_baptism, "Often the date of the baptism was typed in both fields. It is right when a weak baby was baptized at once, and where that was the custom.",
+        f"{_ACT}: it usually says \"nasceu a\" (born on) with an earlier day. If it names no day of birth, keep the baptism of 5 JUN 1730, and enter the birth as BEF 6 JUN 1730. "
+        "If it says that both were on one day, write into a note: born and baptized the same day."),
     "loose-limit": Test(
         loose_limit, "The limit was worked out from an older find. Since then a baptism, a wedding or a child came into the tree that gives a closer one.",
-        "Work the limit out again: a bride was at least 12, a groom 14, a mother 13 at her first child. Write down which record gives it, and correct the copies on websites too."),
+        "First make sure that the record is theirs, because one wrong child moves a limit by a hundred years. Begin with the youngest people, and run the test again afterward. "
+        "A bride was at least 12, a groom 14, a mother 13. A mother was alive when her child was born, but a father may have died nine months before. "
+        "Write down which record gives the limit, and correct the copies on websites too."),
 }
 LEVELS = ("error", "review", "advice")
 

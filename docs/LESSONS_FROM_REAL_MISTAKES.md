@@ -200,8 +200,8 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **Called right, and never compared.** On a small website we had compared births, deaths, parents and places, and we called it right. Nobody had written down that weddings were left out. Of 80 weddings nine were wrong, inexact or missing, one of them by a year.
 *Check:* keep a table with one row for each website and one column for each kind of fact. Write "not compared" where it is true.
 
-**A baptism as a birthday.** Of 44 birthdays that were still wrong on that website, 29 were the day of the baptism. Then we counted in our own tree. 168 people had birth and baptism on one day, and only seven were baptized the day after birth. Our check had listed them all along, but it called them only "advice", so nobody went through the list.
-*Check:* `archivist tree-check your-tree.ged --only birth-is-baptism`. It now looks at the whole tree before it decides how serious the list is. `archivist readback` marks such birthdays on a website.
+**A baptism as a birthday.** On the website with more than a thousand corrections 44 birthdays were still wrong, and 29 of them were the day of the baptism. Then we counted in our own tree. 182 people had birth and baptism on one day. Only seven children were baptized the day after birth, and about 1,800 later. Our check had listed the 182 all along, but it called them only "advice", so nobody went through the list.
+*Check:* `archivist tree-check your-tree.ged --only birth-is-baptism`. It now looks at the whole tree before it decides how serious the list is. Then open the acts, because some children really were baptized at once. `archivist readback` marks such birthdays on a website.
 
 **The click on an empty spot.** A helper wanted to close a list of places and clicked beside the form. On that spot stood "Delete this individual". A safety check stopped the click, so nothing happened.
 *Check:* before the first click, look where Delete, Remove and Merge stand. More is in [Filling in web forms safely](PUBLISHING_AND_CORRECTING_TREES.md#filling-in-web-forms-safely).
@@ -234,6 +234,12 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 
 **Our own tests passed, and 18 faults were left.** We wrote a program that compares two trees, with 21 tests, and tried it on real exports. Then an agent that hadn't written it built small invented trees to break it. In one, father, grandfather and great-grandfather had the same name, and the program skipped a generation. In another it showed the birth date of somebody who may be living. We had tested only what we had thought of.
 *Check:* let somebody who didn't write a check try to break it, with small invented cases, before you rely on it.
+
+**Good advice hid eight of nine mistakes.** A new check told people to write "born before 6 June 1730" when they had only the baptism of 5 June. That is right. But such a birth has no beginning, and the other checks left it out. In nine invented families with a plain mistake, eight mistakes were no longer found after somebody had followed the advice. The same check could also have printed the wedding date of a living couple. An agent that hadn't written it found both, and 23 more faults.
+*Check:* do what a check advises, and run all the others again. What they found before must still be there.
+
+**A rule that fits your own tree may accuse others.** We counted birthdays that are copies of the baptism, and made a rule from the numbers of our tree. Then we tried it on invented trees without a single copy. It accused 18 of 100, most of them from places where children were baptized at once. The rule that we use now accuses two of 100.
+*Check:* try a new rule on trees that are right, and with other customs than your own.
 
 **The next program passed 770 tests and had 49 faults.** It looks for facts that stand in a report and not in the tree. A line marked "not entered yet" was taken for a rejection, and it disappeared from the answer. In another report a `|` was missing at the end of a line. That line was gone, with every line below it, and the program said that there was nothing to do. It also printed the birthday of somebody who may be living.
 *Check:* count. A program or a helper that goes through a list says how many lines there were and what became of each. If the numbers don't add up, something was lost.

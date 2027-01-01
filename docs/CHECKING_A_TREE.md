@@ -48,15 +48,25 @@ Often somebody had already found the mistake and written it down, and only the d
 
 Somebody had only the baptism, and typed its day into the field for the birth as well. It is the most common wrong date that we know. On one website 29 of 44 wrong birthdays came from it.
 
-`birth-is-baptism` lists everybody who has both on one day. That alone proves nothing: weak babies were baptized at once, and in some countries most children were baptized on the first or second day. So the test lets your own tree decide. In ours 168 children had both on one day, and only seven were baptized the day after birth. That can't be chance, and the test says "review". Where many children were baptized the next day too, it says only "advice".
+`birth-is-baptism` lists everybody who has both on one day. That alone proves nothing: weak babies were baptized at once, and in some countries most children were baptized on the first or second day. So the test looks at the other children in your tree. In ours 182 people had both on one day. Only seven children were baptized the day after birth, and about 1,800 later. Such a heap on the first day is suspicious, and the test says "review". Where many children were baptized the next day too, or where the tree is small, it says only "advice". It can't tell you which days are copies. Only the act can.
 
-Open the act. It often names the day of birth. If it doesn't, keep the baptism, and enter the birth as "before" the day after it.
+Open the act:
+
+- **It names an earlier day of birth.** Enter that day.
+- **It says that both were on one day.** Write that into a note: "born and baptized the same day". Then the test doesn't suspect this person any more. It understands such a sentence in English, Portuguese, Spanish, French, Italian, German and Latin. "Born and baptized in Vila Nova" is not enough, because it names no day.
+- **It names no day of birth.** Keep the baptism, and enter the birth as "before" the day after it. A child who was baptized on 5 June 1730 was born `BEF 6 JUN 1730`. The other tests then go by the baptism, so they still notice a mother who had died before.
+
+Of the first 38 that we corrected, one act gave an earlier day of birth. For the other 37 we know only the baptism.
 
 ## Limits that are out of date
 
-"Born before 1700" is right and still poor if the same woman married in 1673: then she was born before 1662. Most limits are worked out once, from the first record that somebody finds. Then a wedding or an older child comes into the tree, and nobody works the limit out again. `loose-limit` finds these. A bride was at least 12 years old, a groom 14, and a mother 13 at her first child. The test does the same for "died after", because whoever married or had a child was still alive.
+"Born before 1700" is right and still poor if the same woman married in 1673: then she was born before 1662. Most limits are worked out once, from the first record that somebody finds. Then a wedding or an older child comes into the tree, and nobody works the limit out again. `loose-limit` finds these and says what to write. It goes by the widest ages: a bride was at least 12 years old, a groom 14, a mother 13 and a father 14 at a birth. For "died after" it takes the last day on which the person was alive. A mother was alive when her child was born. A father may have died up to nine months before.
 
-In our tree 55 of 1,290 limits could be closer, 18 of them by ten years or more. Ask the same about copies on websites: a limit that you uploaded in the morning can be out of date in the evening.
+- **First ask whether the record is really theirs.** One wrong child can move a limit by a hundred years. If two dates don't fit into one life, the test says so and gives no advice.
+- **Begin with the youngest people,** and run the test again afterward. A closer limit for the daughter gives a closer one for her mother.
+- **It doesn't list everything.** Less than two years is left out. So is every limit that rests on a date of somebody who may be living, because the closer limit would give that date away.
+
+In our tree 54 of 1,351 limits could be closer, 16 of them by ten years or more. Ask the same about copies on websites: a limit that you uploaded in the morning can be out of date in the evening.
 
 ## What stands only in a report
 
