@@ -44,6 +44,20 @@ Often somebody had already found the mistake and written it down, and only the d
 - `note-parents`: the text names other parents than the tree. 111 of 158 were corrected later.
 - `note-spouse`: the text names another husband or wife. 13 of 35 were corrected later.
 
+## Birthdays that are baptism days
+
+Somebody had only the baptism, and typed its day into the field for the birth as well. It is the most common wrong date that we know. On one website 29 of 44 wrong birthdays came from it.
+
+`birth-is-baptism` lists everybody who has both on one day. That alone proves nothing: weak babies were baptized at once, and in some countries most children were baptized on the first or second day. So the test lets your own tree decide. In ours 168 children had both on one day, and only seven were baptized the day after birth. That can't be chance, and the test says "review". Where many children were baptized the next day too, it says only "advice".
+
+Open the act. It often names the day of birth. If it doesn't, keep the baptism, and enter the birth as "before" the day after it.
+
+## Limits that are out of date
+
+"Born before 1700" is right and still poor if the same woman married in 1673: then she was born before 1662. Most limits are worked out once, from the first record that somebody finds. Then a wedding or an older child comes into the tree, and nobody works the limit out again. `loose-limit` finds these. A bride was at least 12 years old, a groom 14, and a mother 13 at her first child. The test does the same for "died after", because whoever married or had a child was still alive.
+
+In our tree 55 of 1,290 limits could be closer, 18 of them by ten years or more. Ask the same about copies on websites: a limit that you uploaded in the morning can be out of date in the evening.
+
 ## What stands only in a report
 
 A tree can be free of conflicts and still lack what you know. On the last day of December we compared our reports of nine days with the tree. 21 proven dates of direct ancestors were not in it, and later the same day eight more facts and 40 relatives turned up in the same way. Each report was right. Nobody had carried the facts over.

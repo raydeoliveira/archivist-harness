@@ -185,8 +185,11 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **Our list of changes was no comparison.** We corrected more than a thousand values on one website and read each of them again. Then we went up both trees from the same person, and 28 dates of direct ancestors still didn't fit. With the side lines it was 116. They had been wrong before our list began.
 *Check:* compare the trees themselves. `archivist readback your-tree.ged export.ged --root PERSON` begins with the direct line.
 
-**A baptism as a birthday.** Of 44 birthdays that were still wrong on that website, 29 were the day of the baptism. Our own tree had both dates in the right place.
-*Check:* look for birthdays that are the day of the baptism, and move them. `archivist readback` marks them.
+**Called right, and never compared.** On a small website we had compared births, deaths, parents and places, and we called it right. Nobody had written down that weddings were left out. Of 80 weddings nine were wrong, inexact or missing, one of them by a year.
+*Check:* keep a table with one row for each website and one column for each kind of fact. Write "not compared" where it is true.
+
+**A baptism as a birthday.** Of 44 birthdays that were still wrong on that website, 29 were the day of the baptism. Then we counted in our own tree. 168 people had birth and baptism on one day, and only seven were baptized the day after birth. Our check had listed them all along, but it called them only "advice", so nobody went through the list.
+*Check:* `archivist tree-check your-tree.ged --only birth-is-baptism`. It now looks at the whole tree before it decides how serious the list is. `archivist readback` marks such birthdays on a website.
 
 **The click on an empty spot.** A helper wanted to close a list of places and clicked beside the form. On that spot stood "Delete this individual". A safety check stopped the click, so nothing happened.
 *Check:* before the first click, look where Delete, Remove and Merge stand. More is in [Filling in web forms safely](PUBLISHING_AND_CORRECTING_TREES.md#filling-in-web-forms-safely).

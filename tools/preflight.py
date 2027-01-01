@@ -992,6 +992,7 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     if errors := sum(finding.level == "error" for finding in found):
         gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {hio.quoted(gate.given['file'])}")
     _wrong_sex(gate, facts, [*dict.fromkeys(pid for finding in found if finding.test == "name-and-sex" for pid in finding.people)])
+    _dates_to_settle(gate, facts, found)
     _titles(gate, tree)
     _places(gate, [record for record in records if record.xref not in facts.living])
     _shown_here(gate, pc.notes_that_do_not_fit(facts))
@@ -1053,6 +1054,18 @@ def _wrong_sex(gate: Gate, facts: tr.Facts, people: list[str]) -> None:
         gate.ask(f"{hio.count(len(people), 'person has', 'people have')} a first name that in this tree nearly always belongs to the other sex. For example {some}. "
                  "A website shows such a father as the mother. Settle each one, or let a person accept it.",
                  f"archivist tree-check {hio.quoted(gate.given['file'])} --only name-and-sex --limit 0")
+
+
+def _dates_to_settle(gate: Gate, facts: tr.Facts, found: list[tr.Finding]) -> None:
+    """Birthdays that are very probably the day of the baptism, and limits that could be closer."""
+    command = f"archivist tree-check {hio.quoted(gate.given['file'])} --limit 0 --only "
+    copied = gate.facts["birthday_is_the_baptism"] = [f.people[0] for f in found if f.test == "birth-is-baptism" and f.level == "review"]
+    if copied:
+        gate.ask(f"{hio.count(len(copied), 'person has', 'people have')} birth and baptism on one day, and in this tree hardly anybody was baptized the day after birth. So most of these birthdays were copied from the baptism. "
+                 f"For example {'; '.join(facts.show(pid) for pid in copied[:SHOWN_AT_MOST])}. Settle them, or let a person accept them.", command + "birth-is-baptism")
+    loose = gate.facts["limits_that_could_be_closer"] = [*dict.fromkeys(f.people[0] for f in found if f.test == "loose-limit")]
+    if loose:
+        gate.note(f"{hio.count(len(loose), 'person has', 'people have')} a \"before\" or \"after\" that a wedding or a child in this tree makes closer. See them with: {command}loose-limit")
 
 
 def _places(gate: Gate, records: Iterable[gm.Node]) -> None:

@@ -28,7 +28,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 | **FamilySearch, "Genealogies"** | Files a fixed copy. You can't edit it. | The number of search results is not the number of people. | There is no private setting. Deleting an old copy is final, and its comparison history goes with it. |
 | **FamilySearch, the shared Family Tree** | Nothing. You don't upload here. | | Everyone in the world edits the same person. Change it only with the record in hand, and never merge two people because their names match. |
 | **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. The site counts your requests. It began to refuse after we had made about 8,400 in ten hours. From then on an hour of rest brought only 70 to 100 more, and midnight changed nothing. So correct what is wrong first, and fill empty fields last. One card takes two or three requests: open it, save it, read it again. The page with the ancestors shows the dates of hundreds of people at once, so check there. The form that adds a parent has no field for the wedding. Enter the wedding afterwards, on the page of one of the two. |
-| **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you link people by hand, start on the page of the child: see [below](#linking-people-who-are-already-there). Other ways gave us two families, a "stepmother" and a "stepfather". |
+| **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you link people by hand, start on the page of the child: see [below](#linking-people-who-are-already-there). Other ways gave us two families, a "stepmother" and a "stepfather". The form can't keep a 1 January: the day and the month vanish, and only the year stays. A wedding stands on the page of either partner, under "Add or edit a shared event". The form opens empty, and what you save there replaces the date of the couple. |
 | **Kinroll** | Makes a new tree. | Notes were cut at 500 characters, although the import report said that nothing had been shortened. | The site disappeared from the internet a few weeks later. |
 | **23andMe** | Holds a link to your tree, not the tree. | | When Ancestry gives you a new address, this link is out of date. |
 
@@ -60,10 +60,19 @@ Rosa Papoila stands for the person from whom you go up, as your own file writes 
 - **Make a fresh export each time.** Ours was a week old, and it listed parents and weddings as wrong that we had corrected since. Before you change anything, look at the page as it is today.
 - **No export?** Many sites show ten or more generations of one person on one page. Read the ancestors there, one generation after the other.
 - **That page doesn't show everything.** Ours had no baptisms and no weddings. Compare those separately, or write down that you didn't.
+- **Compare every kind of fact on every site.** On a small site with 180 people we had compared births, deaths, parents and places, and called it right. Nobody had written down that weddings were left out. Of its 80 weddings nine were wrong, inexact or missing. So keep a table like the one below.
 - **Look for the usual mistake first.** 44 birthdays on that site were still wrong, most of them in side lines. 29 of the 44 were the day of the baptism.
 - **Decide again about old exceptions.** We had left some dates alone because they were "only less exact". Later we found the exact day, and nobody looked at them again.
 - **The website can be right.** Look at the record behind your own date before you change anything online.
 - **"Somebody changed our tree."** Before you say so, open the site's page of recent changes. It names the account and the day. We wrote that somebody else had added 108 people. 98 of them came from a relative's own account and ten from an AI helper of ours.
+
+Write into each field how many you compared and when, or "not compared". An empty field helps nobody: the next reader takes it for "fine".
+
+```text
+| Site | Names | Births | Baptisms | Deaths | Weddings | Sex | Parents | Places | Shown as living |
+|---|---|---|---|---|---|---|---|---|---|
+| Geneanet | not compared | all 312, 4 May | not compared | all 96, 4 May | all 88, 4 May | not compared | 40 ancestors, 6 May | not compared | nobody, 4 May |
+```
 
 ### Then correct them, one by one
 

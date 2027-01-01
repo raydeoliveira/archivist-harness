@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.9
+
+- `archivist tree-check --only birth-is-baptism` now finds out from your own tree whether children were baptized at once. In ours 168 people had birth and baptism on one day, and only seven were baptized the day after birth. So nearly all of these birthdays are copies of the baptism. Until now the list was only called "advice", and nobody went through it, although 29 of 44 wrong birthdays on one website had come from there. In such a tree it says "review" now, and `archivist before publish` asks about it.
+- New: `archivist tree-check --only loose-limit` finds "before" and "after" dates that a later find has made closer. A bride who was "born before 1700" and married in 1673 was born before 1662. In our tree 55 of 1,290 limits could be closer, 18 of them by ten years or more.
+- The guide to public trees has a table for what you compared on each website. We had compared births, deaths, parents and places on a small site and called it right. Nobody had written down that weddings were left out, and nine of 80 were wrong, inexact or missing.
+- It also says that KleioBase can't keep a 1 January, and how to enter a wedding there.
+
 ## 0.3.8
 
 - New: `archivist not-entered --gedcom TREE` names the facts that stand in your reports and not in your tree. In nine days our helpers had proved 21 dates of direct ancestors, and nobody had entered one of them. Later that day eight more facts and 40 relatives turned up in the same way. No program can find such facts in sentences, so every report now ends with a small table: one line for each date, parent, husband or wife. `archivist not-entered --table` prints the empty table.

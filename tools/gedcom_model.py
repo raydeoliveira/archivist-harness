@@ -102,6 +102,11 @@ def day_of(value: date) -> int:
     return day_number(value.year, value.month, value.day)
 
 
+def year_of(day: int) -> int:
+    """The Gregorian year of a Julian Day Number. Python knows no year before 1, so an older day counts as year 1."""
+    return date.fromordinal(max(1, day - 1721425)).year
+
+
 def _month_length(year: int, month: int, julian: bool) -> int:
     if month == 2:
         leap = year % 4 == 0 and (julian or year % 100 != 0 or year % 400 == 0)

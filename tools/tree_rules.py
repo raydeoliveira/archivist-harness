@@ -27,6 +27,7 @@ import unicodedata
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
+import harness_io as hio  # noqa: E402
 import named_relatives as nr  # noqa: E402
 import text_facts as tf  # noqa: E402
 import vault_lookup as vl  # noqa: E402
@@ -47,6 +48,8 @@ LONGEST_GENERATION = 45
 KIN_STEPS = 4
 LAST_DISPENSATIONS = 1917
 LATE_BAPTISM_DAYS = 60
+COPIED_BAPTISMS = 5
+LOOSE_LIMIT_DAYS = 730
 GROWN_UP = 12
 LONGEST_LIFE = 105
 LIVING_YEARS = 110
@@ -230,11 +233,20 @@ def _dated(person: gm.Person, *tags: str) -> Iterator[gm.DateValue]:
     return (e.date for e in person.events if e.tag in tags and e.date and e.date.known)
 
 
+def _few(number: int) -> str:
+    return "Nobody was" if number == 0 else "Only one was" if number == 1 else f"Only {number} were"
+
+
 def birth_baptism(facts: Facts) -> Iterator[Finding]:
-    """Same day and month in another year, or the same date twice."""
-    for person in facts.tree.people.values():
-        birth, baptism = person.date("BIRT"), person.date("BAPM", "CHR")
-        if not (birth and baptism and birth.ymd and baptism.ymd) or birth.ymd[1:] != baptism.ymd[1:]:
+    """Same day and month in another year, or the same date twice.
+
+    The file itself shows whether children were baptized at once. Where many have both on one day, but hardly any was baptized the day after, the day was copied.
+    """
+    pairs = [(p, b, c) for p in facts.tree.people.values() if (b := p.date("BIRT")) and b.ymd and (c := p.date("BAPM", "CHR")) and c.ymd]
+    same_day, next_day = (sum(c.low - b.low == days for _, b, c in pairs) for days in (0, 1))
+    copied = same_day >= COPIED_BAPTISMS and same_day > 3 * next_day
+    for person, birth, baptism in pairs:
+        if birth.ymd[1:] != baptism.ymd[1:]:
             continue
         gap = abs(baptism.ymd[0] - birth.ymd[0])
         dates = [birth.raw, baptism.raw]
@@ -245,10 +257,11 @@ def birth_baptism(facts: Facts) -> Iterator[Finding]:
                 f"{facts.show(person.id)}: birth ({born}) and baptism ({baptized}) have the same day and month, "
                 f"{gap} year{'s' if gap != 1 else ''} apart. One year is probably a slip.", dates,
             )
-        else:
+        elif not _says_born_that_day(facts, person):
+            often = f", like {hio.count(same_day - 1, 'other person', 'other people')} in this file. {_few(next_day)} baptized the day after birth" if copied else ""
             yield Finding(
-                "birth-is-baptism", "advice", 20, [person.id], [],
-                f"{facts.show(person.id)}: birth and baptism have the same date ({born}).", dates,
+                "birth-is-baptism", "review" if copied else "advice", 45 if copied else 20, [person.id], [],
+                f"{facts.show(person.id)}: birth and baptism have the same date ({born}){often}.", dates,
             )
 
 
@@ -1555,12 +1568,77 @@ def junk_in_field(facts: Facts) -> Iterator[Finding]:
 
 
 # --------------------------------------------------------------------------------------
+# Limits: "before" and "after"
+# --------------------------------------------------------------------------------------
+
+def _born_before(facts: Facts, person: gm.Person, children: list[tuple[str, str]]) -> Iterator[tuple[int, str, str]]:
+    """(latest possible birth, what shows it, its date) for the own baptism, each own wedding and each child."""
+    if (baptism := person.date("BAPM", "CHR")) and not baptism.approx and baptism.high < gm.OPEN_HIGH:
+        yield baptism.high, "the baptism", f"baptized {baptism.raw}"
+    marriageable = 14 if person.sex == "M" else 12
+    for family in facts.marriages[person.id]:
+        if (wedding := family.date("MARR")) and not wedding.approx and wedding.high < gm.OPEN_HIGH:
+            yield wedding.high - int(marriageable * gm.YEAR), "the wedding", f"married {wedding.raw}"
+    for role, cid in children:
+        if (born := facts.born(cid)) and born.high_sure and born.high < gm.OPEN_HIGH:
+            yield born.high - int(YOUNGEST_CERTAIN[role] * gm.YEAR), f"the child {facts.show(cid)}", born.text
+
+
+def _alive_after(facts: Facts, person: gm.Person, children: list[tuple[str, str]]) -> Iterator[tuple[int, str, str]]:
+    """(last day on which the person was certainly alive, what shows it, its date). A father may have died before the birth."""
+    for family in facts.marriages[person.id]:
+        if (wedding := family.date("MARR")) and not wedding.approx and wedding.low > gm.OPEN_LOW:
+            yield wedding.low, "the wedding", f"married {wedding.raw}"
+    for role, cid in children:
+        if (born := facts.born(cid)) and born.high_sure and born.low > gm.OPEN_LOW:
+            yield born.low - (0 if role == "mother" else POSTHUMOUS_DAYS), f"the child {facts.show(cid)}", born.text
+
+
+def loose_limit(facts: Facts) -> Iterator[Finding]:
+    """A birth "before" or a death "after" a day, where the own baptism, the own wedding or a child already gives a closer one.
+
+    People who may be living are left out on both sides, because the closer limit would give their date away.
+    """
+    children = _Lists()
+    for _, pid, role, ids in facts.parent_pairs():
+        for cid in ids:
+            if cid not in facts.living:
+                children.add(pid, (role, cid))
+    for person in facts.tree.people.values():
+        if person.id in facts.living:
+            continue
+        birth, death = person.date("BIRT"), person.date("DEAT")
+        if birth and not birth.approx and birth.low == gm.OPEN_LOW and birth.high < gm.OPEN_HIGH:
+            day, what, its_date = min(_born_before(facts, person, children[person.id]), default=(gm.OPEN_HIGH, "", ""))
+            if birth.high - day >= LOOSE_LIMIT_DAYS:
+                yield _loose(facts, person, "birth", birth.raw, "before", day, what, its_date)
+        if death and not death.approx and death.high == gm.OPEN_HIGH and death.low > gm.OPEN_LOW:
+            day, what, its_date = max(_alive_after(facts, person, children[person.id]), default=(gm.OPEN_LOW, "", ""))
+            if day - death.low >= LOOSE_LIMIT_DAYS:
+                yield _loose(facts, person, "death", death.raw, "after", day, what, its_date)
+
+
+def _loose(facts: Facts, person: gm.Person, event: str, raw: str, side: str, day: int, what: str, its_date: str) -> Finding:
+    year = f"{side} about {gm.year_of(day)}"
+    return Finding(
+        "loose-limit", "advice", 15, [person.id], [],
+        f"{facts.show(person.id)}: the {event} is given as {raw}, but {what} ({its_date}) puts it {year}.", [event, raw, its_date],
+    )
+
+
+# --------------------------------------------------------------------------------------
 # Acts that a record cites
 # --------------------------------------------------------------------------------------
 
 _BORN_THAT_DAY = re.compile(
     r"\bborn and bapti[sz]ed\b|\bbapti[sz]ed (?:on )?the same day\b|\bnasc\w+ e (?:foi )?bap?ti[sz]ad|\bnasc\w+ n?o (?:mesmo|dito|proprio) dia\b|\bbap?ti[sz]ad[oa] no mesmo dia\b",
     re.IGNORECASE)
+
+
+def _says_born_that_day(facts: Facts, person: gm.Person, sources: Iterable[str] | None = None) -> bool:
+    """A note or a cited source says that the child was born and baptized on one day."""
+    texts = (*person.texts, *(facts.tree.sources.get(s, "") for s in (person.sources if sources is None else sources)))
+    return any(_BORN_THAT_DAY.search(gm.strip_accents(text)) for text in texts)
 
 
 def birth_from_baptism(facts: Facts) -> Iterator[Finding]:
@@ -1572,7 +1650,7 @@ def birth_from_baptism(facts: Facts) -> Iterator[Finding]:
             continue
         cited = [s for s in person.sources if tf.kinds_of_act(tree.titles.get(s, "")) == {"baptism"} and birth.ymd in tf.exact_days(tree.titles[s])]
         noted = any(birth.ymd in tf.baptism_days(text) for text in person.texts)
-        if (cited or noted) and not any(_BORN_THAT_DAY.search(gm.strip_accents(t)) for t in (*person.texts, *(tree.sources.get(s, "") for s in cited))):
+        if (cited or noted) and not _says_born_that_day(facts, person, cited):
             where = f"the baptism in its source {listed(cited)}" if cited else "the baptism in its note"
             yield Finding(
                 "birth-from-baptism", "review", 68, [person.id], [],
@@ -1946,8 +2024,11 @@ TESTS: dict[str, Test] = {
     "maybe-living": Test(
         maybe_living, "Names and dates of living people must never be published.", "Find a death record, or keep the person private."),
     "birth-is-baptism": Test(
-        birth_baptism, "Often the baptism date was typed in both fields. It can be right when a weak baby was baptized at once.",
-        f"{_ACT}: it usually says \"nasceu a\" (born on) with an earlier day."),
+        birth_baptism, "Often the baptism date was typed in both fields. It can be right when a weak baby was baptized at once, or where that was the custom.",
+        f"{_ACT}: it usually says \"nasceu a\" (born on) with an earlier day. If it names no day of birth, keep the baptism, and enter the birth as \"before\" the day after it."),
+    "loose-limit": Test(
+        loose_limit, "The limit was worked out from an older find. Since then a baptism, a wedding or a child came into the tree that gives a closer one.",
+        "Work the limit out again: a bride was at least 12, a groom 14, a mother 13 at her first child. Write down which record gives it, and correct the copies on websites too."),
 }
 LEVELS = ("error", "review", "advice")
 

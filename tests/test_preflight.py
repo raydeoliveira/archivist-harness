@@ -1045,6 +1045,23 @@ class PublishTests(GateCase):
         twice = [person("C", "Rosa /Cotovia/", "M", "DEAT 1770"), *(person(x, "Ivo /Papoila/", "F", "DEAT 1770") for x in "DE"), family("F1", "C", "D"), family("F2", "C", "E")]
         self.assertEqual(sorted(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *roses, *ivos, *twice))["facts"]["name_and_sex"]), ["@C@", "@D@", "@E@"])
 
+    def test_birthdays_copied_from_the_baptism_need_a_person(self) -> None:
+        def children(number: int) -> list[str]:
+            return [person(f"T{n}", "Tecla /Melro/", "F", f"BIRT {n} JUN 1730", f"BAPM {n} JUN 1730", "DEAT 1790") for n in range(1, number + 1)]
+
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *children(5)))
+        self.says(result, "5 people have birth and baptism on one day", "For example @T1@ Tecla Melro", "--limit 0 --only birth-is-baptism")
+        self.assertEqual(len(result["facts"]["birthday_is_the_baptism"]), 5)
+        few = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *children(4)))
+        self.assertEqual(few["facts"]["birthday_is_the_baptism"], [], "four are too few to tell")
+        self.assertNotIn("on one day", json.dumps(few))
+
+    def test_limits_that_could_be_closer_are_named(self) -> None:
+        couple = (person("G", "Ivo /Papoila/", "M", "BIRT BEF 1700", "DEAT 1740"), person("H", "Rosa /Melro/", "F", "BIRT BEF 1661", "DEAT 1741"), "0 @F9@ FAM\n1 HUSB @G@\n1 WIFE @H@\n1 MARR\n2 DATE 7 FEB 1673")
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *couple))
+        self.says(result, "1 person has a \"before\" or \"after\" that a wedding or a child in this tree makes closer", "--only loose-limit")
+        self.assertEqual(result["facts"]["limits_that_could_be_closer"], ["@G@"])
+
     def test_facts_that_wait_in_the_reports_need_a_person(self) -> None:
         def report(*rows: str) -> None:
             self.file("vault/stage_a/rosa.md", "\n".join(["| Record | Name | Fact | Date | State |", "|---|---|---|---|---|", *rows]))
