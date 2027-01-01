@@ -9,6 +9,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 
 import doubts  # noqa: E402
 import gedcom_model as gm  # noqa: E402
+import readback as rb  # noqa: E402
 import tree_rules as tr  # noqa: E402
 from test_tree_check import family, gedcom, person  # noqa: E402
 
@@ -17,6 +18,10 @@ TODAY = gm.day_of(date(2026, 1, 1))
 
 def facts_of(*records: str) -> tr.Facts:
     return tr.Facts(gm.parse_tree(gedcom(*records)), TODAY)
+
+
+def left_out(private: tr.Facts, copy: tr.Facts) -> dict[str, str]:
+    return doubts.left_out(private, copy, rb.same_people(private, copy))
 
 
 class DoubtTests(unittest.TestCase):
@@ -55,27 +60,27 @@ class DoubtTests(unittest.TestCase):
         private = facts_of(people[0] + "\n1 NOTE The father is disputed.", people[1], family("F", "T", "", "L", extra=("1 NOTE Not proved.",)))
         self.assertEqual(doubts.of_person(private, "@L@"), [])
         self.assertEqual(doubts.of_family(private, private.tree.families["@F@"]), [])
-        self.assertEqual(doubts.left_out(private, facts_of(*people, family("F", "T", "", "L"))), {})
+        self.assertEqual(left_out(private, facts_of(*people, family("F", "T", "", "L"))), {})
 
     def test_a_copy_with_other_record_numbers_is_matched_by_name_and_date(self) -> None:
         private = facts_of(person("I1", "Ivo /Papoila/", "M", "BIRT 3 MAR 1700", "+1 NOTE The baptism of 1700 may belong to another man."),
                            person("I2", "Ivo /Papoila/", "M", "BIRT 9 JUN 1705"))
         copy = facts_of(person("P7", "Ivo /Papoila/", "M", "BIRT 9 JUN 1705"), person("P8", "Ivo /Papoila/", "M", "BIRT 3 MAR 1700"))
-        self.assertEqual(list(doubts.left_out(private, copy)), ["@P8@"])
+        self.assertEqual(list(left_out(private, copy)), ["@P8@"])
 
     def test_a_doubt_about_a_link_that_the_copy_does_not_show_is_not_lost(self) -> None:
         ivo, tome = person("I", "Ivo /Papoila/", "M", "BIRT 3 MAR 1700"), person("T", "Tomé /Papoila/", "M", "BIRT 1670")
         private = facts_of(ivo + "\n1 NOTE The father is disputed.", tome, family("F", "T", "", "I"))
-        self.assertEqual(list(doubts.left_out(private, facts_of(ivo, tome, family("F", "T", "", "I")))), ["@I@"])
-        self.assertEqual(doubts.left_out(private, facts_of(ivo, tome)), {})
-        self.assertEqual(doubts.left_out(private, facts_of(ivo + "\n1 NOTE Father not proved.", tome, family("F", "T", "", "I"))), {})
+        self.assertEqual(list(left_out(private, facts_of(ivo, tome, family("F", "T", "", "I")))), ["@I@"])
+        self.assertEqual(left_out(private, facts_of(ivo, tome)), {})
+        self.assertEqual(left_out(private, facts_of(ivo + "\n1 NOTE Father not proved.", tome, family("F", "T", "", "I"))), {})
 
     def test_a_doubt_about_a_year_that_the_copy_does_not_show_is_not_lost(self) -> None:
         note = "+1 NOTE Perhaps the Ivo Papoila who was buried in 1760. The act of 1761 names no wife."
         private = facts_of(person("I", "Ivo /Papoila/", "M", "BIRT BEF 1700", "BURI 5 MAY 1760", note))
         for shown, lost in (("BURI 5 MAY 1760", True), ("BURI BET 1755 AND 1765", True), ("BURI AFT 1759", False), ("BURI 1750", False)):
             with self.subTest(shown):
-                self.assertEqual("@I@" in doubts.left_out(private, facts_of(person("I", "Ivo /Papoila/", "M", "BIRT BEF 1700", shown))), lost)
+                self.assertEqual("@I@" in left_out(private, facts_of(person("I", "Ivo /Papoila/", "M", "BIRT BEF 1700", shown))), lost)
 
 
 if __name__ == "__main__":

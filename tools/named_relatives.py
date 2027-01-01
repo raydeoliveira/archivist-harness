@@ -60,6 +60,7 @@ _LABELS = {
     "spouse": "spouse", "husband": "spouse", "wife": "spouse",
 }
 _LABEL_LINE = re.compile(rf"^[ \t]*({'|'.join(_LABELS)})[ \t]*:[ \t]*(\S.*)$", re.IGNORECASE | re.MULTILINE)
+_WIFE_WITHOUT_NAME = re.compile(r"(?:sua|s\.a|his|her)[ \t]+(?:mulher|molher|m\.?er|esposa|wife)\b", re.IGNORECASE)
 _BORN = re.compile(r"\((?:nascid[oa]|née|nee|born)[^)]*\)", re.IGNORECASE)
 _RESTORED = re.compile(r"(?<=\w)\[(\w{1,8})\]|\[(\w{1,8})\](?=\w)")  # Ma[no]el
 _LEADING_NAME = re.compile(rf"[ \t]*({_NAME})")
@@ -68,7 +69,7 @@ _LEADING_NAME = re.compile(rf"[ \t]*({_NAME})")
 _DOUBT = re.compile(
     r"\b(?:not|never|no longer|instead|unlike|rather than|wrong\w*|incorrect\w*|reject\w*|disput\w*|separate[ds]?|"
     r"different|distinct|namesakes?|former\w*|previous\w*|supersed\w*|withdrawn|impossible|disproved?|conflict\w*|"
-    r"candidates?|held|versus|vs|error|erro|errad[oa]|em vez|hom[oó]nim\w*|homonyms?|não (?:é|era|foi)|"
+    r"candidates?|held|versus|vs|error|erro|errad[oa]|em vez|digo|hom[oó]nim\w*|homonyms?|não (?:é|era|foi)|"
     r"belongs? to|grandparents?|grandson|granddaughter|cousin|aunt|uncle|nephew|niece|av[oóô]s?|net[oa]|prim[oa]|ti[oa]|sobrinh[oa]|"
     r"godparents?|sponsors?|padrinhos?|madrinha|testemunhas?|witness\w*)\b",
     re.IGNORECASE,
@@ -117,8 +118,15 @@ def _subject_before(text: str, start: int) -> tuple[str, str] | None:
     if m and not (m["name"].endswith(".") and _ends_sentence(m["name"].split()[-1])):
         return m["name"].strip(" ."), (m["id"] or m["id2"] or "").strip("@")
     if m or _FRESH_START.search(before):
-        return "", ""
+        return None if _in_brackets(text, start) else ("", "")
     return None
+
+
+def _in_brackets(text: str, start: int) -> bool:
+    """"Son of Ivo Melro (born 1850; son of Gil Melro and Ana)" names the parents of Ivo, not those of the person on whose page it stands."""
+    line = text[max(text.rfind("\n", 0, start) + 1, start - 300):start]
+    opened = line.rfind("(")
+    return opened > line.rfind(")") and bool(line[:opened].strip())
 
 
 def _doubtful(text: str, start: int, end: int) -> bool:
@@ -142,6 +150,8 @@ def _from_phrases(text: str) -> list[Statement]:
                 names: tuple[tuple[str, str], ...] = (("spouse", m["a"] or m["b"] or m["c"]),)
             else:
                 second = m["b"] or (m["b2"] if not _OTHER_PEOPLE.search(text, m.end("a"), m.start("b2")) else None)
+                if second and _WIFE_WITHOUT_NAME.match(second):
+                    second = None
                 names = (("father", m["a"]), ("mother", second)) if second else (("parent", m["a"]),)
             sex = "M" if m["male"] else "F" if m["female"] else ""
             names = tuple((role, name.strip(" .,'’")) for role, name in names)
@@ -194,6 +204,15 @@ def _is_subject(name: str, person: gm.Person) -> bool:
         if gm.same_first_name(key, own) and _surnames_meet(key, own) and (gm.alike(key.first, own.first) or short <= long):
             return True
     return False
+
+
+def rather_about(statement: Statement, person: gm.Person, relative: gm.Person) -> bool:
+    """"Rui Melro Gaio, son of Gil" on the page of Rui, who has no surname there and whose father is Rui Melro Gaio, tells of the father."""
+    words = {*gm.name_key(statement.subject).words}
+
+    def has_them_all(one: gm.Person) -> bool:
+        return any(words <= {*own.words, *own.aside} for own in map(gm.name_key, one.names))
+    return bool(words) and not has_them_all(person) and has_them_all(relative)
 
 
 def about(statement: Statement, person: gm.Person) -> bool:

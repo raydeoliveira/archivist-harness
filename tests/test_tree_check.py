@@ -1829,6 +1829,39 @@ class NamedRelativeTests(unittest.TestCase):
             with self.subTest(note=note):
                 self.assertEqual(found(self.child(note)), set())
 
+    def test_words_that_are_no_name_and_words_taken_back(self) -> None:
+        for note in (
+            "Tomé filho de Anselmo Ventoinha e de Sua Mulher",
+            "Tomé filho de Anselmo Ventoinha e de s.a m.er",
+            "Son of Anselmo Ventoinha and His Wife",
+            "Tomé filho de Anselmo Ventoinha e de sua m.er Ursula digo Quiteria Papoila",
+        ):
+            with self.subTest(note=note):
+                self.assertEqual(found(self.child(note)), set())
+        self.assertEqual(one(self.child("Tomé filho de Baltasar Cotovia e de Sua Mulher"), "note-parents")["records"], ["@A@", "@H@"])
+
+    def test_a_bracket_tells_of_the_person_before_it(self) -> None:
+        for note in (
+            "Son of Anselmo Ventoinha (b. 1700; son of Baltasar Cotovia & Úrsula Cotovia)",
+            "Tomé, son of Anselmo Ventoinha (born 3 Feb 1700. Son of Baltasar Cotovia and Úrsula Cotovia) and Quitéria Papoila",
+        ):
+            with self.subTest(note=note):
+                self.assertEqual(found(self.child(note)), set())
+        for note in ("(Son of Baltasar Cotovia and Úrsula Cotovia)", "Born at Serra (a farm). Son of Baltasar Cotovia and Úrsula Cotovia"):
+            with self.subTest(note=note):
+                self.assertEqual(one(self.child(note), "note-parents")["records"], ["@A@", "@H@", "@W@"])
+
+    def test_a_source_about_the_father_of_the_same_name(self) -> None:
+        """A wedding act of the father stands on the page of his child, who has only a first name there."""
+        source = "0 @S1@ SOUR\n1 TITL Wedding of Anselmo Ventoinha, son of Baltasar Cotovia and Úrsula Cotovia"
+
+        def report(name: str) -> dict:
+            return household(
+                person("A", name, "M", "BIRT 1730", "+2 SOUR @S1@", "DEAT 1790"), person("X1", "Baltasar /Cotovia/", "M", "DEAT 1799"),
+                person("X2", "Úrsula /Cotovia/", "F", "DEAT 1799"), source, only=["note-parents"])
+        self.assertEqual(found(report("Anselmo //")), set())
+        self.assertEqual(one(report("Anselmo /Ventoinha/"), "note-parents")["records"], ["@A@", "@H@", "@W@"])
+
     def test_spouse_that_disagrees_with_the_link(self) -> None:
         def husband(note: str) -> dict:
             wives = person("X", "Tecla /Cotovia/", "F", "DEAT 1799")

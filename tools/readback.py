@@ -29,6 +29,7 @@ import unicodedata
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
+import given_up as gu  # noqa: E402
 import harness_io as hio  # noqa: E402
 import tree_check as tc  # noqa: E402
 import tree_rules as tr  # noqa: E402
@@ -45,11 +46,12 @@ KINDS = {
 _KIND_OF = {tag: kind for kind, tags in EVENTS.items() for tag in tags}
 # How a date or a relative differs, the worst first. Correct what is wrong on the website before you add what is missing.
 WAYS = {
-    "contradicts": "contradicts the file", "other name": "another name, perhaps another person", "other event": "the day of the {day}", "limit as date": "a limit or an estimate as the date itself",
+    "contradicts": "contradicts the file", "given up": "the file has given up this date or put it on hold", "other name": "another name, perhaps another person", "other event": "the day of the {day}", "limit as date": "a limit or an estimate as the date itself",
     "second card": "the same name on a second card", "missing": "missing in the export", "differs": "differs in another way",
     "less exact": "less exact in the export", "more exact": "more exact in the export", "only there": "only in the export",
 }
-WRONG = ("contradicts", "other name", "other event", "limit as date")
+WRONG = ("contradicts", "given up", "other name", "other event", "limit as date")
+_FITS = ("differs", "more exact", "only there")  # such a date fits the file, or the file has none. So nobody sees that it is an old mistake
 SEX = {"M": "male", "F": "female"}
 _RANK = {way: number for number, way in enumerate(WAYS)}
 OTHER_DAY = {"birth": "baptism", "baptism": "birth", "death": "burial", "burial": "death"}
@@ -183,6 +185,11 @@ def match(file: Side, export: Side, sure: dict[str, str] | None = None) -> dict[
     while found := next(filter(None, (step(file, export, pairs) for step in steps)), None):
         pairs |= found
     return pairs
+
+
+def same_people(private: tr.Facts, copy: tr.Facts) -> dict[str, str]:
+    """ID in a private tree -> the same person in a copy of it. A copy often has other numbers, and in one village three men can have one name."""
+    return match(Side(private), Side(copy))
 
 
 def up_the_line(file: Side, export: Side, starts: dict[str, str], sure: dict[str, str]) -> dict[str, str]:
@@ -400,7 +407,7 @@ class Comparison:
                 yield self._row("sex", pid, SEX[a.sex], SEX.get(b.sex, "nothing"), "contradicts" if b.sex in SEX else "missing")
             for kind, tags in EVENTS.items():
                 other_days = {_day(e.date) for e in a.events if e.tag in EVENTS[OTHER_DAY[kind]] and e.date}
-                if values := _dates_differ(a.events, b.events, tags, other_days):
+                if values := _dates_differ(a.events, b.events, tags, other_days, _old_date((a,), a.texts)):
                     yield self._row(kind, pid, *values)
             if a.has("DEAT", "BURI", "CREM") and not b.has("DEAT", "BURI", "CREM"):
                 yield self._row("mark", pid, "dead", "nothing")
@@ -418,7 +425,8 @@ class Comparison:
             both = file.known(families[0].spouses)
             pid = next((p for p in both if p in line), both[0])
             partner = [p for p in both if p != pid]
-            if values := _dates_differ((e for f in families for e in f.events), (e for f in others for e in f.events), WEDDING):
+            told = [text for owner in (*families, *(file.people[p] for p in both)) for text in owner.texts]
+            if values := _dates_differ((e for f in families for e in f.events), (e for f in others for e in f.events), WEDDING, old_date=_old_date(families, told)):
                 yield self._row("wedding", pid, *values, partner=partner)
             if values := _places_differ([place for f in families for place in _places(f)], [place for f in others for place in _places(f)]):
                 yield self._row("place", pid, f"wedding: {values[0]}", values[1], partner=partner)
@@ -485,16 +493,27 @@ class Comparison:
         return "(name not shown)" if strangers or self.file.facts.living_names.people(name) else name
 
 
-def _dates_differ(here: Iterable[gm.Event], there: Iterable[gm.Event], tags: tuple[str, ...], other_days: Container[tuple[Any, ...]] = ()) -> tuple[str, str, str] | None:
+def _old_date(owners: Iterable[gm.Person | gm.Family], texts: list[str]) -> Callable[[gm.DateValue, tuple[str, ...], list[gm.DateValue]], bool]:
+    """Does the file keep this date only as an old one, such as _PREVIOUS_DATE, or does a note say that it was wrong?"""
+    kept = [(tag, _day(date)) for owner in owners for tag, date in owner.unused_dates]
+
+    def gave_up(date: gm.DateValue, tags: tuple[str, ...], now: list[gm.DateValue]) -> bool:
+        return date.known and (any((tag, _day(date)) in kept for tag in tags) or any(gu.against(text, tag, date, now) for tag in tags if tag in gu.EVENTS for text in texts))
+    return gave_up
+
+
+def _dates_differ(here: Iterable[gm.Event], there: Iterable[gm.Event], tags: tuple[str, ...], other_days: Container[tuple[Any, ...]] = (),
+                  old_date: Callable[[gm.DateValue, tuple[str, ...], list[gm.DateValue]], bool] = lambda *_: False) -> tuple[str, str, str] | None:
     """(the dates in the file, the dates in the export, how they differ), or None when they are equal."""
     old, new = ({_day(event.date): event.date for event in events if event.tag in tags and event.date and event.date.raw.strip()} for events in (here, there))
     if old.keys() == new.keys():
         return None
     texts = (" and ".join(value.raw for value in values.values()) or "nothing" for values in (old, new))
-    added = [new[day] for day in new if day not in old]
+    added, now = [new[day] for day in new if day not in old], [*old.values()]
     if tags == WEDDING:  # a couple can marry twice, at the registry and in church
         old = {day: value for day, value in old.items() if day not in new}
     ways = ["other event" if b.exact and _day(b) in other_days else max((_way(a, b) for a in old.values()), key=_RANK.__getitem__, default="only there") for b in added]
+    ways = ["given up" if way in _FITS and old_date(b, tags, now) else way for way, b in zip(ways, added)]
     return *texts, min(ways, key=_RANK.__getitem__, default="missing")
 
 

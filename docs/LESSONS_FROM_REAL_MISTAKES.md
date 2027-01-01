@@ -203,6 +203,9 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **No right date, so the wrong one stayed.** Our own tree had given up 24 births, baptisms and deaths and seven weddings. They were impossible, or they belonged to somebody else. On one website they still stood, because nobody knew the right dates and we had nothing to write in their place.
 *Check:* an empty field is a correction too. Take the wrong date off every website, and the place that came with it.
 
+**The old date fitted the new one.** We had taken exact birthdays out of our tree, because those acts belonged to somebody else, and had written a limit such as "before 1690" in their place. Two websites still showed the old days. Our comparisons passed them by, because 7 April 1688 doesn't contradict "before 1690". 16 people stood there like that, after we had written that everything wrong was corrected.
+*Check:* keep the old date, in the note or in a line `2 _PREVIOUS_DATE`. `archivist readback` then says that your tree has given it up. Without it, look at every date that is more exact on the website than in your tree.
+
 **A baptism as a birthday.** On the website with more than a thousand corrections 44 birthdays were still wrong, and 29 of them were the day of the baptism. Then we counted in our own tree. 182 people had birth and baptism on one day. Only seven children were baptized the day after birth, and about 1,800 later. Our check had listed the 182 all along, but it called them only "advice", so nobody went through the list.
 *Check:* `archivist tree-check your-tree.ged --only birth-is-baptism`. It now looks at the whole tree before it decides how serious the list is. Then open the acts, because some children really were baptized at once. `archivist readback` marks such birthdays on a website.
 
@@ -252,6 +255,9 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 
 **A rule that fits your own tree may accuse others.** We counted birthdays that are copies of the baptism, and made a rule from the numbers of our tree. Then we tried it on invented trees without a single copy. It accused 18 of 100, most of them from places where children were baptized at once. The rule that we use now accuses two of 100 when most families waited as ours did. Where many weak children were baptized at once and hardly any on the next day, it still accuses most trees. So it only asks, and the act decides.
 *Check:* try a new rule on trees that are right, and with other customs than your own.
+
+**It should have kept quiet.** A new check names dates that a public file still shows although the tree has given them up. We gave it our public file and the very tree that the file was made from, so it should have named hardly any. It named 19, and 17 of those dates were right: they belonged to a namesake. The program went by name and dates alone, and for every fifth person it took a namesake along. For the same reason the check before publishing had found only 73 of the 220 people who had lost their parents in that file. Now it finds 217.
+*Check:* try a new check on files whose answer you know, and also on a pair where it has hardly anything to say.
 
 **Hidden, and still easy to work out.** Our list of findings hides the dates of people who may be living. All the examples that we had thought of were clean. Then we made thousands of invented families, moved every hidden date by a few years, and compared the two lists. They should have been the same. They weren't: an age beside a known date gave the hidden year away, and the order of two children said who was older. In another case two harmless lines together named the day. And "on the same day as" needs no number at all.
 *Check:* change what has to stay secret, and run the program again. If the answer changes, it tells something. Also make it equal to something known, and then one day apart.

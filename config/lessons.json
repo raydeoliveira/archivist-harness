@@ -693,7 +693,7 @@
       "title": "A note does not correct a date",
       "rule": "When a record shows that a date or a link is wrong, change it in the same step, or put it on hold. A sentence in a note or a source title corrects nothing: charts, copies and websites show the date, not the note.",
       "why": "A search proved that the register has no baptism on the day that the tree gave for a direct ancestor. The result went into the title of a source, the date stayed, and the next public editions showed it. On two couples the note gave the day from the register, and the wedding still had another one.",
-      "guard": "After every empty search and every \"not this day, but that day\", open the card and look at the date that a chart would show. The note can also be about somebody else: read the whole family before you change anything. If a later look confirmed the old date, write that into the note. The reverse happens too: when you add a date or a relative, look for a sentence in the notes that says there is none.",
+      "guard": "After every empty search and every \"not this day, but that day\", open the card and look at the date that a chart would show. The note can also be about somebody else: read the whole family before you change anything. If a later look confirmed the old date, write that into the note. The reverse happens too: when you add a date or a relative, look for a sentence in the notes that says there is none. On hold means `2 _DISPUTED_DATE` in the file, in place of `2 DATE`.",
       "steps": [
         "write",
         "publish"
@@ -873,7 +873,7 @@
       "title": "An old claim lives on beside the tree",
       "rule": "When you withdraw a claim or upload a new edition, read every text around the tree: description, welcome text, biographies, picture titles, name fields, links on other sites.",
       "why": "A claim of officer rank and old arms was withdrawn in a research tree in November. Seven weeks later about 190 biographies and nine picture pages on two websites still said it. A tree was replaced, but the welcome text on every page still gave the old date, the old number of people and withdrawn claims. Another time an old tree was made private before its links were changed, and two public guides pointed to nothing.",
-      "guard": "Write down the old wording when you withdraw it, and search for it. Date, number of people and links in every text fit the new edition. When the address changes, change every link first. Make the old tree private last. A date that your tree has given up still stands on websites where you correct people one by one. Empty it there too, with the place and the limits that came from it, even if nobody knows the right date.",
+      "guard": "Write down the old wording when you withdraw it, and search for it. Date, number of people and links in every text fit the new edition. When the address changes, change every link first. Make the old tree private last. A date that your tree has given up still stands on websites where you correct people one by one. Empty it there too, with the place and the limits that came from it, even if nobody knows the right date. Keep it in your note, \"not on 7 April 1688\": it often fits the new \"before 1690\", so no search for contradictions finds it.",
       "steps": [
         "write",
         "publish"

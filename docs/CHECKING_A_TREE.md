@@ -12,7 +12,7 @@ The list never says which side is wrong. If a child was born after the mother di
 
 1. **Start with the errors.** Take one finding at a time.
 2. **Open the act, not the tree.** Each finding says which act settles it.
-3. **Correct the fact, and only the fact.** Write down what stood there before, and why you changed it.
+3. **Correct the fact, and only the fact.** Write into the note what stood there before, and why you changed it: "Born before 6 June 1690, not on 7 April 1688. That act belongs to another Rosa." The program reads such sentences. It names the old day when a website, an older copy or a later change brings it back. If you are not sure yet, put the date on hold. In the file, write `2 _DISPUTED_DATE 7 APR 1688` in place of `2 DATE 7 APR 1688`, and the reason in the note. The tests still look at such a date, but it proves nothing.
 4. **Look for the old date once more.** The same person often stands in the tree twice, and each copy keeps the old date. When you save a new version of a tree, `archivist before write` asks you about such copies.
 5. **If the fact is right, write that down.** Each finding ends with a key in square brackets. Write the key and your reason into a file, `{"ignore": [{"key": "unconnected:f773721bae", "reason": "No parents named, wedding of 1824"}]}`, and run the check with `--ignore FILE`. Never hide a finding just to make the number smaller.
 6. **Go through the list to its end, then run the check again.** Ours had named 19 of 22 people with the wrong sex, and nobody had gone through that part of it. We found them by hand, while we compared a website with our tree. A second run also shows what a correction brought with it.

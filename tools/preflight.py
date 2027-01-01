@@ -41,6 +41,7 @@ import paleographic_freeze as pf  # noqa: E402
 import parent_acts as pa  # noqa: E402
 import public_copy as pc  # noqa: E402
 import public_text as pt  # noqa: E402
+import readback as rb  # noqa: E402
 import research_tasks as rt  # noqa: E402
 import same_facts as sf  # noqa: E402
 import sample_text as sx  # noqa: E402
@@ -1128,7 +1129,8 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
         names = {(f"{person.xref} {node.tag}", node.value) for person in people for node in person.lines() if node.tag in _NAMES}
         _living_names(gate, [("the file name", Path(gate.given["file"]).name), *(told for told in _record_texts(records) if told not in names)], private_one, private)
         _living_namesakes(gate, sorted(names), private_one)
-        facts.same_day_elsewhere = pc.born_and_baptized_on_one_day(private_one, facts)
+        same = rb.same_people(private_one, facts)
+        facts.same_day_elsewhere = pc.born_and_baptized_on_one_day(private_one, same)
     found = _not_accepted(gate, tc.run_tests(facts, tr.TESTS))
     if errors := sum(finding.level == "error" for finding in found):
         gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", _tree_check(gate))
@@ -1140,10 +1142,10 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
     _facts_in_reports(gate, (private_one or facts).tree, gate.given.get("made_from") or gate.given["file"], own_numbers=private_one is None)
     if private_one:
-        _lost_relatives(gate, pc.relatives_left_out(private_one, facts), facts)
+        _lost_relatives(gate, pc.relatives_left_out(private_one, facts, same), facts)
         _lost_sources(gate, gh.facts_without_their_source(private_one.tree, tree), "this copy")
-        _lost_doubts(gate, doubts.left_out(private_one, facts), facts, private_one)
-        _given_up_dates(gate, gu.shown_in(private_one, facts), facts, private_one)
+        _lost_doubts(gate, doubts.left_out(private_one, facts, same), facts, private_one)
+        _given_up_dates(gate, gu.shown_in(private_one, facts, same), facts, private_one)
     else:
         gate.note("Is this a public copy of a private tree? Name that tree with --made-from. Then this check also looks in the notes for names of people who may be living and for dates that you have given up, and it counts the parents, sources and doubts that got lost on the way.")
 
@@ -1320,12 +1322,12 @@ def _lost_doubts(gate: Gate, lost: dict[str, str], facts: tr.Facts, at_home: tr.
 
 
 def _given_up_dates(gate: Gate, shown: dict[str, gu.StepBack], facts: tr.Facts, at_home: tr.Facts) -> None:
-    told = {pid: f"{step.event} {step.date}: {at_home.quote(step.note)}" for pid, step in shown.items()}
+    told = {pid: f"{step.event} {step.date}: {at_home.quote(step.note) if step.note else 'only an old date in the private tree, or on hold'}" for pid, step in shown.items()}
     gate.facts["given_up_dates"] = told
     if shown:
         some = "; ".join(f"{facts.show(pid)}, {text}" for pid, text in list(told.items())[:3])
-        gate.ask(f"This copy shows {hio.count(len(shown), 'date')} that the notes of the private tree give up. For example {some} "
-                 "Correct the date in the private tree first, or put it on hold, and make the copy again."
+        gate.ask(f"This copy shows {hio.count(len(shown), 'date')} that the private tree has given up. For example {some}{'' if some.endswith(chr(34)) else '.'} "
+                 "If the private tree still uses the date, correct it there first, or put it on hold. Then make the copy again."
                  + (" The same command with --json lists them all." if len(shown) > 3 else ""))
 
 

@@ -6,6 +6,7 @@
 - A name key folds old Portuguese spellings and abbreviations (Frz, Glz, Roiz, Ant.o, M.a) for
   comparison only. Reports always show the name as it stands in the file.
 - A date on hold is written `2 _DISPUTED_DATE 3 MAY 1750` in place of `2 DATE`. It is still tested, but never proves an error.
+- A date that somebody gave up can stay as `2 _PREVIOUS_DATE 3 MAY 1750` beside the new one. No test uses it, but `readback` and `before publish` know it again on a website or in a copy.
 Pure Python 3 standard library only. Zero network calls.
 """
 from __future__ import annotations
@@ -650,6 +651,10 @@ _NO_SIGN_OF_LIFE = re.compile(
     r"CHAN|CREA|OBJE|SOUR|S?NOTE|NAME|NO|ASSO|ALIA|FAM[CS]|HUSB|WIFE|CHIL|REFN|R[FI]N|EXID|UID|BAPL|CONL|WAC|INIL|ENDL|SLG[CPS]"
     r"|_\w*(?:TODO|TASK|LOG|RESEA|CHECK|VERIF|REVIEW|LINK|URL|WEB|SYNC|EXPORT|IMPORT|SCAN|MEDIA|PHOT|CREA|UPD|CHAN|MODI|EDIT"
     r"|FUN|INTE|GRAV|TOMB|OBIT|PRIOR|FORMER|DISPUT|DOUBT|REJECT|WRONG|CANDID|VARIANT)\w*")
+# Private lines in which a tree keeps a date that it no longer uses: _PREVIOUS_DATE below BIRT, or a whole _PRIOR_BIRT
+_NOT_USED = r"_(?:\w+_)?(?:PREV(?:IOUS)?|PRIOR|OLD|FORMER|DISPUTED|REJECTED|WRONG|SUPERSEDED|WITHDRAWN|MISATTRIBUTED)_"
+_UNUSED_DATE = re.compile(rf"{_NOT_USED}(?:\w+_)?DATE")
+_UNUSED_EVENT = re.compile(rf"{_NOT_USED}({'|'.join(sorted(EVENT_TAGS))})(?:_\w+)?")
 
 
 class Node:
@@ -704,6 +709,7 @@ class Person:
     texts: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
     other_dates: list[DateValue] = field(default_factory=list)  # of lines that no test knows, such as FACT, PROP and _MILT. Somebody lived then
+    unused_dates: list[tuple[str, DateValue]] = field(default_factory=list)  # (event, date) that the tree keeps and no longer uses, such as _PREVIOUS_DATE below BIRT
     cited: tuple[str, ...] = ()  # as in Event, for the whole record
     fields: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of names, places, causes and other short lines
     other_names: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of every line that gives a name or a part of one, except NAME itself
@@ -745,6 +751,7 @@ class Family:
     texts: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
     other_dates: list[DateValue] = field(default_factory=list)  # as in Person
+    unused_dates: list[tuple[str, DateValue]] = field(default_factory=list)
     cited: tuple[str, ...] = ()
     fields: list[tuple[str, str]] = field(default_factory=list)
 
@@ -800,7 +807,7 @@ def join_people(tree: Tree, kept: str, other: str) -> None:
     by_birth = {family.id for family in tree.families.values() if both & {*family.children} and both & {*tree.natural_children(family)}}
     mine, theirs = tree.people[kept], tree.people.pop(other)
     mine.sex, mine.cited, mine.associated = mine.sex or theirs.sex, (*mine.cited, *theirs.cited), mine.associated or theirs.associated
-    for name in ("names", "events", "fams", "texts", "sources", "other_dates", "fields", "other_names"):
+    for name in ("names", "events", "fams", "texts", "sources", "other_dates", "unused_dates", "fields", "other_names"):
         getattr(mine, name).extend(getattr(theirs, name))
     mine.famc = [ParentLink(family, family in by_birth) for family in dict.fromkeys(link.family for link in (*mine.famc, *theirs.famc))]
     mine.events.sort(key=lambda event: 2 - event.date.closed - bool(event.date.ymd) if event.date else 3)
@@ -974,6 +981,17 @@ def _other_dates(record: Node) -> list[DateValue]:
     return [value for value in dates if value.known]
 
 
+def _unused_dates(record: Node) -> list[tuple[str, DateValue]]:
+    """(event, date) for each date that the tree keeps and no longer uses."""
+    out = []
+    for kid in record.kids:
+        whole = _UNUSED_EVENT.fullmatch(kid.tag) if kid.tag[:1] == "_" else None
+        if whole or kid.tag in EVENT_TAGS:
+            out += [(whole[1] if whole else kid.tag, parse_date(line.value.strip())) for line in kid.kids
+                    if whole and line.tag == "DATE" or line.tag[:1] == "_" and _UNUSED_DATE.fullmatch(line.tag)]
+    return [(tag, value) for tag, value in out if value.known]
+
+
 _ANSWERS = frozenset({"PLAC", "NOTE", "TYPE", "CAUS", "AGE", "AGNC"})
 _TEXT_TAGS = frozenset({"NOTE", "PAGE", "TEXT", "TITL", "ABBR"})
 _LINE_END = re.compile(r"<br\s*/?>|</(?:p|div|li|tr)>", re.IGNORECASE)
@@ -1063,7 +1081,7 @@ def _person(record: Node, tree: Tree) -> Person:
     person.famc = [ParentLink(family := kid.value.strip(), family not in adopted and _is_natural(kid, "PEDI", "STAT")) for kid in families]
     person.famc += [ParentLink(family, False) for family in adopted if all(link.family != family for link in person.famc)]
     person.events = [_event(kid, person.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
-    person.other_dates = _other_dates(record)
+    person.other_dates, person.unused_dates = _other_dates(record), _unused_dates(record)
     person.texts = _texts(record, tree)
     person.cited = _cited(record)
     person.sources = _source_links(person.cited)
@@ -1082,7 +1100,7 @@ def _family(record: Node, tree: Tree) -> Family:
         kid.value.strip() for kid in record.get("CHIL") if not _is_natural(kid, "PEDI", "_FREL", "_MREL", "STAT")
     }
     family.events = [_event(kid, family.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
-    family.other_dates = _other_dates(record)
+    family.other_dates, family.unused_dates = _other_dates(record), _unused_dates(record)
     family.texts = _texts(record, tree)
     family.cited = _cited(record)
     family.sources = _source_links(family.cited)

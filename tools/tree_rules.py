@@ -1734,6 +1734,8 @@ def _disagreements(facts: Facts, person: gm.Person, linked: dict, sexes: dict, t
     for statement in nr.statements(text):
         if not nr.about(statement, person):
             continue
+        if any(nr.rather_about(statement, person, facts.tree.people[pid]) for role in ("father", "mother") for pid in linked.get(role, ())):
+            continue
         for role, name in statement.names:
             key = gm.name_key(name)
             if key.first not in sexes:

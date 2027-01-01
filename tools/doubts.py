@@ -16,7 +16,6 @@ TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
 import harness_io as hio  # noqa: E402
-import public_copy as pc  # noqa: E402
 import tree_rules as tr  # noqa: E402
 
 WIDTH = 220  # characters of a note that are shown
@@ -88,14 +87,14 @@ def against_a_link(facts: tr.Facts, card: str | gm.Family, relation: str, parent
     return list(dict.fromkeys(filter(None, (doubt_in(text, *about) for text in texts))))
 
 
-def left_out(private: tr.Facts, copy: tr.Facts) -> dict[str, str]:
-    """ID in a public copy -> a doubt that the private tree holds about this person or a marriage, and the copy does not mention."""
+def left_out(private: tr.Facts, copy: tr.Facts, same: dict[str, str]) -> dict[str, str]:
+    """ID in a public copy -> a doubt that the private tree holds about this person or a marriage, and the copy does not mention. `same` is the list of who is who, from readback.same_people."""
     out: dict[str, str] = {}
     seen: set[str] = set()
-    for pid, others in pc.same_people(private.tree, copy.tree).items():
-        lost = [doubt for doubt in _of_both(private, pid) if doubt not in seen and any(_shows(copy, other, doubt) for other in others)]
-        if lost and not any(other in copy.living or _of_both(copy, other) for other in others):
-            out[others[0]] = lost[0]
+    for pid, other in same.items():
+        lost = [doubt for doubt in _of_both(private, pid) if doubt not in seen and _shows(copy, other, doubt)]
+        if lost and other not in copy.living and not _of_both(copy, other):
+            out[other] = lost[0]
             seen.update(lost)
     return out
 
