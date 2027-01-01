@@ -30,7 +30,7 @@ What most often settled a dispute was not a better look at the word. It was the 
 10. **Test every surname and title** against the list of ordinary words below. *Stop if an ordinary word fits the letters.* Take the ordinary word and note the surname as the second choice.
 11. **For each doubtful word, find a sure example of every candidate** in the same hand. *Stop if one candidate has no sure example.* Leave the word open and list the candidates.
 12. **Check what the act leaves out:** child, parents, grandparents, bride, witnesses, will, sacraments, place of burial. *Stop before you fill an empty field.* Write "not in the act".
-13. **Do the sums.** Entry numbers, ages, weekday, church season, birth before baptism. *Stop if something doesn't fit.* Read that one word once more. If it still doesn't fit, report both facts. In five of our wedding books 4 in 100 weddings were in Lent, and 13 in 100 in the ten days before it. That helps to choose between two readings. It doesn't make a clear date wrong.
+13. **Do the sums.** Entry numbers, ages, weekday, church season, birth before baptism. *Stop if something doesn't fit.* Read that one word once more. If it still doesn't fit, report both facts. A weekday can decide: in one act of 1662 only the end of the month was clear, *-bro*, but the act said "26, a Sunday". Of September, October, November and December only the 26th of November was one. In five of our wedding books 4 in 100 weddings were in Lent, and 13 in 100 in the ten days before it. That helps to choose between two readings. It doesn't make a clear date wrong.
 14. **Only now open the family tree and older readings.** Write "agrees", "differs" or "can't compare". *Stop if you want to change your text at this point.* Don't. Write down the difference.
 15. **Record it and leave.** Enter the reading, all candidates, and what could decide the open points. If it matters, ask one other reader, who gets only the crop and the request "Write down everything you see." *Stop here.* If the answer is the same, write "agreed, not settled". If it is different, write "open".
 
@@ -84,7 +84,8 @@ Then `archivist acts check CODE` names the lines that a search would miss. `arch
 - **Nobody found** is no proof. For a test we took the wedding dates of 312 couples out of the tree. Then 19 of them were not found and 8 were taken for another couple, mostly couples with two very common names and no other fact. So search the tree by hand before you add somebody.
 - A burial that names only the dead person is rarely matched.
 - If the tree has a couple twice, the answer says so. Look at that first.
-- **Dates that name no source** and stand on the very day of an act have a list of their own. In our tree there were 60 of them for these books. Open the page, and cite it when it is their act.
+- If the tree has the same man with another wife on the very day of the act, the answer asks: did a namesake marry on that day, or is a name in the tree wrong? Compare the parents and the village.
+- **Dates that name no source** and stand on the very day of an act have a list of their own. In our tree there were 60 of them for these books. Open the page, and cite it when it is their act. The list names only those whom the act is about. A birth can be earlier than the baptism, and a death earlier than the burial.
 
 ## Words that look alike
 
@@ -143,6 +144,8 @@ Check the decade first. The last figure is often right when the decade is wrong.
 | `Piz` | Pires | Dias, `Riz` |
 | `D.os` | Domingos | `D.es` is Domingues; `D.s` can be *Deus*, God |
 | `D.o` at the head of a name | Diogo | the little word *do*; in some hands Domingos |
+| `L.ca` | Lourença | in some hands Luzia |
+| `Mor.a` | Moreira | Moura |
 | `C.a`, `Cat.ra` at the head of a name | Catarina | `C.a` at the end is Cunha or Costa |
 | `Y.o`, `I.o`, `Jam`, `Jhoam` | João | passed over |
 | `Iz.a`, `Alu.o`, `Ign.o` | Isabel, Álvaro, Inácio | passed over |
@@ -156,7 +159,7 @@ Check the decade first. The last figure is often right when the decade is wrong.
 
 Always copy the short form first. Then write it out on a second line.
 
-Use the table for searches as well. An index that has `Enes` shows nothing for *Anes*.
+Use the table for searches as well. An index that has `Enes` shows nothing for *Anes*. `archivist acts match` and `archivist before search` try both meanings of `D.o`, `L.ca` and `Mor.a`. When the second one fits, the answer says so, and only the page can decide.
 
 ### Ordinary words that were taken for names or ranks
 

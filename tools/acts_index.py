@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import cached_property, lru_cache
-from itertools import groupby
+from itertools import groupby, islice, product
 from pathlib import Path
 import re
 import sys
@@ -51,6 +51,7 @@ _SIDES = {word: side for side, words in _SIDE.items() for word in words.split()}
 _YES, _NO = frozenset("yes y sim s true".split()), frozenset("no n nao false".split())
 FIRST_YEAR = 1200
 OUT_OF_ORDER_DAYS = 31
+MANY_READINGS = 15  # an act with more unclear short forms than this can have is not compared in every sense
 _BOOK = re.compile(r"#\s*Acts of\s+(\S.*)", re.IGNORECASE)
 _PICTURE_WORD = r"(?:(?:m|img|image|imagem|picture|scan)[\s._-]*)?"
 _PICTURE = re.compile(rf"{_PICTURE_WORD}0*(\d{{1,5}})(?:\s*(?:-|–|to)\s*{_PICTURE_WORD}0*(\d{{1,5}}))?", re.IGNORECASE)
@@ -152,6 +153,15 @@ class Act:
     def keys(self) -> dict[str, gm.NameKey]:
         """The names that can be compared."""
         return {role: key for role, name in self.names.items() if (key := written(name)).first or key.rest}
+
+    @cached_property
+    def other_readings(self) -> list[tuple[Act, list[str]]]:
+        """This act with its unclear short forms in their second sense, and which ones these are."""
+        names = {role: ((name, ()), *other) for role, name in self.names.items() if (other := gm.other_senses(name))}
+        found = []
+        for chosen in islice(product(*names.values()), 1, 1 + MANY_READINGS):  # the first one is the act itself
+            found.append((replace(self, names={**self.names, **{role: name for role, (name, _) in zip(names, chosen)}}), [word for _, words in chosen for word in words]))
+        return found
 
     @cached_property
     def mentioned(self) -> list[str]:
@@ -529,6 +539,10 @@ def lists_for(vault: Path, code: str) -> list[ActList]:
 
 def fit(person: gm.NameKey, act: Act, role: str) -> int:
     """3: first name and surname. 2: the first name, and one side has no surname. 1: the first name only. 0: somebody else."""
+    return max(_fit(person, one, role) for one in (act, *(other for other, _ in act.other_readings)))
+
+
+def _fit(person: gm.NameKey, act: Act, role: str) -> int:
     if role not in act.keys or not gm.same_first_name(person, act.keys[role]):
         return 0
     surnames = act.surnames(role)

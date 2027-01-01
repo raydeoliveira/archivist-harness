@@ -461,7 +461,7 @@ class Comparison:
 
     def _marriages(self, record: str, keys: list[gm.NameKey]) -> list[gm.Family]:
         """The marriages of a person. When the report names both partners, only those of these two."""
-        families = [self.tree.families[f] for f in self.tree.people[record].fams if f in self.tree.families]
+        families = self.facts.marriages[record]
         if len(keys) < 2:
             return families
         ways = [_couple_fits(keys, self._people(*family.spouses)) for family in families]
@@ -511,9 +511,8 @@ class Comparison:
 
     def _relatives(self, record: str, role: str) -> list[str]:
         """The father, the mother, or the husbands and wives of a person in the tree."""
-        person = self.tree.people[record]
         if role == "husband or wife":
-            return [pid for f in person.fams if f in self.tree.families for pid in self.tree.families[f].spouses if pid != record and pid in self.tree.people]
+            return [pid for family in self.facts.marriages[record] for pid in family.spouses if pid != record and pid in self.tree.people]
         return [pid for family in self.facts.homes[record] for pid, part in self.tree.parents_in(family) if part == role]
 
     def _relative(self, record: str, role: str, text: str) -> dict[str, Any]:
@@ -586,7 +585,7 @@ class Comparison:
         if not wanted.known or wanted.approx:
             return ""
         for person in self._people(*self._about(record)):
-            weddings = [self.tree.families[f] for f in person.fams if f in self.tree.families]
+            weddings = self.facts.marriages[person.id]
             for other in _LIFE:
                 for value in _dates(weddings if other == "wedding" else [person], other):
                     first, later = _LIFE.index(other) < _LIFE.index(kind), value.low > wanted.high
@@ -623,7 +622,7 @@ class Comparison:
         else:
             found = {kind: self._new(row["name"], kind, wanted, unsure) if new else self._event(record, keys, kind, wanted, unsure) for kind in kinds}
         known = bool(self._about(record)) and refused is None
-        hidden = self._may_be_living(record, known, kinds, roles, wanted, self._dated_long_ago(row, keys))
+        hidden = self._may_be_living(record, known, kinds, roles, wanted, self._dated_long_ago(row, keys)) or known and not a_name and self._young_stranger(record, keys, kinds, roles, wanted)
         for kind, one in found.items():
             if kind in _LIFE and one["way"] not in ("there", "unreadable") and not hidden and not new and not refused:
                 one["against"] = self._out_of_order(record, kind, wanted)
@@ -654,7 +653,7 @@ class Comparison:
             "found": one.get("found", ""), "its_year": one.get("its_year", False), "fits_the_life": not one.get("against"),
         }
         if not hidden:
-            return out
+            return out | {name: "" for name in ("source", "state") if self.facts.named_living(out[name])}
         # Lists get shared. So the number has to do, and what the report says about this person stays in the report.
         unread = {"says": f"This line cannot be compared. {one['plain']}"} if one["way"] == "unreadable" else {}
         return out | {"who": f"{record or 'A person'} (possibly living)", "value": "", "source": "", "state": row.state} | unread
@@ -672,18 +671,27 @@ class Comparison:
 
         `known`: the tree has this record, and the name fits. For anybody else only an old date shows that the person is dead, in this line or in another one.
         """
-        recent = self.facts.today - int(tr.LIVING_YEARS * gm.YEAR)
         people = self._about(record)
         partners = self._relatives(record, "husband or wife") if "wedding" in kinds and record in self.tree.people else []
         if any(pid in self.facts.living for pid in people + partners):
             return True
         if not known:
             return not self._long_ago(wanted, kinds) and not dated_long_ago
-        if not roles or record not in self.tree.people:
+        return any(pid in self.facts.living for role in roles for pid in self._relatives(record, role))
+
+    def _young_stranger(self, record: str, keys: list[gm.NameKey], kinds: list[str], roles: list[str], wanted: gm.DateValue) -> bool:
+        """Does this line name somebody whom the tree does not have for this person, and who may have been born less than 110 years ago?
+
+        A father, a husband, or the other one of a wedding. A word that nobody compares, such as child or godfather, can name somebody too.
+        """
+        if record not in self.tree.people or kinds and "wedding" not in kinds:
             return False
-        relatives = [pid for role in roles for pid in self._relatives(record, role)]
-        days = [value for kind in rb.EVENTS for value in _dates(self._people(record), kind)]
-        return any(pid in self.facts.living for pid in relatives) or not relatives and any(value.low > recent for value in days)
+        if kinds:
+            couple = self._people(record, *self._relatives(record, "husband or wife"))
+            unknown = [] if len(keys) < 2 or self._long_ago(wanted, kinds) or all(any(_is_meant(key, person) for person in couple) for key in keys) else ["husband or wife"]
+        else:
+            unknown = [role for role in roles if not self._relatives(record, role)] if roles else ["child"]
+        return any(self.facts.unknown_may_be_living(record, role) for role in unknown)
 
 
 # --------------------------------------------------------------------------------------

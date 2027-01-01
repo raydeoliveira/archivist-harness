@@ -16,6 +16,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from functools import lru_cache
 import html
+from itertools import combinations
 from pathlib import Path
 import re
 import sys
@@ -271,7 +272,7 @@ _ABBREVIATIONS = {
     "antonia": "anta antta",
     "maria": "ma mara mra marja mria m.ia",
     "manuel": "mel mnel manl manel mael manoel",
-    "joao": "j.o joam jono johao joa joan jeam jao jhoao i.o y.o",
+    "joao": "j.o joam jono johao joa joan jeam jao jhoao jhoam jhoan i.o y.o",
     "jose": "j.e je joze jozeph joseph jph jos josef josefe jusef jusepe juse jusep jusefe",
     "francisco": "fro frco fran.co franco. fco franc fransisco franc.o franc.co fran.o",
     "francisca": "frca fran.ca fca fransisca franc.a franc.ca fran.a",
@@ -319,7 +320,7 @@ _ABBREVIATIONS = {
     "diogo": "dgo di.o",
     "mateus": "matheos mateos",
     "fernandes": "frz fernz frnz fez fz ferz ferns fernes fernandez frez fres frs friz fris fern.des",
-    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves gls",
+    "goncalves": "glz gllz glez gles gonz gonsz glvz gonces gonsalves gonzalves gls gz",
     "rodrigues": "roiz rois roz rodz rz rrz rodriges rodrigs rods rodrs riz",
     "alves": "alz alvz alvs alvares alvrz alvarez alvez alures alurez alvres alveres alvis aluis",
     "martins": "miz mrz martz mriz martinz martis martinis",
@@ -393,7 +394,9 @@ _ABBREVIATIONS = {
 }
 _EXPAND = {form: modern for modern, forms in _ABBREVIATIONS.items() for form in forms.split()}
 # These mean a first name only where a first name stands: "C.a Jorge" is Catarina, and "Ana da C.a" can be Cunha or Costa.
-_FIRST = {"c.a": "catarina", "d.o": "diogo", "r.o": "rodrigo", "martim": "martinho"}
+_FIRST = {"c.a": "catarina", "d.o": "diogo", "r.o": "rodrigo", "martim": "martinho", "joane": "joao", "joanne": "joao", "johane": "joao", "johanne": "joao"}
+# Short forms with a second sense. The tables give the usual one, and a comparison has to try the other one too.
+_SECOND_SENSE = {"d.o": "Domingos", "l.ca": "Luzia", "mor.a": "Moura"}
 # A raised ending: "Camarn.ra", "Pinhr.o" and "Caldr.a" are Camarneira, Pinheiro and Caldeira. "Pedr.a" and "Mour.a" stay, because they can be whole words.
 _RAISED = re.compile(r"(\w{3,})\.r([oa])|(\w+(?:l[dmtuv]|[ln]h|r[bntuv]))r\.([oa])")
 _WHOLE = frozenset("alexandra alvaro castro isidro leandro pedra pedro sandra".split())
@@ -490,10 +493,13 @@ class NameKey:
         return self.first in UNKNOWN_NAME_WORDS or self.first in _KIN_WORDS and bool(UNKNOWN_NAME_WORDS & set(self.rest))
 
 
-def _written_words(text: str) -> list[str]:
+def _plain_signs(text: str) -> str:
     text = unicodedata.normalize("NFC", text)  # some programs write ã as two signs
-    text = re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
-    return _WORD.findall(re.sub(r"\b[dD]'", " ", text))
+    return re.sub(r"\.?ª", ".a", re.sub(r"\.?º", ".o", text)).replace("’", "'")
+
+
+def _written_words(text: str) -> list[str]:
+    return _WORD.findall(re.sub(r"\b[dD]'", " ", _plain_signs(text)))
 
 
 def fold_words(text: str) -> list[str]:
@@ -510,6 +516,34 @@ def _name_words(text: str) -> list[str]:
         if word and word not in PARTICLES and word not in TITLES:
             words.append(word)
     return words
+
+
+_BREAK = re.compile(r"[,;:!?()\[\]\"“”«»]+")
+
+
+def names_run(text: str) -> Iterator[list[str]]:
+    """The words of a text that can be parts of a name, without "de" and the like, up to each comma or bracket. To look for a name that is known."""
+    for piece in _BREAK.split(text.replace("/", " ")):
+        if words := [word for word in fold_words(piece) if word not in PARTICLES]:
+            yield words
+
+
+@lru_cache(maxsize=65536)
+def other_senses(name: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """This name with its unclear short forms in their second sense, and which ones these are: (("Domingos Melro", ('"D.o" can be Domingos',)),).
+
+    "D.o" is a first name only at the head of a name. Behind another word it is "do".
+    """
+    text = _plain_signs(name)
+    unclear = [(m, sense) for i, m in enumerate(_WORD.finditer(text)) if (sense := _SECOND_SENSE.get(m[0].lower())) and (i == 0 or m[0].lower() != "d.o")]
+    found = []
+    for number in range(1, len(unclear) + 1):
+        for chosen in combinations(unclear, number):
+            other = text
+            for m, sense in reversed(chosen):
+                other = other[: m.start()] + sense + other[m.end() :]
+            found.append((other, tuple(f'"{m[0]}" can be {sense}' for m, sense in chosen)))
+    return tuple(found)
 
 
 @lru_cache(maxsize=65536)
@@ -910,8 +944,9 @@ def _person(record: Node, tree: Tree) -> Person:
     person.names = [kid.value for kid in record.get("NAME")]
     person.sex = record.first("SEX").strip().upper()[:1]
     person.fams = [kid.value.strip() for kid in record.get("FAMS")]
-    adopted = dict.fromkeys(link.value.strip() for event in record.get("ADOP") for link in event.get("FAMC"))
-    person.famc = [ParentLink(family := kid.value.strip(), family not in adopted and _is_natural(kid, "PEDI", "STAT")) for kid in record.get("FAMC")]
+    adoptions, families = record.get("ADOP"), record.get("FAMC")
+    adopted = dict.fromkeys(link.value.strip() for event in adoptions for link in (event.get("FAMC") or (families if len(families) == 1 else ())))
+    person.famc = [ParentLink(family := kid.value.strip(), family not in adopted and _is_natural(kid, "PEDI", "STAT")) for kid in families]
     person.famc += [ParentLink(family, False) for family in adopted if all(link.family != family for link in person.famc)]
     person.events = [_event(kid, person.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
     person.texts = _texts(record, tree)

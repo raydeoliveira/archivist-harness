@@ -570,6 +570,29 @@ class LinkTests(GateCase):
         self.says(self.link("STOP", *proof, person=["@C@", "@X9@"], **two), "Not in this tree")
         self.says(self.link("STOP", self.ACT, "parents=named in the wedding of 1720, f. 9", person=["@S@", "@G@"], relation="same-as", **two), "cannot be one person")
 
+    def test_a_new_link_through_somebody_without_a_date(self) -> None:
+        """Her father would have been born in 1850, and her own daughter in 1860. She has no date herself. An older mistake in the same family hides nothing."""
+        for name, more in (("only this", []), ("an older one", [person("N", "Rui /Melro/", "M", "BIRT 1858"), person("O", "Eva /Melro/", "F"), family("F3", "N", "", "O"), family("F4", "", "O", "K")])):
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F"), person("F", "Tomé /Papoila/", "M", "BIRT 1850"), person("K", "Ana /Melro/", "F", "BIRT 1860"), family("F2", "", "C", "K"), *more)
+            with self.subTest(name):
+                self.says(
+                    self.link("STOP", self.ACT, self.HAMLET, gedcom=tree, person=["@C@", "@F@"], namesakes="nobody else of this name"),
+                    "With this link: These dates do not fit together: @F@ Tomé Papoila (born 1850), father of @C@ Rosa Papoila (no date), mother of @K@ Ana Melro (born 1860).")
+
+    def test_a_new_link_beside_somebody_who_may_be_living(self) -> None:
+        """Born four months after the sister. Her date is hidden, so the answer says only which two records to compare."""
+        def answer(death: str) -> dict:
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F", "BIRT 1 JUN 1971", "DEAT 1999"), person("M", "Eva /Melro/", "F", "BIRT 1946", "DEAT 1999"),
+                person("B", "Ana /Papoila/", "F", "BIRT 1 OCT 1971", *([death] if death else [])), family("F", "", "M", "B"))
+            return self.link("STOP" if death else "ASK", self.ACT, self.HAMLET, gedcom=tree, person=["@C@", "@M@"], namesakes="nobody else of this name")
+
+        self.says(answer("DEAT 1998"), "With this link: @C@ Rosa Papoila", "are 122 days apart")
+        hidden = answer("")
+        self.says(hidden, "With this link: Compare @B@ (possibly living) and @C@.")
+        self.assertNotIn("apart", json.dumps(hidden))
+
     def test_a_namesake_with_a_hyphen_in_the_number_can_be_named(self) -> None:
         tree = self.tree(
             person("KWZ1-AB2", "Rosa /Papoila/", "F", "BIRT 1700"), person("KWZ1-AB23", "Rosa /Papoila/", "F", "BIRT 1705"), person("F", "Tomé /Papoila/", "M", "BIRT 1670"),
@@ -1189,6 +1212,51 @@ class PublishTests(GateCase):
         result = self.publish("ASK", copy, made_from=str(self.file("private.ged", private)))
         self.says(result, "1 entry no longer names its source, so nobody can check it: birth (date hidden) of @L@ (possibly living).")
         self.assertNotIn("Zulmira", json.dumps([r["text"] for r in result["reasons"]] + result["next"]))
+
+    LIA = person("L", "Lia Graça /Ventoinha/", "F", "BIRT 17 SEP 1977")
+
+    def test_no_text_may_name_somebody_who_may_be_living(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        copy = whole(*self.PEOPLE, self.SOURCE)
+        for note in ("Her daughter Lia Ventoinha, who is shown here, has the photo.", "Perhaps born earlier, as Lia da Ventoinha told.", "(LIA GRAÇA VENTOINHA)", "Photo: Lia Graça, Porto", "Lia\u00a0Ventoinha"):
+            with self.subTest(note=note):
+                result = self.publish("STOP", copy.replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+                self.says(result, f"names people who may be living, by the record number of {private}: @A@ NOTE names @L@.", "Take the names out, or find a death record.")
+                self.hides(result, "Lia", "LIA", "Ventoinha", "VENTOINHA")
+        for name, text in (("page.html", "<p>Our cousin Lia <b>Ventoinha</b> sent this.</p>"), ("page.md", "Thanks to Lia&nbsp;Ventoinha.")):
+            with self.subTest(name=name):
+                self.says(self.publish("STOP", text, name, made_from=private), "private.ged: @L@. Take the names out")
+                self.says(self.publish("ASK", text, name), "name your own tree with --made-from")
+        for harmless in ("Her daughter Lia has the photo.", "Lia, Ventoinha", "The parish of Santa Lia Ventoinha", "Family Ventoinha", "Lia Papoila"):
+            with self.subTest(harmless=harmless):
+                result = self.publish("ASK", copy.replace(b"1 BIRT", f"1 NOTE {harmless}\n1 BIRT".encode(), 1), made_from=private)
+                self.assertEqual(result["facts"]["names_of_living_people"], {})
+
+    def test_a_name_that_somebody_dead_has_too_gives_nobody_away(self) -> None:
+        for name, note, answer in (
+            ("Lia /Ventoinha Melro/", "The act of 1841 names Lia Ventoinha.", "ASK"), ("Lia /Ventoinha Melro/", "Told by Lia Graça Ventoinha.", "STOP"),
+            ("Ana Lia /Ventoinha/", "The act of 1841 names Ana Lia Ventoinha.", "ASK"), ("Ana Lia /Ventoinha/", "The act of 1841 names Lia Ventoinha.", "STOP"),
+            ("Lia /Ventoinha/", "Lia Ventoinha stands in the act of 1841.", "ASK"), ("Ana Lia /Ventoinha/", "Ana Lia Ventoinha stands in the act of 1841.", "ASK"),
+        ):
+            with self.subTest(name=name, note=note):
+                dead = person("D", name, "F", "BIRT 1802", "DEAT 1870")
+                private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA, dead)))
+                self.publish(answer, whole(*self.PEOPLE, self.SOURCE, dead).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+
+    def test_a_person_of_the_copy_with_the_name_of_somebody_living_needs_a_look(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("P7", "Lia /Ventoinha/", "F", "BIRT 1702", "DEAT 1760")), made_from=private)
+        self.says(result, f"1 person of this file has a name that {private} has only for somebody who may be living: @P7@ (@L@).", "One person?")
+        self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["names_like_living_people"]), ({}, {"@P7@": "@L@"}))
+
+    def test_a_quoted_note_names_nobody_who_may_be_living(self) -> None:
+        tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)
+        for note in ("Not proved: Lia Ventoinha says that the father is another man.", "Rosa was born on 4 May 1700, not 3 May 1700, as Lia Ventoinha found."):
+            with self.subTest(note=note):
+                private = str(self.file("private.ged", whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE, self.LIA).replace(b"1 FAMC @F@", f"1 NOTE {note}\n1 FAMC @F@".encode())))
+                result = self.publish("ASK", tree, made_from=private)
+                self.hides(result, "Lia", "Ventoinha")
+                self.says(result, "(these words name somebody who may be living. Read them in the tree)")
 
     def test_a_copy_that_drops_a_doubt_needs_a_person(self) -> None:
         tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)

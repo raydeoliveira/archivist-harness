@@ -2,19 +2,37 @@
 
 ## 0.3.9
 
+**If you checked a file with `before publish` in an older version, check it again.** One wrong link could make somebody who may be living count as dead. A woman had married in 1970, and by mistake her mother was born in 1700. Then the check let her name through. Now a recent date counts more than an old relative, and when dates contradict each other, the latest one counts.
+
+New checks:
+
 - `archivist tree-check --only birth-is-baptism` now looks at your whole tree. In ours 182 people had birth and baptism on one day. Only seven children were baptized the day after birth, and about 1,800 later. So many of these birthdays may be copies of the baptism, and the test says "review". Until now it said "advice", and nobody went through the list, although 29 of 44 wrong birthdays on one website had come from there. A note such as "born and baptized the same day" clears a person, in seven languages. `archivist before publish` asks about the others.
-- New: `archivist tree-check --only loose-limit` finds "before" and "after" dates that a later find has made closer, and says what to write. A bride who was "born before 1700" and married in 1673 was born before 1662. In our tree 54 of 1,351 limits could be closer, 16 of them by ten years or more. When two dates don't fit into one life, it says so and gives no advice.
+- `archivist tree-check --only loose-limit` finds "before" and "after" dates that a later find has made closer, and says what to write. A bride who was "born before 1700" and married in 1673 was born before 1662. In our tree 54 of 1,351 limits could be closer, 16 of them by ten years or more. Before it gives this advice, it writes the limit into a copy of the tree and runs the other tests there. If one of them finds a contradiction, it asks instead.
+- `archivist tree-check --only undated-between` finds dates in a family that contradict each other although a birth date is missing between them. A man who "died in 1994" had a son born in 1703, and nobody had noticed. There were 19 such places in our tree, and no other strong test had seen 14 of them. `archivist before link` uses it too.
 - A birth such as "before 6 June 1730" has no beginning, so most checks left it out. They go by the baptism of 5 June now. In our own tree that showed four contradictions that had been hidden.
-- Nothing gives away a date of somebody who may be living: no closer limit, no "at most 5 years old at the wedding", no date that can't be read, and no key of a finding, from which somebody could have worked out the day. The keys of findings about such people are new. If you have one in your `--ignore` file, look at the finding again.
-- `archivist before publish` takes `--ignore FILE`, the same list of accepted findings as `tree-check`. With `--made-from` it reads in your own tree who was really baptized on the day of birth.
-- A convert who was baptized as a grown-up is no longer taken for a baby, if the age or a note says so. `ADOP` alone is enough for an adopted child. A year such as 10000 no longer stops the check.
-- A helper that hadn't written these checks found 25 faults in them, although 814 tests had passed. Its worst find: our own advice made eight of nine other mistakes invisible. All of this is repaired, and each repair has a test.
-- `archivist acts match` knows 99 more short forms from old Portuguese parish books, 450 in all. We counted them in 54,000 lines of our own lists. `D.o` for Diogo stood there 364 times, and the program had dropped it as the little word *do*. It also reads raised endings, so `Camarn.ra` is Camarneira and `Pinhr.o` is Pinheiro, and it compares villages in the same way. In 3,870 real acts it finds 18 more probable matches and loses none. `archivist tree-check` uses the same table and found three more people who stand in our tree twice.
-- `archivist acts match` no longer takes a shared wedding day as proof. Two men of one name, with parents of the same names, had married on the same day in neighboring parishes. It looks at the bride now.
-- New: `archivist acts match` names the dates in your tree that cite no source and stand on the very day of an act. 458 dates in our tree got a source from lists that we already had, without opening a picture. 77 of them turned out to be wrong or too exact.
+- With `--made-from` and your own tree, `archivist before publish` looks in every note, title and web page for the names of people who may be living, and stops when it finds one. It also reads in your tree who was really baptized on the day of birth.
+
+Lists of acts:
+
+- `archivist acts match` names the dates in your tree that cite no source and stand on the very day of an act. 458 dates in our tree got a source from lists that we already had, without opening a picture. 77 of them turned out to be wrong or too exact.
+- It knows 102 more short forms from old Portuguese parish books, 453 in all. We counted them in 54,000 lines of our own lists. `D.o` for Diogo stood there 364 times, and the program had dropped it as the little word *do*. It also reads raised endings, so `Camarn.ra` is Camarneira and `Pinhr.o` is Pinheiro, and it compares villages in the same way. In 3,870 real acts it finds 18 more probable matches and loses none. `archivist tree-check` uses the same table and found three more people who stand in our tree twice.
+- In some hands `D.o` is Domingos, `L.ca` is Luzia and `Mor.a` is Moura. `archivist acts match` and `archivist before search` try both meanings. When only the second one fits, they say so.
+- A shared wedding day is no longer a proof. Two men of one name, with parents of the same names, had married on the same day in neighboring parishes. The program looks at the bride now. If her name is quite another one, it asks whether a namesake married on that day.
+
+Privacy:
+
+- The list of findings hides the dates of people who may be living. Some of them could still be worked out: from an age beside a known date, from the order of two children, from two lines together, or from the key of a finding. All of this is closed. A new test moves every hidden date in 300 invented families, and the answers must stay the same.
+- A finding about a dead person and one who may be living says only "Compare @A@ and @B@". It has a name of its own, `compare-with-living`.
+- `archivist not-entered` also hides a line that names a child, a husband or a godfather whom your tree doesn't have and who may be living.
+- The keys of such findings are new. So are those of double cards that share the birthday of one and the baptism of the other. If you have one in your `--ignore` file, look at the finding again.
+
+Also changed:
+
+- `archivist before publish` takes `--ignore FILE`, the same list of accepted findings as `tree-check`.
+- A convert who was baptized as a grown-up is no longer taken for a baby, if the age or a note says so. `ADOP` alone is enough for an adopted child who has only one family. A year such as 10000 no longer stops the check. `archivist not-entered` also finds a marriage that only the family record names.
+- A helper that hadn't written these checks found 25 faults in them, although 814 tests had passed. Its worst find: our own advice made eight of nine other mistakes invisible. We repaired them, it looked again, and found 15 more, among them the woman of 1970. All of these are repaired, and every repair in the program has a test.
 - New rule: search every spelling of the name. There are 78 rules now. The guide to old handwriting has more short forms, and says how seldom people married in Lent.
-- The guide to public trees has a table for what you compared on each website. We had compared births, deaths, parents and places on a small site and called it right. Nobody had written down that weddings were left out, and nine of 80 were wrong, inexact or missing.
-- It also says that KleioBase can't keep a 1 January, and how to enter a wedding there.
+- The guide to public trees has a table for what you compared on each website. We had compared births, deaths, parents and places on a small site and called it right. Nobody had written down that weddings were left out, and nine of 80 were wrong, inexact or missing. The guide also says that KleioBase can't keep a 1 January, how to enter a wedding there, and how a slow, even pace on MyHeritage ran for hours without a refusal.
 
 ## 0.3.8
 

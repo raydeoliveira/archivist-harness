@@ -28,6 +28,7 @@ import harness_io as hio  # noqa: E402
 import tree_rules as tr  # noqa: E402
 
 SHORTEST_REASON = 12
+PRIVATE_SCORE = {"error": 80, "review": 50, "advice": 20}  # when somebody in a finding may be living
 
 
 def finding_key(finding: tr.Finding) -> str:
@@ -61,17 +62,23 @@ def _chosen_tests(only: Iterable[str]) -> list[str]:
 
 
 def run_tests(facts: tr.Facts, names: Iterable[str]) -> list[tr.Finding]:
-    """Run the chosen tests. Two test names can share one function."""
+    """Run the chosen tests. Two test names can share one function, and every comparison can end as `compare-with-living`."""
     wanted = set(names)
-    functions = dict.fromkeys(tr.TESTS[name].run for name in tr.TESTS if name in wanted)
-    return [_without_private_dates(facts, finding) for run in functions for finding in run(facts) if finding.test in wanted]
+    functions = dict.fromkeys(test.run for name, test in tr.TESTS.items() if name in wanted or tr.COMPARE in wanted)
+    found = [tr.for_a_report(facts, finding) for run in functions for finding in run(facts)]
+    compared = {tuple(finding.people): finding for finding in found if finding.test == tr.COMPARE}  # one line for each pair: two would say how much is equal
+    chosen = [finding for finding in found if finding.test in wanted and finding.test != tr.COMPARE]
+    return [_without_private_dates(facts, finding) for finding in (*chosen, *(compared.values() if tr.COMPARE in wanted else ()))]
 
 
 def _without_private_dates(facts: tr.Facts, finding: tr.Finding) -> tr.Finding:
-    """The key of a finding is made from its dates. Somebody could try every day until the key fits, so the dates of people who may be living stay out of it."""
+    """The key of a finding is made from its dates, and its score from ages.
+
+    Somebody could try every day until the key fits, so the dates of people who may be living stay out of both.
+    """
     couples = (facts.tree.families[fid].spouses for fid in finding.families if fid in facts.tree.families)
-    if any(pid in facts.living for pid in (*finding.people, *(pid for couple in couples for pid in couple))):
-        finding.basis = []
+    if any(pid in facts.living for pid in (*finding.people, *finding.others, *(pid for couple in couples for pid in couple))):
+        finding.basis, finding.score = [], PRIVATE_SCORE[finding.level]
     return finding
 
 
@@ -140,11 +147,13 @@ def check_tree(
         "counts": {level: sum(f["level"] == level for f in shown) for level in tr.LEVELS},
         "meaning": tr.MEANING,
         "limits": tr.LIMITS,
+        "only": names if only else [],
         "tests": _test_table(names, shown),
         "findings": shown,
         "ignored": ignored,
         "unused_exceptions": sorted(left),
         "file_warnings": tree.warnings,
+        "baptized_as_adults": [pid for pid, person in tree.people.items() if facts.baptized_grown_up(person)],
         "dates_not_understood": [f"{owner}: {'(hidden)' if _may_be_living(facts, owner) else raw}" for owner, raw in tree.unread_dates],
     }
 
@@ -181,6 +190,9 @@ def format_report(report: dict[str, Any], limit: int) -> str:
     if report["dates_not_understood"]:
         some = "; ".join(report["dates_not_understood"][:5])
         lines.append(f"! {len(report['dates_not_understood'])} dates could not be read and were not tested: {some}")
+    if grown_up := report["baptized_as_adults"]:
+        lines.append(f"! {hio.count(len(grown_up), 'person', 'people')} baptized as an adult, by an age or a note, so the baptism sets no limit for the birth: {', '.join(grown_up[:5])}"
+                     f"{' and more' if len(grown_up) > 5 else ''}. If that is wrong, say it in other words in the note.")
     for level in tr.LEVELS:
         for name in dict.fromkeys(f["test"] for f in report["findings"] if f["level"] == level):
             found = [f for f in report["findings"] if (f["level"], f["test"]) == (level, name)]
@@ -191,6 +203,8 @@ def format_report(report: dict[str, Any], limit: int) -> str:
                 lines.append(f"  - {generation}{item['message']} [{item['key']}]")
             if limit and len(found) > limit:
                 lines.append(f"  ... and {len(found) - limit} more: --only {name} --limit 0")
+    if report["only"] and tr.COMPARE not in report["only"]:
+        lines += ["", f"A comparison with somebody who may be living has its own name and is not in this report: --only {tr.COMPARE}"]
     if report["ignored"]:
         lines += ["", f"Not shown because a person reviewed them: {len(report['ignored'])}."]
     if report["unused_exceptions"]:

@@ -209,6 +209,7 @@ class Couple:
     points: float = 0.0
     agree: bool = True  # both people agree in more than a frequent first name, and the tree has no wedding in quite another year
     timed: bool = False  # dates or parents of the tree show that it is the right time
+    stranger: str = ""  # the role of whom nothing agrees: no first name, no surname, no parent
 
     @property
     def score(self) -> float:
@@ -224,6 +225,7 @@ class Hint:
     text: str = ""
     score: float = 0.0
     people: list[str] = field(default_factory=list)
+    about: list[str] = field(default_factory=list)  # those whose event it is, in the tree: the child, the dead, or husband and wife. Not the parents of a child
 
 
 class _Named:
@@ -515,7 +517,29 @@ class Matcher:
     # ---- one act ----
 
     def hint(self, act: ai.Act) -> Hint:
-        """The best explanation of an act. `nobody` when no couple and no child with parents of the tree fits."""
+        """The best explanation of an act. A short form with two senses is tried in both."""
+        best = self._explain(act)
+        for other, words in act.other_readings:
+            best = self._either(best, self._explain(other), f"{' and '.join(words)}. Compare it with sure words of the same hand.")
+        return best
+
+    @staticmethod
+    def _either(first: Hint, second: Hint, told: str) -> Hint:
+        """Two answers for two senses of one short form. Where the second sense is needed, or fits nearly as well, only the page can decide."""
+        better = second.score > first.score or first.level == NOBODY
+        if second.level == NOBODY or first.level == KNOWN or not better and {*second.people} == {*first.people}:
+            return first
+        if second.level == KNOWN:  # the same day, and the names fit
+            return replace(second, text=f"{second.text} {told}")
+        if better and (first.level == NOBODY or second.score - first.score >= EQUAL or {*second.people} == {*first.people}):
+            return replace(second, level=POSSIBLE, text=f"{told} So read, this fits: {second.text}")
+        if second.score >= min(first.score - EQUAL, ENOUGH):
+            people = list(dict.fromkeys((*first.people, *second.people)))
+            return replace(first, level=POSSIBLE, text=f"{first.text} {told} So read, this fits as well: {second.text}", people=people)
+        return first
+
+    def _explain(self, act: ai.Act) -> Hint:
+        """`nobody` when no couple and no child with parents of the tree fits."""
         strong = {"wedding": (self._wedding, self._married_again, self._child_of_known_parents), "burial": (self._widowed, self._child)}.get(act.kind, (self._child,))
         weak = {"wedding": (), "burial": (self._one_parent, self._one_name)}.get(act.kind, (self._one_parent,))
         found = [hint for way in strong if (hint := way(act))] or [hint for way in weak if (hint := way(act))]
@@ -551,11 +575,11 @@ class Matcher:
         return f"{self.facts.show(*couple.ids.values())} ({couple.family.id})"
 
     @staticmethod
-    def _hint(level: str, couple: Couple, news: str, text: str, *people: str) -> Hint:
+    def _hint(level: str, couple: Couple, news: str, text: str, *people: str, about: Iterable[str] = ()) -> Hint:
         """An act without news stands in the tree already. The question about another couple is asked once."""
         first, *rest = text.split(ANOTHER)
         text = f"{first} {ANOTHER if rest else ''} {' '.join(rest)}"
-        return Hint(level if news or couple.score < ENOUGH or not couple.timed else KNOWN, " ".join(text.split()), couple.score, list(dict.fromkeys((*couple.ids.values(), *people))))
+        return Hint(level if news or couple.score < ENOUGH or not couple.timed else KNOWN, " ".join(text.split()), couple.score, list(dict.fromkeys((*couple.ids.values(), *people))), list(about))
 
     def _wedding(self, act: ai.Act) -> Hint | None:
         return self._wedding_of(act, self.couples(act, ("person", "partner"), _on_the_day(act, "wedding")))
@@ -565,11 +589,11 @@ class Matcher:
         best, level, others = self._judge(act, couples)
         if not best:
             return None
-        news = [self._name_news(act, role, pid) for role, pid in best.ids.items()]
+        news = [self._name_news(act, role, pid, best.stranger) for role, pid in best.ids.items()]
         news += [self._date_news("wedding", best.family.date("MARR"), act, *best.ids.values())]
-        news += [self._parent_news(act, role, pid) for role, pid in best.ids.items()]
+        news += [self._parent_news(act, role, pid) for role, pid in best.ids.items() if role != best.stranger]
         told = " ".join(filter(None, news))
-        return self._hint(level, best, told, f"The wedding of {self._show(best)}. {told}{others}")
+        return self._hint(level, best, told, f"The wedding of {self._show(best)}. {told}{others}", about=best.ids.values())
 
     def _married_again(self, act: ai.Act) -> Hint | None:
         """The remark names the dead husband or wife of one of the two, and that couple stands in the tree."""
@@ -613,10 +637,12 @@ class Matcher:
             for pid in (pid for pid in home.spouses if pid != child and pid in self.surnames):
                 ids = {role: child, other: pid}
                 wrong = [one for one in ids if not self.named(act.keys[one], ids[one])]
-                alone = people[other].surname(pid) + self._parents(act, other, pid) + (people[other].misread if other in wrong else 0.0)
+                surname, parents = people[other].surname(pid), self._parents(act, other, pid)
+                alone = surname + parents + (people[other].misread if other in wrong else 0.0)
                 fits = wrong == [other] and (day or alone >= 0) or wrong == [role] and day and alone >= 0
                 if fits and (child, _HUSBAND[role]) in self.tree.parents_in(home) and (couple := self._compared(act, Couple(home, ids), people, _on_the_day(act, "wedding"), wrong)):
-                    couple.agree = couple.timed = day or alone >= ENOUGH
+                    couple.stranger = other if other in wrong and max(surname, parents) <= 0 else ""
+                    couple.agree = couple.timed = day and not couple.stranger or alone >= ENOUGH
                     found.append(couple)
         return _best_first(found)
 
@@ -627,8 +653,12 @@ class Matcher:
             couple, level, others = self._judge(act, self._with_child(act, role, self.couples(act, ai.PARENTS[role], time), time.possible))
             if not couple or role not in act.keys:
                 continue
-            if hint := self._wedding_of(act, self._misread(act, role, couple.family)):
-                return hint
+            weddings = self._misread(act, role, couple.family)
+            if hint := self._wedding_of(act, weddings):
+                if not weddings[0].stranger:
+                    return hint
+                parts.append((_ORDER.index(hint.level), -hint.score, weddings[0], hint.text))
+                continue
             children = self._children(couple.family, act, role, time.possible)
             married = [other for child in children for family in self.facts.marriages[child] for other in family.spouses if other != child]
             told = f"{' or '.join(map(self.facts.show, children))}, child of" if children else "a child, not in the tree yet, of"
@@ -653,7 +683,7 @@ class Matcher:
             return self._hint(POSSIBLE, best, "which", f"One of these children of {self._show(best)}: {self._cards(children)}. Which of them is it?{others}", *children)
         if children:
             news = self._life_news(act, children[0])
-            return self._hint(level, best, news, f"{self.facts.show(children[0])}, child of {self._show(best)}. {news}{others}", children[0])
+            return self._hint(level, best, news, f"{self.facts.show(children[0])}, child of {self._show(best)}. {news}{others}", children[0], about=children[:1])
         same = [child for child in self.tree.natural_children(best.family) if child in self.first.who(act.keys["person"].first)]
         other = f" They have another child of this name: {self._cards(same)}." if same else ""
         return self._hint(level, best, "new", f"A child, not in the tree yet, of {self._show(best)}.{other}{others}")
@@ -676,7 +706,7 @@ class Matcher:
             return None
         _, child, pid, couple = min(found, key=lambda one: one[:3])
         news = " ".join(filter(None, (self._life_news(act, child), self._parent_news(act, "person", child))))
-        return self._hint(POSSIBLE, couple, news, f"{self.facts.show(child)}, child of {self.facts.show(pid)}. {news}", child)
+        return self._hint(POSSIBLE, couple, news, f"{self.facts.show(child)}, child of {self.facts.show(pid)}. {news}", child, about=[child])
 
     def _same_birth(self, act: ai.Act, pid: str) -> bool:
         born = self._born(pid)
@@ -695,7 +725,7 @@ class Matcher:
         if self._died_then(act, dead) is False:
             level, news = POSSIBLE, f"{news} This may be another couple with the same names."
         who = {"father": "husband", "mother": "wife"}[dict(self.tree.parents_in(best.family))[dead]]
-        return self._hint(level, best, news, f"{self.facts.show(dead)}, {who} of {self.facts.show(best.ids['partner'])} ({best.family.id}). {news}{others}")
+        return self._hint(level, best, news, f"{self.facts.show(dead)}, {who} of {self.facts.show(best.ids['partner'])} ({best.family.id}). {news}{others}", about=[dead])
 
     def _died_then(self, act: ai.Act, pid: str) -> bool | None:
         """Does the death in the tree fit this burial? None when the tree has none."""
@@ -714,7 +744,7 @@ class Matcher:
             return None
         news = "Which of them is it?" if len(fitting) > 1 else self._life_news(act, fitting[0])
         facts = f"{'the name, the village' if any(village[pid] > 0 for pid in fitting) else 'the name'} and the {'day' if that_day else 'years'}"
-        return Hint(POSSIBLE if news else KNOWN, f"Only {facts} fit: {self.facts.show(*fitting)}. {news}".strip(), LEAST, fitting)
+        return Hint(POSSIBLE if news else KNOWN, f"Only {facts} fit: {self.facts.show(*fitting)}. {news}".strip(), LEAST, fitting, fitting if len(fitting) == 1 else [])
 
     def _nobody(self, act: ai.Act) -> Hint:
         """No couple fits. A single name may still be somebody of the tree, for example in a second marriage."""
@@ -728,9 +758,11 @@ class Matcher:
         dates = {pid: self.facts.when(pid, day.text) for pid in ids if (day := self.facts.born(pid))}
         return "; ".join(f"{self.facts.show(pid)}, {dates.get(pid, 'no birth date')}" for pid in ids)
 
-    def _name_news(self, act: ai.Act, role: str, pid: str) -> str:
+    def _name_news(self, act: ai.Act, role: str, pid: str, stranger: str) -> str:
         """The first name of the act when it is not the one of the tree."""
         who = "husband" if role == "person" else "wife"
+        if role == stranger:
+            return f"The act of that very day calls the {who} {act.names[role]}, and no part of this name agrees. Did a namesake marry on the same day, or is the name in the tree wrong? Compare the parents and the village."
         if not _is_name(act.keys[role]):
             return f"The list has no first name of the {who}. Look for it on the page."
         return "" if self.named(act.keys[role], pid) else f"The act calls the {who} {act.names[role]}. Was a first name misread, or is it another marriage?"
@@ -769,10 +801,13 @@ class Matcher:
         return "The list calls this act \"other\". Read what it says."
 
     def without_source(self, act: ai.Act, hint: Hint) -> list[str]:
-        """Dates of these people on the very day of the act that cite no source, neither at the event nor at the record. The act is probably where they come from."""
-        if hint.level not in (KNOWN, PROBABLE) or not act.date.exact:
+        """Dates of the people of this act on its very day that cite no source, neither at the event nor at the record. The act is probably where they come from.
+
+        A mother often died with her newborn child, so the burial of the child must not become the source of her death.
+        """
+        if not act.date.exact:
             return []
-        people = [pid for pid in hint.people if pid in self.tree.people]
+        people = [pid for pid in hint.about if pid in self.tree.people]
         if act.kind == "wedding":
             couples = {family.id: family for pid in people for family in self.facts.marriages[pid] if len({*family.spouses} & {*people}) > 1}
             records = [(f"{self.facts.show(*family.spouses)} ({family.id})", family) for family in couples.values()]
@@ -782,7 +817,7 @@ class Matcher:
         for who, record in records:
             that_day = [event for event in record.events if event.tag in _DAYS.get(act.kind, ()) and event.date and event.date.exact and event.date.low == act.date.low]
             if that_day and not record.cited and not any(event.cited for event in that_day):
-                found += [f"{who}, {_DAY_NAMES[tag]} {act.date.raw}" + (". The act is a baptism, so the birth may be earlier" if tag == "BIRT" and act.word != "birth" else "") for tag in dict.fromkeys(event.tag for event in that_day)]
+                found += [f"{who}, {_DAY_NAMES[tag]} {act.date.raw}{_earlier(tag, act)}" for tag in dict.fromkeys(event.tag for event in that_day)]
         return found
 
     def _parent_news(self, act: ai.Act, role: str, pid: str) -> str:
@@ -799,6 +834,12 @@ class Matcher:
         if any(not self.named(act.keys[column], parent) for column, parent in self._named_twice(act, role, pid)):
             return f"The tree has other parents of {who}: {self.facts.show(*held.values())}. The act names {act.parents_of(role)}. {ANOTHER}"
         return ""
+
+
+def _earlier(tag: str, act: ai.Act) -> str:
+    """A baptism and a burial give their own day, not that of the birth or of the death."""
+    what = {"BIRT": "birth", "DEAT": "death"}.get(tag)
+    return f". The act is a {act.kind}, so the {what} may be earlier" if what and act.word != what else ""
 
 
 def _best_first(couples: Iterable[Couple]) -> list[Couple]:

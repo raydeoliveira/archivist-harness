@@ -575,7 +575,7 @@ def _weigh(gate: Gate, kinds: dict[str, list[str]], relation: str) -> None:
 
 _LINK_TESTS = (
     "event-order", "died-as-child", "parent-age", "born-after-parent-death", "same-date-relatives", "marriage-age", "births-too-close",
-    "births-too-far-apart", "exchanged-deaths", "remarried-too-early",
+    "births-too-far-apart", "undated-between", "exchanged-deaths", "remarried-too-early", tr.COMPARE,
 )
 
 
@@ -609,9 +609,9 @@ def _link_in_tree(gate: Gate, people: list[str], relation: str, kinds: set[str])
     linked = gm.parse_tree(raw)
     couple = [second] if relation == "child-of" else ids
     wives = [p for p in couple if linked.people[p].sex == "F"]
-    linked.families["@NEW@"] = gm.Family("@NEW@", children=[first] if relation == "child-of" else [], wives=wives, husbands=[p for p in couple if p not in wives])
+    linked.families[tr.NEW_FAMILY] = gm.Family(tr.NEW_FAMILY, children=[first] if relation == "child-of" else [], wives=wives, husbands=[p for p in couple if p not in wives])
     for finding in tc.run_tests(tr.Facts(linked, today), _LINK_TESTS):
-        if "@NEW@" in finding.families and tc.finding_key(finding) not in before:
+        if (tr.NEW_FAMILY in finding.families or finding.test == tr.COMPARE) and tc.finding_key(finding) not in before:
             (gate.stop if finding.level == "error" else gate.ask)(f"With this link: {finding.message}")
 
 
@@ -698,10 +698,10 @@ def _doubts(gate: Gate, facts: tr.Facts, first: str, second: str, relation: str)
     found = [(facts.show(pid), doubt) for pid in (first, second) for doubt in doubts.against_a_link(facts, pid, relation, parents=pid == first or relation != "child-of")]
     found += [(f"the family {family.id}", doubt) for family in homes + marriages for doubt in doubts.against_a_link(facts, family, relation)]
     for where, doubt in dict.fromkeys(found):
-        gate.ask(f"The notes on {where} hold a doubt: \"{doubt}\"")
+        gate.ask(f"The notes on {where} hold a doubt: {facts.quote(doubt)}")
     others = [(facts.show(pid), doubt) for pid in (first, second) for doubt in doubts.of_person(facts, pid)]
     others += [(f"the family {family.id}", doubt) for family in homes + marriages for doubt in doubts.of_family(facts, family)]
-    gate.many(gate.note, [f"The notes on {where} hold a doubt about something else: \"{doubt}\"" for where, doubt in dict.fromkeys(others) if (where, doubt) not in found])
+    gate.many(gate.note, [f"The notes on {where} hold a doubt about something else: {facts.quote(doubt)}" for where, doubt in dict.fromkeys(others) if (where, doubt) not in found])
     if found:
         gate.ask("A link would make this look proved. Answer each doubt with a source, or let a person decide.")
         gate.next += _look_up(gate, facts, (first, second))
@@ -846,7 +846,7 @@ def _back_to_an_old_date(gate: Gate, old: gm.Tree, new: gm.Tree, steps: list[gu.
         if facts.living.keys() & {*step.people, *children}:
             asks.append(f"{who} goes back to a date that the notes gave up. Nothing about living people is printed, so read the notes in the tree.")
         else:
-            asks.append(f"{who} goes back to {step.date}, but the notes gave this date up: \"{step.note}\"")
+            asks.append(f"{who} goes back to {step.date}, but the notes gave this date up: {facts.quote(step.note)}")
             dead += step.people[:1]
     gate.facts["back_to_old_dates"] = asks
     gate.many(gate.ask, asks)
@@ -950,13 +950,17 @@ def _publish(gate: Gate) -> None:
         return
     private = pt.read_private_patterns(gate.vault / pt.PRIVATE_PATTERNS_FILE)
     if private is None:
-        gate.note(f"The vault has no {pt.PRIVATE_PATTERNS_FILE}, so names of living relatives inside notes were not searched.")
+        gate.note(f"The vault has no {pt.PRIVATE_PATTERNS_FILE}, so nothing has looked for the nicknames, streets and e-mail addresses of your living relatives.")
     if path.suffix.lower() in {".ged", ".gedcom"} or raw.lstrip(b"\xef\xbb\xbf \r\n").startswith(b"0 HEAD"):
         _publish_tree(gate, raw, private)
     elif (text := _as_text(raw)) is None:
         gate.ask("This is not a text file, so no program has looked for private data in it.")
     else:
         _internal_text(gate, [("", text)], private)
+        if at_home := _private_tree(gate):
+            _living_names(gate, [("", text)], at_home)
+        else:
+            gate.note("Does this text speak of your family? Then name your own tree with --made-from, and the names of people who may be living are looked for.")
     _internal_text(gate, [("file name", path.name)], private)
     gate.ask(
         f"Publishing needs a person. Show them the file {path.name} ({len(raw):,} bytes, SHA-256 {gate.facts['sha256'][:12]}...), the destination "
@@ -989,8 +993,12 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     if facts.living:
         some = ", ".join(list(facts.living)[:SHOWN_AT_MOST])
         gate.stop(f"{hio.count(len(facts.living), 'person', 'people')} may be living: {some}. Remove them, or find their death records.", f"archivist tree-check {hio.quoted(gate.given['file'])} --only maybe-living --limit 0")
-    private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today) if (private_tree := gate.given.get("made_from")) else None
+    private_one = _private_tree(gate)
     if private_one:
+        people = [record for record in records if record.tag == "INDI"]
+        names = {(f"{person.xref} {node.tag}", node.value) for person in people for node in person.lines() if node.tag in _NAMES}
+        _living_names(gate, (told for told in _record_texts(records) if told not in names), private_one)
+        _living_namesakes(gate, sorted(names), private_one)
         facts.same_day_elsewhere = pc.born_and_baptized_on_one_day(private_one, facts)
     found = _not_accepted(gate, tc.run_tests(facts, tr.TESTS))
     if errors := sum(finding.level == "error" for finding in found):
@@ -999,16 +1007,16 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     _dates_to_settle(gate, facts, found)
     _titles(gate, tree)
     _places(gate, [record for record in records if record.xref not in facts.living])
-    _shown_here(gate, pc.notes_that_do_not_fit(facts))
+    _shown_here(gate, pc.notes_that_do_not_fit(facts), private_one or facts)
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
-    _facts_in_reports(gate, (private_one or facts).tree, private_tree or gate.given["file"], own_numbers=private_one is None)
+    _facts_in_reports(gate, (private_one or facts).tree, gate.given.get("made_from") or gate.given["file"], own_numbers=private_one is None)
     if private_one:
         _lost_relatives(gate, pc.relatives_left_out(private_one, facts), facts)
         _lost_sources(gate, gh.facts_without_their_source(private_one.tree, tree), "this copy")
-        _lost_doubts(gate, doubts.left_out(private_one, facts), facts)
-        _given_up_dates(gate, gu.shown_in(private_one, facts), facts)
+        _lost_doubts(gate, doubts.left_out(private_one, facts), facts, private_one)
+        _given_up_dates(gate, gu.shown_in(private_one, facts), facts, private_one)
     else:
-        gate.note("Is this a public copy of a private tree? Name that tree with --made-from. Then parents, sources and doubts that got lost on the way are counted, and dates that the private notes give up.")
+        gate.note("Is this a public copy of a private tree? Name that tree with --made-from. Then this check also looks in the notes for names of people who may be living and for dates that you have given up, and it counts the parents, sources and doubts that got lost on the way.")
 
 
 def _not_accepted(gate: Gate, found: list[tr.Finding]) -> list[tr.Finding]:
@@ -1100,10 +1108,41 @@ def _places(gate: Gate, records: Iterable[gm.Node]) -> None:
                  + (" The same command with --json lists them all." if len(found) > 3 else ""))
 
 
-def _shown_here(gate: Gate, found: dict[str, str]) -> None:
+_NAMES = frozenset({"NAME", "GIVN", "SURN", "_MARNM", "_AKA"})
+
+
+def _private_tree(gate: Gate) -> tr.Facts | None:
+    """The tree at home, from which this copy or this text was made."""
+    return tr.Facts(gm.load_tree(Path(path)), gm.day_of(date.today())) if (path := gate.given.get("made_from")) else None
+
+
+def _named(texts: Iterable[tuple[str, str]], at_home: tr.Facts) -> dict[str, str]:
+    """Where a text names somebody who may be living -> the record of that person at home. Never the name."""
+    return {" ".join(where.split()): ", ".join(people) for where, text in texts if (people := at_home.named_living(pt.as_read(text)))}
+
+
+def _living_names(gate: Gate, texts: Iterable[tuple[str, str]], at_home: tr.Facts) -> None:
+    gate.facts["names_of_living_people"] = found = _named(texts, at_home)
+    if found:
+        some = "; ".join(f"{where} names {people}" if where else people for where, people in list(found.items())[:SHOWN_AT_MOST])
+        gate.stop(f"The text names people who may be living, by the record number of {gate.given['made_from']}: {some}. Take the names out, or find a death record.")
+
+
+def _living_namesakes(gate: Gate, names: Iterable[tuple[str, str]], at_home: tr.Facts) -> None:
+    """Somebody in the copy has a name that only a person has who may be living."""
+    found = {where.split()[0]: people for where, people in _named(names, at_home).items()}
+    gate.facts["names_like_living_people"] = found
+    if found:
+        some = "; ".join(f"{xref} ({people})" for xref, people in list(found.items())[:SHOWN_AT_MOST])
+        gate.ask(f"{hio.count(len(found), 'person of this file has', 'people of this file have')} a name that {gate.given['made_from']} has only for somebody who may be living: {some}. "
+                 "One person? Then find out that this person is dead, or leave the person out.")
+
+
+def _shown_here(gate: Gate, found: dict[str, str], at_home: tr.Facts) -> None:
+    found = {xref: at_home.quote(sentence) for xref, sentence in found.items()}
     gate.facts["notes_that_do_not_fit"] = found
     if found:
-        some = "; ".join(f"{xref}: \"{sentence}\"" for xref, sentence in list(found.items())[:3])
+        some = "; ".join(f"{xref}: {sentence}" for xref, sentence in list(found.items())[:3])
         gate.ask(f"{hio.count(len(found), 'note says', 'notes say')} who is or isn't shown here, and this file shows something else. For example {some} "
                  "Write what this file shows. A note written for the private tree is often wrong in the copy."
                  + (" The same command with --json lists them all." if len(found) > 3 else ""))
@@ -1118,19 +1157,21 @@ def _lost_relatives(gate: Gate, lost: dict[str, dict[str, list[str]]], facts: tr
                  "parents whom a wedding act names. Add those who surely died long ago, or write down why they are missing. The same command with --json lists them all.", gate.command() + " --json")
 
 
-def _lost_doubts(gate: Gate, lost: dict[str, str], facts: tr.Facts) -> None:
+def _lost_doubts(gate: Gate, lost: dict[str, str], facts: tr.Facts, at_home: tr.Facts) -> None:
+    lost = {pid: at_home.quote(doubt) for pid, doubt in lost.items()}
     gate.facts["doubts_left_out"] = lost
     if lost:
-        some = "; ".join(f"{facts.show(pid)}: \"{doubt}\"" for pid, doubt in list(lost.items())[:3])
+        some = "; ".join(f"{facts.show(pid)}: {doubt}" for pid, doubt in list(lost.items())[:3])
         gate.ask(f"The private tree holds a doubt about {hio.count(len(lost), 'person', 'people')}, and this copy does not say so. For example {some} "
                  "Readers copy it as proved. Write the doubt into the public note, or take out the link or the date that it is about."
                  + (" The same command with --json lists them all." if len(lost) > 3 else ""))
 
 
-def _given_up_dates(gate: Gate, shown: dict[str, gu.StepBack], facts: tr.Facts) -> None:
-    gate.facts["given_up_dates"] = {pid: f"{step.event} {step.date}: {step.note}" for pid, step in shown.items()}
+def _given_up_dates(gate: Gate, shown: dict[str, gu.StepBack], facts: tr.Facts, at_home: tr.Facts) -> None:
+    told = {pid: f"{step.event} {step.date}: {at_home.quote(step.note)}" for pid, step in shown.items()}
+    gate.facts["given_up_dates"] = told
     if shown:
-        some = "; ".join(f"{facts.show(pid)}, {step.event} {step.date}: \"{step.note}\"" for pid, step in list(shown.items())[:3])
+        some = "; ".join(f"{facts.show(pid)}, {text}" for pid, text in list(told.items())[:3])
         gate.ask(f"This copy shows {hio.count(len(shown), 'date')} that the notes of the private tree give up. For example {some} "
                  "Correct the date in the private tree first, or put it on hold, and make the copy again."
                  + (" The same command with --json lists them all." if len(shown) > 3 else ""))

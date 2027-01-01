@@ -87,7 +87,7 @@
       "id": "search-every-spelling",
       "title": "Search every spelling of the name",
       "rule": "Before a search, write down how the clerks of those years wrote each name: D.o for Diogo, Jam for João, Enes for Anes, -r.a for -eira. Search them all, and list in your note the ones you tried.",
-      "why": "We compared 7,134 weddings from our lists with 293 couples and thought we were done. With about 200 more spellings the same lists gave 110 more weddings in their families, three of them new to us. Our program had dropped D.o 364 times, because it took it for the little word do.",
+      "why": "We compared 7,134 weddings from our lists with 293 couples and thought we were done. With about 200 more spellings the same lists gave 110 more weddings in their families, three of them new to us. Another program of ours had dropped D.o 364 times, because it took it for the little word do.",
       "guard": "The note names the spellings. The table of short forms in docs/HANDWRITING_STEP_BY_STEP.md is a start. archivist acts match knows more than 400 of them.",
       "steps": [
         "search"
@@ -443,7 +443,7 @@
         "link"
       ],
       "severity": "high",
-      "command": "archivist tree-check FILE --only generation-gap"
+      "command": "archivist tree-check FILE --only generation-gap,undated-between"
     },
     {
       "id": "surnames-change",
@@ -557,9 +557,9 @@
     {
       "id": "living-until-shown-dead",
       "title": "No recorded death means living",
-      "rule": "Treat as living everybody without a recorded death who was born less than 110 years ago, and everybody without any date, unless an old wedding or child shows otherwise. Search titles, notes, file names and captions for private text too.",
+      "rule": "Treat as living everybody without a recorded death who was born less than 110 years ago, and everybody without any date, unless old relatives show otherwise. If dates contradict each other, the latest counts. Read titles and notes, too.",
       "why": "A check that looked only at recent birth years let through people without any date. In another, one wrong link to a man who died in 1740 was enough to count somebody born in 1990 as dead. Two old profiles went online with the titles of unrelated private papers.",
-      "guard": "The check before publishing lists the record number of every person who may be living. \"Dead: yes\" without a date or source is not enough for somebody born less than 110 years ago.",
+      "guard": "The check before publishing lists the record number of every person who may be living. \"Dead: yes\" without a date or source is not enough for somebody born less than 110 years ago. With --made-from it also looks for their names in every note and title.",
       "steps": [
         "publish"
       ],

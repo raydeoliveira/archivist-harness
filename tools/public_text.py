@@ -122,15 +122,15 @@ class PrivatePatterns:
         self.allowed = [_compiled(p) for p in allowed]
 
     def allows(self, text: str) -> bool:
-        forms = {text, _as_read(text)}
+        forms = {text, as_read(text)}
         return any(p.search(form) for p in self.allowed for form in forms)
 
     def hits(self, text: str) -> list[int]:
-        forms = {text, _as_read(text)}
+        forms = {text, as_read(text)}
         return [number for number, p in enumerate(self.forbidden, 1) if any(p.search(form) for form in forms)]
 
 
-def _as_read(text: str) -> str:
+def as_read(text: str) -> str:
     """The text as a reader sees it. A name can stand on two lines, as `Graça /Cotovia/`, between HTML tags, or with ç as two characters."""
     text = re.sub(r"<[^<>]*>|(?<!\w)/|/(?!\w)", " ", html.unescape(html.unescape(text)))
     return " ".join(unicodedata.normalize("NFC", text).split())

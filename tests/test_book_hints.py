@@ -60,6 +60,13 @@ class ActsBeforeSearchTests(HintCase):
             self.assertIn("it is no proof: open the page", text)
             self.assertIn("--register CNT14/3/7 --page m0012 --image FILE", text)
 
+    def test_a_short_form_with_two_meanings_is_found_under_both(self) -> None:
+        self.list_of(line(person="Zita", father="D.o Melro", mother="L.ca Papoila"))
+        for person in ("Diogo Melro", "Domingos Melro", "Lourença Papoila", "Luzia Papoila"):
+            self.assertIn("In the list of acts: picture 12, left, act 1: baptism of Zita (parents: D.o Melro and L.ca Papoila)", self.search(person), person)
+        for person in ("Duarte Melro", "Luísa Papoila", "Domingos Cotovia"):
+            self.assertNotIn("In the list of acts", self.search(person), person)
+
     def test_another_surname_is_somebody_else(self) -> None:
         self.list_of(line())
         text = self.search("Zita Ventoinha")

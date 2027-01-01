@@ -27,6 +27,7 @@ In two weeks of corrections, nothing in our tree went wrong more often than peop
 | `one-day-two-lives` | One name and one day of death, but the births are years apart. | 14 of 14 |
 | `copies-differ` | One person on two cards, and a date differs only in the day, the month or the year. Somebody corrected one card and forgot the other. | 20 of 20 |
 | `one-wedding-two-partners` | One wedding day stands at two couples. | 23 of 25 |
+| `undated-between` | Two dates in a family contradict each other, and no other test sees it, because a birth date is missing. | 19 of 19 |
 | `name-and-sex` | A first name of the other sex: one wrong click, or husband and wife changed places. | 16 of 18, two still open |
 | `number-and-name` | A note calls a record by a name that isn't its name. | 11 of 11 |
 | `birth-from-baptism` | The day of the baptism was entered as the day of birth. | 8 of 10 |
@@ -44,6 +45,14 @@ Often somebody had already found the mistake and written it down, and only the d
 - `note-parents`: the text names other parents than the tree. 111 of 158 were corrected later.
 - `note-spouse`: the text names another husband or wife. 13 of 35 were corrected later.
 
+## Mistakes behind a missing date
+
+A woman was born in 1847. Her son has no date in the tree, and his son was born in 1868. One of these dates or links is wrong. No test noticed it, because each one compared two people who both have a date.
+
+`undated-between` goes on from relative to relative, up to six steps, and asks when each of them can have been born. It goes by the widest ages: a mother is 13 to 52 years old at a birth, a father 14 to 80, and nobody lives longer than 105 years. In our tree it found 19 contradictions, and no other strong test had seen 14 of them. In one, a man who "died in 1994" had a son born in 1703. The man had no birth date, so nothing had looked wrong.
+
+The finding names everybody on the way, but it can't say which date or link is wrong. Look for the baptism or the wedding of the person without a date. Then you see which link breaks. `archivist before link` uses the same test before you add a parent, a husband or a wife.
+
 ## Birthdays that are baptism days
 
 Somebody had only the baptism, and typed its day into the field for the birth as well. It is the most common wrong date that we know. On one website 29 of 44 wrong birthdays came from it.
@@ -58,11 +67,13 @@ Open the act:
 
 Of the first 38 that we corrected, one act gave an earlier day of birth. For the other 37 we know only the baptism.
 
+A convert or a slave could be baptized as a grown-up. Then the baptism says nothing about the year of birth. The tests know this only when an age or a note says so, for example "baptized as an adult". The report names these people, so you can see whether it understood the note. `late-baptism` asks about the others, also when a birth "before 1700" stands beside a baptism of 1730.
+
 ## Limits that are out of date
 
 "Born before 1700" is right and still poor if the same woman married in 1673: then she was born before 1662. Most limits are worked out once, from the first record that somebody finds. Then a wedding or an older child comes into the tree, and nobody works the limit out again. `loose-limit` finds these and says what to write. It goes by the widest ages: a bride was at least 12 years old, a groom 14, a mother 13 and a father 14 at a birth. For "died after" it takes the last day on which the person was alive. A mother was alive when her child was born. A father may have died up to nine months before.
 
-- **First ask whether the record is really theirs.** One wrong child can move a limit by a hundred years. If two dates don't fit into one life, the test says so and gives no advice.
+- **First ask whether the record is really theirs.** One wrong child can move a limit by a hundred years. So the test first writes each new limit into a copy of the tree and runs the other tests on it. If one of them then finds a contradiction, you get a question and no advice.
 - **Begin with the youngest people,** and run the test again afterward. A closer limit for the daughter gives a closer one for her mother.
 - **It doesn't list everything.** Less than two years is left out. So is every limit that rests on a date of somebody who may be living, because the closer limit would give that date away.
 
@@ -78,9 +89,16 @@ We tried to find such facts with a program. 7,526 reports of ours are plain text
 archivist not-entered report.md --gedcom your-tree.ged
 ```
 
-It names what is missing, what differs, what waits and why, what a report rejects although the tree still has it, and what two reports disagree about. Parents, husbands and wives count as facts too. First come the facts that don't fit the life in the tree, such as a death before the baptism. That can be an older child of the same name. For a new person it asks for a parent, a husband or a wife, because a name and a date alone don't say where somebody belongs. If the reports stand in `stage_a`, the folder for findings in your vault, you can leave out their names.
+It names what is missing, what differs, what waits and why, what a report rejects although the tree still has it, and what two reports disagree about. Parents, husbands and wives count as facts too. First come the facts that don't fit the life in the tree, such as a death before the baptism. That can be an older child of the same name. For a new person it asks for a parent, a husband or a wife, because a name and a date alone don't say where somebody belongs. If the reports stand in `stage_a`, the folder for findings in your vault, you can leave out their names. A line about somebody who may be living is hidden in the answer. That can also be a child, a husband or a godfather whom the tree doesn't have.
 
 Two other checks use the same tables. `archivist before search` shows the lines about the person whom you want to look for: the answer may be there already. `archivist before publish` asks about the facts that still wait before a new edition goes out. A public copy has record numbers of its own, so name your own tree with `--made-from`.
+
+## What the list hides
+
+Findings get copied into reports and chats. So the list shows people who may be living by their record number only, and none of their dates. It says "date hidden", and "too many years" in place of a number.
+
+- **Who may be living?** Everybody without a recorded death who was born less than 110 years ago, and everybody without any date, unless old relatives show otherwise. But a recent date counts more than an old relative: a wrong link to a mother born in 1700 doesn't make a woman dead who married in 1970.
+- **Two people with one birthday.** If one twin died and the other may be living, the day of the one gives away the day of the other. Such a finding says only "Compare @A@ and @B@". It has a name of its own, so a single test that you run with `--only` leaves it out. Ask for it with `--only compare-with-living`.
 
 ## Strange, and still true
 
