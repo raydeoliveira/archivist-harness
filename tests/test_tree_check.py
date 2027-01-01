@@ -400,7 +400,7 @@ class OpenDateTests(unittest.TestCase):
                 self.assertIn("@A@", one(report, "maybe-living")["records"])
                 self.assertNotIn("1990", json.dumps(report))
                 # a mother of 1820 could have had a child until 1900, by the years alone
-                report = check(person("W", "Rosa /Papoila/", "F", "BIRT 1820"), person("A", "Tecla /Ventoinha/", "F", *dates), family("F", "", "W", "A"))
+                report = check(person("W", "Rosa /Papoila/", "F", "BIRT 1820", "DEAT 1890"), person("A", "Tecla /Ventoinha/", "F", *dates), family("F", "", "W", "A"))
                 self.assertIn("@A@", one(report, "maybe-living")["records"])
 
     def test_an_end_before_the_beginning_proves_nothing(self) -> None:
@@ -813,7 +813,7 @@ class FamilyRuleTests(unittest.TestCase):
         self.assertEqual((finding["level"], finding["records"]), ("error", ["@H@"]))
         self.assertIn("marriage 17 FEB 1877", finding["message"])
         bride = person("W", "Lia /Papoila/", "F", "BIRT 1940")
-        hidden = one(check(person("H", "Tomé /Ventoinha/", "M", "BIRT 1850"), bride, family("F", "H", "W", wedding="17 FEB 1960")), "lifespan")["message"]
+        hidden = one(check(person("H", "Tomé /Ventoinha/", "M", "BIRT 1850", "CENS 1870"), bride, family("F", "H", "W", wedding="17 FEB 1960")), "lifespan")["message"]
         self.assertEqual(hidden, "@H@ Tomé Ventoinha would have lived too many years: born 1850, marriage (date hidden).")
         self.assertIn("lifespan", found(check(person("A", "Ivo /Melro/", "M", "BIRT 1764", "CENS 1801", "CENS 1890"))))
         self.assertNotIn("lifespan", found(check(person("A", "Ivo /Melro/", "M", "BIRT 1764", "CENS 1801"))))
@@ -870,8 +870,8 @@ class UndatedBetweenTests(unittest.TestCase):
         """Nobody lives longer than 105 years, a bride is at least 12 years old and a groom 14."""
         self.assertIn(
             "(died 13 JAN 1994), father of @P1@ Gil Melro (born 12 JAN 1903). By the first date the last one was born in 1903 at the earliest.",
-            self.line(("DEAT 13 JAN 1994",), ("BIRT 12 JAN 1903",), sexes="MM"))
-        self.assertEqual(self.line(("DEAT 13 JAN 1994",), ("BIRT 13 JAN 1903",), sexes="MM"), "")
+            self.line(("DEAT 13 JAN 1994",), ("BIRT 12 JAN 1903", "DEAT 1960"), sexes="MM"))
+        self.assertEqual(self.line(("DEAT 13 JAN 1994",), ("BIRT 13 JAN 1903", "DEAT 1960"), sexes="MM"), "")
         for sex, wrong, right in (("F", "17 AUG 1769", "18 AUG 1769"), ("M", "17 AUG 1771", "18 AUG 1771")):
             parent = ("BIRT 18 AUG 1743",)
             self.assertIn(
@@ -885,8 +885,8 @@ class UndatedBetweenTests(unittest.TestCase):
     def test_a_life_that_goes_on_too_long_shows_the_latest_birth(self) -> None:
         """Born after 1600 and dead in 1994 is no contradiction by itself. With a child of 1703 it is."""
         parent = ("BIRT AFT 1600", "DEAT 1994")
-        self.assertIn("(died 1994), father of @P1@ Gil Melro (born 1703)", self.line(parent, ("BIRT 1703",), sexes="MM"))
-        self.assertIn("(residence 1901), mother of @P1@ Gil Melro (born 1703)", self.line(("RESI 1901",), ("BIRT 1703",)))
+        self.assertIn("(died 1994), father of @P1@ Gil Melro (born 1703)", self.line(parent, ("BIRT 1703", "DEAT 1760"), sexes="MM"))
+        self.assertIn("(residence 1901), mother of @P1@ Gil Melro (born 1703)", self.line(("RESI 1901",), ("BIRT 1703", "DEAT 1760")))
 
     def test_what_other_tests_compare_is_not_told_twice(self) -> None:
         for name, records in (
@@ -907,10 +907,10 @@ class UndatedBetweenTests(unittest.TestCase):
             self.assertEqual(self.line((life,), (), young), "", life)
         self.assertEqual(self.line(old, (), ("BIRT ABT 1850",)), "")
         self.assertEqual(self.line(("+1 BIRT", "+2 _DISPUTED_DATE 1847"), (), young), "")
-        self.assertEqual(self.line(("DEAT 1700", "BURI 1990"), (), ("BIRT 1715",)), "")  # the grave was moved
+        self.assertEqual(self.line(("DEAT 1700", "BURI 1990"), (), ("BIRT 1715", "DEAT 1760")), "")  # the grave was moved
         self.assertEqual(self.line(("DEAT 1700", "BURI 1790"), ("BIRT 1695",)), "")
         self.assertIn("(buried 1790), mother of @P1@ Gil Melro (born 1695)", self.line(("BURI 1790",), ("BIRT 1695",)))
-        self.assertIn("(buried 1990)", self.line(("BURI 1990",), (), ("BIRT 1715",)))
+        self.assertIn("(buried 1990)", self.line(("BURI 1990",), (), ("BIRT 1715", "DEAT 1760")))
 
     def test_a_life_with_contradictions_of_its_own_is_left_to_the_other_tests(self) -> None:
         for life in (("BIRT 1600", "DEAT 1847"), ("BIRT 1847", "DEAT 1800")):
@@ -932,7 +932,7 @@ class UndatedBetweenTests(unittest.TestCase):
     def test_one_wrong_link_is_told_once(self) -> None:
         """One man who died in 1994 has children from 1703 on."""
         def father_of(number: int) -> str:
-            children = [person(f"C{n}", "Ana /Melro/", "F", f"BIRT {1703 + 2 * n}") for n in range(number)]
+            children = [person(f"C{n}", "Ana /Melro/", "F", f"BIRT {1703 + 2 * n}", "DEAT 1760") for n in range(number)]
             return self.told(person("P", "Gil /Melro/", "M", "DEAT 1994"), *children, family("F", "P", "", *(f"C{n}" for n in range(number))))
         self.assertTrue(father_of(1).endswith("One date or one link is wrong."))
         self.assertTrue(father_of(2).endswith("The same happens with 1 other relative: @C1@ Ana Melro."))
@@ -952,7 +952,7 @@ class UndatedBetweenTests(unittest.TestCase):
     def test_dates_of_people_who_may_be_living_are_not_used(self) -> None:
         """The middle one was at home in 1990. Neither the date nor what follows from it may show."""
         for hidden in ("RESI 1990", "RESI 3 MAY 2001", "BIRT 1950"):
-            message = self.line(("BIRT 1847",), (hidden,), ("BIRT 1850",))
+            message = self.line(("BIRT 1847", "DEAT 1910"), (hidden,), ("BIRT 1850", "DEAT 1910"))
             self.assertIn("@P0@ Rosa Papoila (born 1847), mother of @P1@ (possibly living), father of @P2@ Zita Melro (born 1850). By the first date the last one was born in 1874 at the earliest.", message)
         self.assertEqual(self.line(("BIRT 1990",), (), ("BIRT 1950",)), "")
         self.assertEqual(self.line(("BIRT 1940", "DEAT 2001"), (), sexes="MF", wedding="1951", partner=""), "")  # her husband may be living
@@ -1996,15 +1996,15 @@ class PrivacyTests(unittest.TestCase):
         def listed(*lines: str) -> dict[str, str]:
             return {f["records"][0]: f["message"] for f in check(*lines)["findings"] if f["test"] == "maybe-living"}
 
-        mother, woman, man = person("W", "Rosa /Papoila/", "F", "BIRT 1700"), person("A", "Lia /Melro/", "F"), person("M", "Ivo /Cotovia/", "M")
+        mother, woman, man = person("W", "Rosa /Papoila/", "F", "BIRT 1700", "DEAT 1760"), person("A", "Lia /Melro/", "F"), person("M", "Ivo /Cotovia/", "M")
         wrong = family("F", "", "W", "A")
         self.assertEqual(listed(mother, woman, man, wrong, family("G", "M", "A", wedding="4 MAY 1970")).keys(), {"@A@", "@M@"})
         for alive in ("RESI 9 AUG 1990", "CENS 1950", "CONF 3 JUN 1960", "DEAT AFT 1990"):
             self.assertIn("by an own date alive less than 110 years ago", listed(mother, person("A", "Lia /Melro/", "F", alive), wrong)["@A@"], alive)
-        self.assertEqual(listed(person("A", "Lia /Melro/", "F", "RESI 9 AUG 1990"), person("M", "Ivo /Cotovia/", "M", "BIRT 1700"), family("G", "M", "A")).keys(), {"@A@"})
+        self.assertEqual(listed(person("A", "Lia /Melro/", "F", "RESI 9 AUG 1990"), person("M", "Ivo /Cotovia/", "M", "BIRT 1700", "DEAT 1760"), family("G", "M", "A")).keys(), {"@A@"})
         # the child of that couple has no date. The link may stand on the family record alone, or on the people too
         for link in ((), ("+1 FAMS @G@",)):
-            couple = person("A", "Lia /Melro/", "F", "RESI 9 AUG 1990", *link), person("M", "Ivo /Cotovia/", "M", "BIRT 1700", *link)
+            couple = person("A", "Lia /Melro/", "F", "RESI 9 AUG 1990", *link), person("M", "Ivo /Cotovia/", "M", "BIRT 1700", "DEAT 1760", *link)
             self.assertEqual(listed(*couple, person("C", "Gil /Cotovia/", "M"), family("G", "M", "A", "C")).keys(), {"@A@", "@C@"})
         # a typing error in her own birth
         self.assertIn("a date of the last 110 years that doesn't fit the birth", listed(person("A", "Lia /Melro/", "F", "BIRT 17 SEP 1859", "RESI 9 AUG 1990"))["@A@"])

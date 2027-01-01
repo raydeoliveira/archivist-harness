@@ -192,7 +192,7 @@ def _privacy_hits(raw: bytes, text: str, living_cutoff_year: int | None, pattern
     if living_cutoff_year:
         first_day = gm.day_number(living_cutoff_year, 1, 1)
         living |= {
-            pid for pid, latest in tr.latest_births(facts).items()
+            pid for pid, latest in facts.births.latest.items()
             if first_day <= latest < gm.OPEN_HIGH and not tr.shown_dead(facts.tree.people[pid])
         }
     if living:

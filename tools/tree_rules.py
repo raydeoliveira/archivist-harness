@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field, replace
 from functools import cached_property
-from itertools import combinations
+from itertools import combinations, permutations
 from pathlib import Path
 import re
 import sys
@@ -184,6 +184,11 @@ def _years(days: int) -> float:
     return days / gm.YEAR
 
 
+def _after(day: int, years: int) -> int:
+    """So many years later, or earlier with a minus. To the day it does not matter here, and with open dates it works as well."""
+    return day + int(years * gm.YEAR)
+
+
 def _level(sure: bool) -> str:
     return "error" if sure else "review"
 
@@ -226,13 +231,18 @@ class Facts:
         return possibly_living(self)
 
     @cached_property
-    def latest_births(self) -> dict[str, int]:
-        """The latest day on which each person can have been born."""
+    def first_living_day(self) -> int:
+        """Whoever was born before this day is dead by now."""
+        return _after(self.today, -LIVING_YEARS)
+
+    @cached_property
+    def births(self) -> _Births:
+        """The latest day on which each person can have been born, and what was not believed for that."""
         return latest_births(self)
 
     def unknown_may_be_living(self, pid: str, role: str) -> bool:
         """Can somebody whom this tree does not have, a relative of this person, have been born less than 110 years ago? `role`: a key of YEARS_LATER."""
-        return self.latest_births[pid] + YEARS_LATER[role] * gm.YEAR > self.today - LIVING_YEARS * gm.YEAR
+        return _after(self.births.latest[pid], YEARS_LATER[role]) > self.first_living_day
 
     @cached_property
     def _by_first_name(self) -> tuple[dict[str, list[tuple[str, frozenset[str]]]], dict[str, list[tuple[str, frozenset[str]]]]]:
@@ -520,7 +530,8 @@ def _order_clashes(facts: Facts, person: gm.Person) -> Iterator[_Clash]:
     if death and burial and _before(burial, death):
         yield _Clash("burial", burial, "before the death", death)
     elif death and burial and death.ymd and burial.ymd and burial.low - death.high > 60:
-        yield _Clash("burial", burial, f"{burial.low - death.high} days after the death", death, sure=False)
+        days = facts.distance([person.id], f"{burial.low - death.high} days", "long")
+        yield _Clash("burial", burial, f"{days} after the death", death, sure=False)
     start = ("baptism", baptism) if by_baptism else ("birth", birth)
     end = ("death", death) if death and (death.high < gm.OPEN_HIGH or not burial) else ("burial", burial)
     if start[1] and end[1] and _before(end[1], start[1]):
@@ -2158,30 +2169,82 @@ def unconnected(facts: Facts) -> Iterator[Finding]:
 
 @dataclass(frozen=True, slots=True)
 class _OwnDates:
-    """What the own dates of a person say about the birth: not before `low`, not after `high`. `seen`: the last day with a sign of life."""
+    """What the own dates of a person say about the birth: not before `low`, seldom before `usual`, not after `high`.
+
+    `seen`: the last day with a sign of life. `end`: the last possible day of the death. `end_doubted`: another own date, or a child, contradicts it.
+    """
 
     low: int
+    usual: int
     high: int
     seen: int
+    end: int
+    end_doubted: bool
+
+
+_END = frozenset({"DEAT", "BURI", "CREM", "PROB"})
+# Years. Above the first number a birth date with a wrong century is likelier than such an age at home or at a wedding. The others are seldom reached.
+_GREAT_AGE, _USUAL_AGE, _USUAL_AGE_AT_WEDDING = 99, 90, 60
+
+
+def _last_day(value: gm.DateValue) -> int:
+    """The day from which a date shows somebody alive. "To 1995" and "before 1975" have no beginning, so there it is their end."""
+    return value.low if value.low > gm.OPEN_LOW else value.high
+
+
+def _stated(value: gm.DateValue) -> int:
+    """The day against which a contradiction is measured. "About 1902" reaches to 1912, but what it says is 1902."""
+    return (value.low + value.high) // 2 if value.approx and value.low > gm.OPEN_LOW else value.high
 
 
 def _own_dates(facts: Facts, person: gm.Person) -> _OwnDates:
     """From the birth, and from every date that shows the person alive. When they contradict each other, the later ones count.
 
     Born in 1859 and at home in 1990: one of the two is a slip, and whoever takes the first for right may publish somebody who is living.
+    A line that no test knows, such as FACT, can show that somebody is living, but not that somebody is dead.
     """
-    birth, baptism, year = person.date("BIRT"), person.date("BAPM", "CHR"), int(gm.YEAR)
-    weddings = [d for f in facts.marriages[person.id] if (d := f.date("MARR")) and d.known]
-    ended = ("DEAT",) if person.date("DEAT") else ("BURI", "CREM")
-    alive = [e.date.low for e in person.events if e.tag in (*_LIFE_EVENTS, *ended) and e.date and e.date.known] + [d.low for d in weddings]
-    seen = max(alive, default=gm.OPEN_LOW)
-    low = seen - int(LIVING_YEARS * gm.YEAR) if seen > gm.OPEN_LOW else seen
+    families, recent = facts.marriages[person.id], facts.first_living_day
+    events = [(e.tag, e.date) for e in person.events if e.date and e.date.known]
+    signs = [(tag, value) for tag, value in events if tag not in _END]
+    signs += [("other", value) for value in person.other_dates if _last_day(value) >= recent]
+    signs += [(e.tag if e.tag == "MARR" else "couple", e.date) for family in families for e in family.events if e.date and e.date.known]
+    signs += [("couple", value) for family in families for value in family.other_dates if _last_day(value) >= recent]
+    birth, baptism = person.date("BIRT"), person.date("BAPM", "CHR")
+    born = birth or baptism
+    end = min((value.high for tag, value in events if tag in _END and tag != "PROB"), default=gm.OPEN_HIGH)
+    agree = born is not None and born.low <= end and born.high < recent  # a birth and a death long ago: two facts, which no single slip explains
+    doubted = end < gm.OPEN_HIGH and not agree and (born is not None and end < born.low or _alive_after(facts, person, signs, end))
+    if not doubted:  # what comes after the death is a memorial, a prize or a slip
+        signs = [(tag, value) for tag, value in signs if end == gm.OPEN_HIGH or _last_day(value) <= _after(end, 1)]
+    died = [] if doubted else [(tag, value) for tag, value in events if tag in _END]
+    alive = max((_last_day(value) for _, value in signs), default=gm.OPEN_LOW)
+    married = max((_last_day(value) for tag, value in signs if tag == "MARR"), default=gm.OPEN_LOW)
+    seen = max([alive, *(value.low for tag, value in died if tag == "DEAT" or tag != "PROB" and not person.date("DEAT"))])
+    low = gm.OPEN_LOW if seen == gm.OPEN_LOW else _after(seen, -(_GREAT_AGE if alive == seen >= recent else LIVING_YEARS))
     if birth and birth.low > gm.OPEN_LOW:
         low = max(low, birth.low)
     elif baptism and not (birth and birth.high < baptism.low):
         low = max(low, baptism.low)
-    ends = [e.date.high for e in person.events if e.date and e.date.known] + [d.high - 12 * year for d in weddings]
-    return _OwnDates(low, min((day for day in ends if day >= low), default=gm.OPEN_HIGH), seen)
+    ends = [(value, GROWN_UP if tag in ("MARR", "couple") else 0) for tag, value in (*signs, *died) if value.high < gm.OPEN_HIGH]
+    high = min((_after(value.high, -years) for value, years in ends if _after(_stated(value), -years) >= low), default=gm.OPEN_HIGH)
+    usual = max(_after(seen, -_USUAL_AGE), _after(married, -_USUAL_AGE_AT_WEDDING))
+    return _OwnDates(low, max(low, min(usual, high)), high, seen, end, doubted)
+
+
+def _alive_after(facts: Facts, person: gm.Person, signs: list[tuple[str, gm.DateValue]], end: int) -> bool:
+    """Does something of the last 110 years show the person alive well after the death? Then a date is wrong, or two people of one name are mixed.
+
+    A wedding or a child a year after it, a home ten years after it. Other things can come long after a death, such as a memorial: for them 90 years.
+    """
+    def later(years: int) -> int:
+        return max(_after(end, years), facts.first_living_day)
+
+    after = {"MARR": 1, "couple": 1} | dict.fromkeys(_LIFE_EVENTS, 10)
+    if any(_last_day(value) > later(after.get(tag, _USUAL_AGE)) for tag, value in signs):
+        return True
+    people = facts.tree.people
+    births = [value.low for family in facts.marriages[person.id] for cid in family.children if cid in people and (value := people[cid].date("BIRT"))]
+    return any(day > later(1) for day in births)
 
 
 _DONE = {"BIRT": "born", "BAPM": "baptized", "CHR": "baptized", "DEAT": "died", "BURI": "buried", "CREM": "buried", "MARR": "married"}
@@ -2293,58 +2356,134 @@ def _sharing_people(clashes: list[_Clashing]) -> list[list[_Clashing]]:
 _YOUNGEST, _OLDEST, _PARTNERS = 12, 80, 50
 # At most so many years after a person a relative of this kind can have been born.
 YEARS_LATER = {"father": -_YOUNGEST, "mother": -_YOUNGEST, "husband or wife": _PARTNERS, "child": _OLDEST}
+# From the birth of a person to the birth of a relative: almost never fewer years, seldom fewer, seldom more, and never more. Where an old and
+# a recent date do not fit together by the numbers in the middle, one date or one link is probably wrong. The first one is for two dates side by side.
+_YEARS_TO_CHILD = {"mother": (13, 16, 46, _OLDEST), "father": (14, 16, 54, _OLDEST)}
+_YEARS_TO_PARENT = {"mother": (-52, -46, -16, -_YOUNGEST), "father": (-70, -54, -16, -_YOUNGEST)}
+_YEARS_TO_PARTNER = (-40, -24, 24, _PARTNERS)
+_Years = tuple[int, int, int, int]
 
 
-def _births_of_relatives(tree: gm.Tree, without: Collection[str]) -> Iterator[tuple[str, str, int, int]]:
-    """(a, b, least, most): b was born at least `least` and at most `most` days after a."""
-    year = int(gm.YEAR)
+@dataclass(frozen=True, slots=True)
+class _Births:
+    """`latest`: the latest day on which each person can have been born. `not_believed`: people for whom something far older was not believed, their own
+    date or what a relative shows, because something recent contradicts it. `deaths_not_believed`: those of them where that is the death."""
+
+    latest: dict[str, int]
+    not_believed: set[str]
+    deaths_not_believed: set[str]
+
+
+def _links(tree: gm.Tree) -> dict[str, list[tuple[str, _Years]]]:
+    """Person -> (relative, years): what the birth of the person says about the birth of a parent, a child, a husband or a wife.
+
+    Each family gets one parent more, whom nobody knows and who stands under the number of the family. So brothers and sisters show something
+    about each other when the tree does not name their parents.
+    """
+    links: dict[str, list[tuple[str, _Years]]] = defaultdict(list)
     for family in tree.families.values():
-        parents = [pid for pid in family.spouses if pid in tree.people] if family.id not in without else []
-        for pid in parents:
-            yield from ((pid, cid, _YOUNGEST * year, _OLDEST * year) for cid in family.children if cid in tree.people)
-        yield from ((a, b, -_PARTNERS * year, _PARTNERS * year) for a, b in combinations(parents, 2) if a != b)
+        parents = dict(tree.parents_in(family))
+        for pid, role in (*parents.items(), (family.id, "father")):
+            for cid in family.children:
+                if cid in tree.people:
+                    links[pid].append((cid, _YEARS_TO_CHILD[role]))
+                    links[cid].append((pid, _YEARS_TO_PARENT[role]))
+        for a, b in permutations(parents, 2):
+            links[a].append((b, _YEARS_TO_PARTNER))
+    return links
 
 
-def _spread(days: dict[str, int], links: dict[str, list[tuple[str, int]]], unknown: int, takes: Callable[[str, int], bool]) -> None:
-    """Carries the days from relative to relative. `takes(pid, day)` says whether this person gets that day in place of the present one."""
+def _spread(days: dict[str, int], links: dict[str, list[tuple[str, _Years]]], unknown: int, offer: Callable[[str, int, _Years], int | None]) -> None:
+    """Carries the days from relative to relative. `offer(pid, day, years)`: what this person gets from a relative with that day, or None."""
     queue = deque(pid for pid, day in days.items() if day != unknown)
     rounds: Counter = Counter()
     while queue:
         pid = queue.popleft()
-        for other, shift in links[pid]:
-            if rounds[other] < 40 and takes(other, days[pid] + shift):  # a loop in the tree must not run for ever
-                days[other] = days[pid] + shift
+        for other, years in links[pid]:
+            if rounds[other] < 40 and (day := offer(other, days[pid], years)) is not None:  # a loop in the tree must not run for ever
+                days[other] = day
                 rounds[other] += 1
                 queue.append(other)
 
 
-def latest_births(facts: Facts, without: Collection[str] = ()) -> dict[str, int]:
-    """The latest day on which each person can have been born, from own dates and from relatives. An own date counts more than a relative.
+def latest_births(facts: Facts) -> _Births:
+    """The latest day on which each person can have been born, from own dates and from relatives.
 
-    `without`: families whose links are not to be trusted.
+    One wrong link to a man who died in 1740 must not make somebody dead who married in 1970, nor a brother of that person without any date.
+    So the first round asks how early each person can have been born by the recent dates around, and what is far older than that is not believed.
+    Recent are the dates of people who may be living, and of those whose children may be, although they had them young.
+    """
+    own, cutoff, links = facts.own_dates, facts.first_living_day, _links(facts.tree)
+    unknown, recent = facts.tree.families.keys(), _after(cutoff, -_YEARS_TO_CHILD["father"][1])
+    doubted: set[str] = set()
+    while True:  # an own date that is not believed no longer stands in the way of what the relatives show. So it may take more than one round
+        earliest = {pid: dates.usual if dates.high >= recent and pid not in doubted else gm.OPEN_LOW for pid, dates in own.items()} | dict.fromkeys(unknown, gm.OPEN_LOW)
+
+        def raised(pid: str, day: int, years: _Years) -> int | None:
+            return new if earliest[pid] < (new := _after(day, years[1])) and (pid in doubted or pid not in own or new <= own[pid].high) else None
+
+        _spread(earliest, links, gm.OPEN_LOW, raised)
+        by_others: dict[str, int] = defaultdict(lambda: gm.OPEN_LOW)
+        for pid, day in earliest.items():
+            for other, years in links[pid] if day > gm.OPEN_LOW else ():
+                by_others[other] = max(by_others[other], _after(day, years[0]))
+        alone = _unsupported(facts, by_others, links)
+        before = len(doubted)
+        doubted |= {pid for pid in alone if own[pid].high < min(cutoff, by_others[pid])}
+        if len(doubted) == before:
+            break
+    deaths = {pid for pid in alone if own[pid].end_doubted or own[pid].end < by_others[pid]}
+    latest = {pid: gm.OPEN_HIGH if pid in doubted else dates.high for pid, dates in own.items()} | dict.fromkeys(unknown, gm.OPEN_HIGH)
+    not_believed = doubted | deaths
+
+    def lowered(pid: str, day: int, years: _Years) -> int | None:
+        if (new := _after(day, years[3])) >= latest[pid]:
+            return None
+        if _after(day, years[2]) < (by_others if pid in doubted else earliest)[pid]:
+            not_believed.update([pid] if new < cutoff else [])
+            return None
+        return new
+
+    _spread(latest, links, gm.OPEN_HIGH, lowered)
+    return _Births({pid: latest[pid] for pid in own}, not_believed, deaths)
+
+
+def _unsupported(facts: Facts, by_others: dict[str, int], links: dict[str, list[tuple[str, _Years]]]) -> set[str]:
+    """People with one old date of their own that somebody near contradicts, or another own date, and with nothing else that is as old.
+
+    A mother "born in 1850" with a child of 1975: if her date is the wrong one, she may be living. But a mother with a husband of 1845 got a wrong child.
     """
     own = facts.own_dates
-    latest = {pid: dates.high for pid, dates in own.items()}
-    links: dict[str, list[tuple[str, int]]] = defaultdict(list)
-    for a, b, least, most in _births_of_relatives(facts.tree, without):
-        links[a].append((b, most))
-        links[b].append((a, -least))
-    _spread(latest, links, gm.OPEN_HIGH, lambda pid, day: own[pid].low <= day < latest[pid])
-    return latest
+    found = {pid for pid, dates in own.items() if min(dates.high, dates.end) < by_others[pid] or dates.end_doubted}
+    found = {pid for pid in found if len(_old_facts(facts, pid, max(by_others[pid], own[pid].usual))) < 2}
+    if not found:
+        return found
+    shown_by: dict[str, list[tuple[str, int]]] = defaultdict(list)  # person -> (relative, years): born at most so many years after that relative
+    for one, near in links.items():
+        for other, years in near:
+            shown_by[other].append((one, years[3]))
+    return {pid for pid in found if not _has_old_relatives(facts, pid, shown_by)}
 
 
-def _contradicted(facts: Facts, latest: dict[str, int], cutoff: int) -> set[str]:
-    """People for whom a recent date, their own or a relative's, stands against one that is far too old for it."""
-    own = facts.own_dates
-    earliest = {pid: dates.low if dates.high >= cutoff else gm.OPEN_LOW for pid, dates in own.items()}
-    older: dict[str, list[tuple[str, int]]] = defaultdict(list)
-    torn = set()
-    for a, b, least, most in _births_of_relatives(facts.tree, ()):
-        older[a].append((b, least))
-        older[b].append((a, -most))
-        torn |= {a for _ in "a" if earliest[a] > latest[b] - least} | {b for _ in "b" if earliest[b] > latest[a] + most}
-    _spread(earliest, older, gm.OPEN_LOW, lambda pid, day: own[pid].high >= gm.OPEN_HIGH and day > earliest[pid])
-    return torn | {pid for pid, day in earliest.items() if day > latest[pid]}
+def _old_facts(facts: Facts, pid: str, day: int) -> set[str]:
+    """Which independent facts of the person were over before that day: the birth, the death, other events, and the families with a wedding?"""
+    kinds = dict.fromkeys(("BIRT", "BAPM", "CHR"), "birth") | dict.fromkeys(_END, "death")
+    old = {kinds.get(e.tag, e.tag) for e in facts.tree.people[pid].events if e.date and e.date.known and e.date.high < day}
+    return old | {family.id for family in facts.marriages[pid] for e in family.events if e.date and e.date.known and e.date.high < day}
+
+
+def _has_old_relatives(facts: Facts, pid: str, shown_by: dict[str, list[tuple[str, int]]]) -> bool:
+    """Do the dates of somebody near show, too, that this person was born more than 110 years ago? The way goes through people without dates."""
+    own, cutoff, seen, row = facts.own_dates, facts.first_living_day, {pid}, [(pid, 0)]
+    weddings = {family.id for family in facts.marriages[pid]}
+    for _ in range(STEPS):
+        row = [(other, years + more) for one, years in row for other, more in shown_by[one] if other not in seen]
+        seen |= {other for other, _ in row}
+        for other, years in row:  # the wedding of two people is one fact, so it does not count twice
+            if other in own and _after(own[other].high, years) < cutoff and not _old_facts(facts, other, cutoff) <= weddings:
+                return True
+        row = [(other, years) for other, years in row if other not in own or own[other].high == gm.OPEN_HIGH]
+    return False
 
 
 def shown_dead(person: gm.Person) -> bool:
@@ -2353,38 +2492,31 @@ def shown_dead(person: gm.Person) -> bool:
 
 
 def possibly_living(facts: Facts) -> dict[str, str]:
-    """Person ID -> why the person may be alive. Without any date at all, assume alive.
-
-    Old relatives show that somebody is dead. But one wrong link to a man who died in 1740 must not do that for a person with
-    a birth date of 1990 or a wedding of 1970, nor for a brother of that person without any date. So a family that holds such
-    a contradiction shows nothing.
-    """
-    cutoff = facts.today - int(LIVING_YEARS * gm.YEAR)
-    people, own = facts.tree.people, facts.own_dates
-    latest = facts.latest_births
-    torn = _contradicted(facts, latest, cutoff)
-    unsure: set[str] = set()
-    if torn:
-        homes = {home for pid in torn for home in (*(family.id for family in facts.marriages[pid]), *(link.family for link in people[pid].famc))}
-        careful = latest_births(facts, homes)
-        unsure = {pid for pid, day in latest.items() if day < cutoff <= careful[pid]}
+    """Person ID -> why the person may be alive. Without any date at all, assume alive."""
+    births, cutoff, own = facts.births, facts.first_living_day, facts.own_dates
+    no_death = "no death with a date, place or source"
+    wrong = f"so one date or one link is wrong. Without that date, this person may have been born less than {LIVING_YEARS} years ago"
     out = {}
-    for pid, day in latest.items():
-        person, birth = people[pid], people[pid].born_or_baptized()
+    for pid, day in births.latest.items():
+        person, birth, doubted = facts.tree.people[pid], facts.tree.people[pid].born_or_baptized(), pid in births.not_believed
         ticked = person.has("DEAT")
-        if shown_dead(person) or day < cutoff and pid not in unsure or ticked and day >= gm.OPEN_HIGH and own[pid].seen < cutoff:
+        if shown_dead(person) and pid not in births.deaths_not_believed or day < cutoff or ticked and day == gm.OPEN_HIGH and own[pid].seen < cutoff and not doubted:
             continue
-        if day < cutoff:
-            out[pid] = f"no death with a date, place or source, and the dates in this family contradict each other: somebody there was alive less than {LIVING_YEARS} years ago, others are far too old for that"
+        if pid in births.deaths_not_believed:
+            out[pid] = f"the death doesn't fit later dates of this person or of the family, {wrong}"
         elif birth and birth.known and birth.high < own[pid].low:
-            out[pid] = f"no death with a date, place or source, and a date of the last {LIVING_YEARS} years that doesn't fit the birth, so one of them is wrong"
-        elif pid in torn:
+            out[pid] = f"{no_death}, and a date of the last {LIVING_YEARS} years that doesn't fit the birth, so one of them is wrong"
+        elif own[pid].high < cutoff:
+            out[pid] = f"{no_death}, and the own date is far too old for the family, {wrong}"
+        elif doubted and max(own[pid].low, own[pid].seen) >= cutoff:
             what = "the own date born" if birth and birth.known and birth.low >= cutoff else "an own date alive"
-            out[pid] = f"by {what} less than {LIVING_YEARS} years ago, and no death with a date, place or source. A relative or another date is far too old for that, so one of them is wrong"
+            out[pid] = f"by {what} less than {LIVING_YEARS} years ago, and {no_death}. A relative or another date is far too old for that, so one of them is wrong"
+        elif doubted:
+            out[pid] = f"{no_death}, and the dates in this family contradict each other. By the later ones, born less than {LIVING_YEARS} years ago"
         elif ticked:
             what = "born" if day < gm.OPEN_HIGH else "alive"
             out[pid] = f"only \"dead: yes\" or \"after\", without a date, place or source of the death, and {what} less than {LIVING_YEARS} years ago"
-        elif day >= gm.OPEN_HIGH:
+        elif day == gm.OPEN_HIGH:
             out[pid] = "no death and no date at all, for this person or any relative"
         elif birth:
             out[pid] = f"no death recorded and born less than {LIVING_YEARS} years ago"

@@ -614,6 +614,11 @@ EVENT_TAGS = frozenset(
     "BIRT CHR BAPM DEAT BURI CREM MARR DIV RESI CENS OCCU EDUC GRAD IMMI EMIG NATU CONF FCOM ORDN RETI "
     "BARM BASM CHRA ENGA MARB MARC MARL MARS ADOP EVEN PROB WILL".split()
 )
+# Lines with a date that shows nobody alive: about the file, work to do, an act for the dead, "it did not happen", or a date that somebody gave up
+_NO_SIGN_OF_LIFE = re.compile(
+    r"CHAN|CREA|OBJE|SOUR|S?NOTE|NAME|NO|ASSO|ALIA|FAM[CS]|HUSB|WIFE|CHIL|REFN|R[FI]N|EXID|UID|BAPL|CONL|WAC|INIL|ENDL|SLG[CPS]"
+    r"|_\w*(?:TODO|TASK|LOG|RESEA|CHECK|VERIF|REVIEW|LINK|URL|WEB|SYNC|EXPORT|IMPORT|SCAN|MEDIA|PHOT|CREA|UPD|CHAN|MODI|EDIT"
+    r"|FUN|INTE|GRAV|TOMB|OBIT|PRIOR|FORMER|DISPUT|DOUBT|REJECT|WRONG|CANDID|VARIANT)\w*")
 
 
 class Node:
@@ -667,6 +672,7 @@ class Person:
     fams: list[str] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    other_dates: list[DateValue] = field(default_factory=list)  # of lines that no test knows, such as FACT, PROP and _MILT. Somebody lived then
     cited: tuple[str, ...] = ()  # as in Event, for the whole record
     fields: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of names, places, causes and other short lines
     associated: bool = False
@@ -706,6 +712,7 @@ class Family:
     events: list[Event] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    other_dates: list[DateValue] = field(default_factory=list)  # as in Person
     cited: tuple[str, ...] = ()
     fields: list[tuple[str, str]] = field(default_factory=list)
 
@@ -880,6 +887,12 @@ def _event(node: Node, owner: str, tree: Tree) -> Event:
                  cited=_cited(node), age=node.first("AGE").strip())
 
 
+def _other_dates(record: Node) -> list[DateValue]:
+    """Readable dates of lines that are no events for the tests, and that show somebody alive all the same."""
+    dates = (parse_date(raw) for kid in record.kids if kid.tag not in EVENT_TAGS and not _NO_SIGN_OF_LIFE.fullmatch(kid.tag) and (raw := kid.first("DATE").strip()))
+    return [value for value in dates if value.known]
+
+
 _TEXT_TAGS = frozenset({"NOTE", "PAGE", "TEXT", "TITL", "ABBR"})
 _LINE_END = re.compile(r"<br\s*/?>|</(?:p|div|li|tr)>", re.IGNORECASE)
 _MARKUP = re.compile(r"</?[a-zA-Z][^<>]{0,200}>")
@@ -949,6 +962,7 @@ def _person(record: Node, tree: Tree) -> Person:
     person.famc = [ParentLink(family := kid.value.strip(), family not in adopted and _is_natural(kid, "PEDI", "STAT")) for kid in families]
     person.famc += [ParentLink(family, False) for family in adopted if all(link.family != family for link in person.famc)]
     person.events = [_event(kid, person.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
+    person.other_dates = _other_dates(record)
     person.texts = _texts(record, tree)
     person.cited = _cited(record)
     person.sources = _source_links(person.cited)
@@ -966,6 +980,7 @@ def _family(record: Node, tree: Tree) -> Family:
         kid.value.strip() for kid in record.get("CHIL") if not _is_natural(kid, "PEDI", "_FREL", "_MREL", "STAT")
     }
     family.events = [_event(kid, family.id, tree) for kid in record.kids if kid.tag in EVENT_TAGS]
+    family.other_dates = _other_dates(record)
     family.texts = _texts(record, tree)
     family.cited = _cited(record)
     family.sources = _source_links(family.cited)
