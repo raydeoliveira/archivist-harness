@@ -2393,17 +2393,21 @@ def _links(tree: gm.Tree) -> dict[str, list[tuple[str, _Years]]]:
     return links
 
 
-def _spread(days: dict[str, int], links: dict[str, list[tuple[str, _Years]]], unknown: int, offer: Callable[[str, int, _Years], int | None]) -> None:
-    """Carries the days from relative to relative. `offer(pid, day, years)`: what this person gets from a relative with that day, or None."""
-    queue = deque(pid for pid, day in days.items() if day != unknown)
-    rounds: Counter = Counter()
+def _spread(days: dict[str, int], start: Iterable[str], links: dict[str, list[tuple[str, _Years]]], offer: Callable[[str, int, _Years], int | None]) -> set[str]:
+    """Carries the days from relative to relative, beginning with the people of `start`. Returns everybody whose day was passed on.
+
+    `offer(pid, day, years)`: what this person gets from a relative with that day, or None.
+    """
+    queue, told, rounds = deque(start), set(), Counter()
     while queue:
         pid = queue.popleft()
+        told.add(pid)
         for other, years in links[pid]:
             if rounds[other] < 40 and (day := offer(other, days[pid], years)) is not None:  # a loop in the tree must not run for ever
                 days[other] = day
                 rounds[other] += 1
                 queue.append(other)
+    return told
 
 
 def latest_births(facts: Facts) -> _Births:
@@ -2417,16 +2421,15 @@ def latest_births(facts: Facts) -> _Births:
     unknown, recent = facts.tree.families.keys(), _after(cutoff, -_YEARS_TO_CHILD["father"][1])
     doubted: set[str] = set()
     while True:  # an own date that is not believed no longer stands in the way of what the relatives show. So it may take more than one round
-        earliest = {pid: dates.usual if dates.high >= recent and pid not in doubted else gm.OPEN_LOW for pid, dates in own.items()} | dict.fromkeys(unknown, gm.OPEN_LOW)
+        earliest = {pid: gm.OPEN_LOW if pid in doubted else dates.usual for pid, dates in own.items()} | dict.fromkeys(unknown, gm.OPEN_LOW)
 
         def raised(pid: str, day: int, years: _Years) -> int | None:
             return new if earliest[pid] < (new := _after(day, years[1])) and (pid in doubted or pid not in own or new <= own[pid].high) else None
 
-        _spread(earliest, links, gm.OPEN_LOW, raised)
         by_others: dict[str, int] = defaultdict(lambda: gm.OPEN_LOW)
-        for pid, day in earliest.items():
-            for other, years in links[pid] if day > gm.OPEN_LOW else ():
-                by_others[other] = max(by_others[other], _after(day, years[0]))
+        for pid in _spread(earliest, [pid for pid, dates in own.items() if earliest[pid] > gm.OPEN_LOW and dates.high >= recent], links, raised):
+            for other, years in links[pid]:
+                by_others[other] = max(by_others[other], _after(earliest[pid], years[0]))
         alone = _unsupported(facts, by_others, links)
         before = len(doubted)
         doubted |= {pid for pid in alone if own[pid].high < min(cutoff, by_others[pid])}
@@ -2444,7 +2447,7 @@ def latest_births(facts: Facts) -> _Births:
             return None
         return new
 
-    _spread(latest, links, gm.OPEN_HIGH, lowered)
+    _spread(latest, [pid for pid, day in latest.items() if day < gm.OPEN_HIGH], links, lowered)
     return _Births({pid: latest[pid] for pid in own}, not_believed, deaths)
 
 
