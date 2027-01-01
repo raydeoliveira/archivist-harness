@@ -49,7 +49,7 @@ Before you believe a zero, search the same place for a name that you know is the
 ## 4. Living people
 
 1. **Nothing about living people in anything public.** No names, dates, addresses, e-mail addresses, telephone numbers, photos or DNA match names in an online tree, in this repository or in a blog post. An AI model that runs online also sees what you let it read. Give it a copy of the tree without them.
-2. **No death on record and born less than 110 years ago means living.** So does "no dates at all" beside somebody who may be living. When dates contradict each other, the latest one counts.
+2. **No death on record and born less than 110 years ago means living.** So does "no dates at all" beside somebody who may be living. When dates contradict each other, a recent one counts more than an old one.
 3. **Let the program look first.** `archivist before publish --file public.ged --to ancestry.com` looks for living people, private text and internal notes. Put the names and words that must never appear in a private list: copy `Living_Shield_Config.example.json` to `living_shield_patterns.json` in your vault. Git ignores that file.
 4. **Then a person looks.** The program finds patterns. It can't know that a source title names a private paper. A person reads the titles, the notes and the file names before every upload.
 5. **A person decides.** An AI helper may prepare drafts and read public archives. Sending a message, paying for a copy, changing an online tree and publishing need a clear yes from the owner, each time.

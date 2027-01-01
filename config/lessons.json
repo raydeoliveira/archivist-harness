@@ -557,9 +557,9 @@
     {
       "id": "living-until-shown-dead",
       "title": "No recorded death means living",
-      "rule": "Treat as living everybody without a recorded death who was born less than 110 years ago, and everybody without any date, unless old relatives show otherwise. If dates contradict each other, the latest counts. Read titles and notes, too.",
+      "rule": "Treat as living everybody without a recorded death who was born less than 110 years ago, and everybody without any date, unless old relatives show otherwise. A recent date counts more than an old one. Read titles and notes, too.",
       "why": "A check that looked only at recent birth years let through people without any date. In another, one wrong link to a man who died in 1740 was enough to count somebody born in 1990 as dead. Two old profiles went online with the titles of unrelated private papers.",
-      "guard": "The check before publishing lists the record number of every person who may be living. \"Dead: yes\" without a date or source is not enough for somebody born less than 110 years ago. With --made-from it also looks for their names in every note and title.",
+      "guard": "The check before publishing lists the record number of every person who may be living. \"Dead: yes\" without a date or source is not enough for somebody born less than 110 years ago. With --made-from it also looks for their names in every note, title and file name. It can't find first names alone, misspelled names or pictures, so a person reads the texts as well.",
       "steps": [
         "publish"
       ],

@@ -27,7 +27,7 @@ In two weeks of corrections, nothing in our tree went wrong more often than peop
 | `one-day-two-lives` | One name and one day of death, but the births are years apart. | 14 of 14 |
 | `copies-differ` | One person on two cards, and a date differs only in the day, the month or the year. Somebody corrected one card and forgot the other. | 20 of 20 |
 | `one-wedding-two-partners` | One wedding day stands at two couples. | 23 of 25 |
-| `undated-between` | Two dates in a family contradict each other, and no other test sees it, because a birth date is missing. | 19 of 19 |
+| `undated-between` | Two dates in a family contradict each other, and no other test sees it, because a birth date or the day of a wedding is missing. | 19 of 19 |
 | `name-and-sex` | A first name of the other sex: one wrong click, or husband and wife changed places. | 16 of 18, two still open |
 | `number-and-name` | A note calls a record by a name that isn't its name. | 11 of 11 |
 | `birth-from-baptism` | The day of the baptism was entered as the day of birth. | 8 of 10 |
@@ -49,9 +49,13 @@ Often somebody had already found the mistake and written it down, and only the d
 
 A woman was born in 1847. Her son has no date in the tree, and his son was born in 1868. One of these dates or links is wrong. No test noticed it, because each one compared two people who both have a date.
 
-`undated-between` goes on from relative to relative, up to six steps, and asks when each of them can have been born. It goes by the widest ages: a mother is 13 to 52 years old at a birth, a father 14 to 80, and nobody lives longer than 105 years. In our tree it found 19 contradictions, and no other strong test had seen 14 of them. In one, a man who "died in 1994" had a son born in 1703. The man had no birth date, so nothing had looked wrong.
+`undated-between` goes on from relative to relative, up to six steps, and asks when each of them can have been born. It goes by the widest ages: a mother is 13 to 52 years old at a birth, a father 14 to 80, and nobody lives longer than 105 years. Husband and wife are at most 80 years apart, and both are alive at the wedding. A child is not born after the mother's death, nor more than ten months after the father's. In our tree it found 19 contradictions, and no other strong test had seen 14 of them. In one, a man who "died in 1994" had a son born in 1703. The man had no birth date, so nothing had looked wrong.
 
 The finding names everybody on the way, but it can't say which date or link is wrong. Look for the baptism or the wedding of the person without a date. Then you see which link breaks. `archivist before link` uses the same test before you add a parent, a husband or a wife.
+
+Two other tests look into such gaps. `lifespan` takes the first and the last day on which somebody was alive, if the birth or the death is missing: a man who married in 1835 didn't die in 1959. `own-ancestor` needs no date at all. It finds links that make somebody their own ancestor.
+
+A vague date is a gap as well. A mother who was born "about 1571" could have a child in 1585. If she was baptized in 1575, she couldn't. The tests go by the baptism then.
 
 ## Birthdays that are baptism days
 
@@ -97,8 +101,10 @@ Two other checks use the same tables. `archivist before search` shows the lines 
 
 Findings get copied into reports and chats. So the list shows people who may be living by their record number only, and none of their dates. It says "date hidden", and "too many years" in place of a number.
 
-- **Who may be living?** Everybody without a recorded death who was born less than 110 years ago, and everybody without any date, unless old relatives show otherwise. But a recent date counts more than an old relative: a wrong link to a mother born in 1700 doesn't make a woman dead who married in 1970.
-- **Two people with one birthday.** If one twin died and the other may be living, the day of the one gives away the day of the other. Such a finding says only "Compare @A@ and @B@". It has a name of its own, so a single test that you run with `--only` leaves it out. Ask for it with `--only compare-with-living`.
+- **Who may be living?** Everybody without a recorded death who was born less than 110 years ago, and everybody without any date, unless old relatives show otherwise. But a recent date counts more than an old relative: a wrong link to a mother born in 1700 doesn't make a woman dead who married in 1970. One old date that nothing else supports doesn't make her dead either. Two old facts that agree do.
+- **How sure is that?** We tried it on invented families with one mistake in each: a wrong parent, husband, wife or child, a wrong year, or the death of somebody else. Of about 74,000 living people it took five for dead. Each of them had a wrong date that fitted everything else, and nobody can see that from the tree. Another 189 had no recent date, and neither had anybody near them. So read the list of new people before you publish.
+- **Dates that contradict each other.** If one date says 1850 and another one 1975, the person may be living, and one of the dates is wrong. `maybe-living` calls that "review". Look for the mistake first.
+- **Two people with one birthday.** If one twin died and the other may be living, the day of the one gives away the day of the other. So the report only says how many such pairs there are. `--only compare-with-living` lists them alone: "Compare @A@ and @B@". Keep that list to yourself.
 
 ## Strange, and still true
 
