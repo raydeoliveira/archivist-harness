@@ -839,6 +839,20 @@ class NameAndFieldTests(unittest.TestCase):
         self.assertNotIn("name-and-sex", found(check(*many("Rosa /Melro/", "F", 5), person("A", "Rosa /Papoila/", "M"))))
         self.assertNotIn("name-and-sex", found(check(*many("Rosa /Melro/", "F"), person("A", "Rosa /Papoila/", "U"))))
 
+    def test_a_rare_first_name_and_a_card_without_a_family_name_count_too(self) -> None:
+        self.assertIn("name-and-sex", found(check(*many("Rosa /Melro/", "F", 6), person("A", "Rosa /Papoila/", "M"))))
+        self.assertEqual(one(check(*many("Rosa /Melro/", "F", 6), person("A", "Rosa //", "M", "DEAT 1770")), "name-and-sex")["records"], ["@A@"])
+        for name in ("Incógnito /Papoila/", "N /Papoila/", "Unknown //"):
+            with self.subTest(name=name):
+                self.assertNotIn("name-and-sex", found(check(*many(name, "F", 6), person("A", name, "M", "DEAT 1770"))))
+
+    def test_a_word_that_may_be_no_first_name_is_not_judged(self) -> None:
+        """Each of these was a false alarm: a surname alone, a surname written first, and names that belong to both sexes."""
+        for usual, name in (("Melro", "Melro"), ("Melro //", "Melro //"), ("Generation 5", "Generation 6"), ("Chan Tai Man", "Chan Mei Ling"), ("João /Melro/", "Joan /Hill/"), ("Andrea /Meise/", "Andrea /Rossi/")):
+            with self.subTest(name):
+                self.assertNotIn("name-and-sex", found(check(*many(usual, "M", 6), person("A", name, "F", "DEAT 1770"))))
+        self.assertIn("name-and-sex", found(check(*many("Rosa /Melro/", "F", 6), person("A", "Rosa", "M", "DEAT 1770"))))
+
     def test_husband_and_wife_in_the_wrong_places_give_one_finding(self) -> None:
         couple = person("A", "Rosa /Papoila/", "M", "DEAT 1770"), person("B", "Ivo /Cotovia/", "F", "DEAT 1771"), family("F", "A", "B")
         item = one(check(*many("Rosa /Melro/", "F"), *many("Ivo /Melro/", "M"), *couple), "name-and-sex")

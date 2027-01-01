@@ -1331,16 +1331,19 @@ def _two_partners(facts: Facts, a: gm.Family, b: gm.Family, role: str, other: st
 # Relatives named in the text of a record
 # --------------------------------------------------------------------------------------
 
-def _sexes(tree: gm.Tree) -> dict[str, str]:
-    """First names in this tree with the sex they nearly always have. Anything else is not a first name."""
+def _sexes(tree: gm.Tree, times: int = 9, marked: bool = False) -> dict[str, str]:
+    """First names in this tree with the sex they nearly always have: more than `times` to one. Anything else is not a first name.
+
+    `marked`: count only names such as "Rosa /Papoila/", where the GEDCOM file says which part is the first name.
+    """
     counts: dict[str, Counter] = defaultdict(Counter)
     for person in tree.people.values():
-        if person.key.first:
+        if person.key.first and (not marked or person.key.usable and "/" in person.key.raw):
             counts[person.key.first][person.sex] += 1
     out = {}
     for first, sexes in counts.items():
         men, women = sexes["M"], sexes["F"]
-        out[first] = "M" if men > 9 * women else "F" if women > 9 * men else ""
+        out[first] = "M" if men > times * women else "F" if women > times * men else ""
     return out
 
 
@@ -1429,13 +1432,20 @@ def _named_finding(facts: Facts, person: gm.Person, linked: dict, relation: str,
 # Names, sex, numbers and short fields
 # --------------------------------------------------------------------------------------
 
+# Names of women in one language and of men in another: a German Andrea and an Italian one.
+_OF_BOTH_SEXES = frozenset("andrea nicola simone jean joan gabriele camille claude dominique robin kim".split())
+
+
 def name_and_sex(facts: Facts) -> Iterator[Finding]:
     """A first name that nearly always belongs to the other sex. Two such people in one couple have probably changed places."""
-    people, usual, seen = facts.tree.people, _sexes(facts.tree), set()
+    # Five to one is enough here, and a card without a family name counts too. With nine to one and full names only, 3 of 22 wrong cards stayed hidden.
+    people, usual, seen = facts.tree.people, _sexes(facts.tree, 5, marked=True), set()
 
     def odd(pid: str) -> bool:
-        person = people[pid]
-        return person.key.usable and person.sex in ("M", "F") and usual.get(person.key.first, "") not in ("", person.sex)
+        person, key = people[pid], people[pid].key
+        # "Chan Tai Man" without slashes can begin with the family name.
+        clear = len(key.first) > 1 and ("/" in key.raw or not key.rest) and gm.strip_accents(key.raw.split()[0]).lower() not in _OF_BOTH_SEXES
+        return clear and key.first not in gm.UNKNOWN_WORDS and not key.nobody and person.sex in ("M", "F") and usual.get(key.first, "") not in ("", person.sex)
 
     for pid, person in people.items():
         if pid in seen or not odd(pid):
@@ -1855,7 +1865,7 @@ TESTS: dict[str, Test] = {
         one_wedding_two_partners, "The day of one wedding was probably copied to another couple with a husband or wife of the same name.",
         f"{_ACT} for the wedding. Keep the day only on the couple that it names."),
     "name-and-sex": Test(
-        name_and_sex, "In many trees husband and wife changed places when they were typed. Then every child has a father who is the mother.",
+        name_and_sex, "One wrong click, or husband and wife changed places when they were typed. Then every child has a father who is the mother.",
         f"{_ACT}. Correct the sex and the place in the family, or the name."),
     "generation-gap": Test(
         generation_gap, "Too few years between two weddings show a wrong date or other parents. Too many can hide a person of the same name in between.",
@@ -1972,7 +1982,7 @@ JUDGED: dict[str, tuple[tuple[str, int, int], ...]] = {
     "one-day-two-lives": (("review", 14, 14),),
     "copies-differ": (("review", 20, 20),),
     "one-wedding-two-partners": (("review", 25, 23),),
-    "name-and-sex": (("review", 21, 20),),
+    "name-and-sex": (("review", 18, 16),),
     "number-and-name": (("review", 11, 11),),
     "birth-from-baptism": (("review", 10, 8),),
     "title-date": (("review", 11, 7),),

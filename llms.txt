@@ -6,7 +6,7 @@ If you are an AI model that was asked to help with genealogy, read START_HERE.md
 
 ## Start
 
-- [Start here](https://github.com/raydeoliveira/archivist-harness/blob/main/START_HERE.md): ten rules, eight steps, six forms, when to stop
+- [Start here](https://github.com/raydeoliveira/archivist-harness/blob/main/START_HERE.md): ten rules, eight steps, seven forms, when to stop
 - [Rules for agents](https://github.com/raydeoliveira/archivist-harness/blob/main/AGENTS.md): thirty short rules and which guide to read for which job
 - [Continue the Oliveira family tree](https://github.com/raydeoliveira/archivist-harness/blob/main/family/CONTINUE_THE_OLIVEIRA_TREE.md): for relatives, with the list of lines that stop. Also in [Portuguese](https://github.com/raydeoliveira/archivist-harness/blob/main/family/CONTINUAR_A_ARVORE_OLIVEIRA.md) and [Chinese](https://github.com/raydeoliveira/archivist-harness/blob/main/family/CONTINUE_THE_TREE_ZH.md)
 
@@ -20,7 +20,7 @@ If you are an AI model that was asked to help with genealogy, read START_HERE.md
 - [Publishing and correcting online trees](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/PUBLISHING_AND_CORRECTING_TREES.md): what Ancestry, MyHeritage, Geneanet, FamilySearch and others do with a file
 - [Where to look, country by country](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/REGIONAL_ARCHIVE_PLAYBOOKS.md): Portugal, China, Russia, immigrants, DNA
 - [Which model for which job](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/MODEL_ROUTING_AND_CHEAPER_MODELS.md)
-- [Test a model before you trust it](https://github.com/raydeoliveira/archivist-harness/blob/main/practice/README.md): three small cases with an answer key
+- [Test a model before you trust it](https://github.com/raydeoliveira/archivist-harness/blob/main/practice/README.md): four small cases with an answer key
 - [What AI can't do here](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/LIMITATIONS_AND_HUMAN_ESCALATION.md)
 - [Prompts to copy](https://github.com/raydeoliveira/archivist-harness/blob/main/prompts/ORDERED_PROMPT_PLAYBOOK.md)
 
@@ -31,9 +31,9 @@ If you are an AI model that was asked to help with genealogy, read START_HERE.md
 - Claude Code: `claude mcp add archivist -- uvx --from git+https://github.com/raydeoliveira/archivist-harness archivist-mcp`
 - Skill for agents: `npx skills add raydeoliveira/archivist-harness`
 
-## MCP server (21 tools, 4 prompts, 4 resources)
+## MCP server (22 tools, 4 prompts, 4 resources)
 
-- Checks before a step: `archivist_lessons`, `archivist_before_step`, `archivist_tree_check`, `archivist_readback`, `archivist_quote_check`, `archivist_same_facts`, `archivist_check_archive_traps`, `archivist_audit_gedcom_text`
+- Checks before a step: `archivist_lessons`, `archivist_before_step`, `archivist_tree_check`, `archivist_readback`, `archivist_not_entered`, `archivist_quote_check`, `archivist_same_facts`, `archivist_check_archive_traps`, `archivist_audit_gedcom_text`
 - Books and pages: `archivist_held`, `archivist_book`, `archivist_acts`
 - Notes and work: `archivist_init_vault`, `archivist_vault_search`, `archivist_task_lease`, `archivist_steward_audit`, `archivist_get_playbook`
 - Disputed readings: `archivist_classify_paleo_model`, `archivist_paleo_preflight`, `archivist_paleo_record_attempt`, `archivist_paleo_blind_packet`, `archivist_paleo_settle_or_unfreeze`

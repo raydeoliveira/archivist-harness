@@ -1,9 +1,9 @@
 class ArchivistHarness < Formula
   desc "Evidence-first AI genealogy CLI and local stdio MCP server"
   homepage "https://github.com/raydeoliveira/archivist-harness"
-  url "https://github.com/raydeoliveira/archivist-harness/releases/download/v0.3.7/archivist-harness-0.3.7.zip"
-  sha256 "6237e517c2fd0d22175b7589f612bb0ce455441dde58a06189f7cfcb67617782"
-  version "0.3.7"
+  url "https://github.com/raydeoliveira/archivist-harness/releases/download/v0.3.8/archivist-harness-0.3.8.zip"
+  sha256 "2f4835d314af0486b605414aed77d90c56fc18b773d30857ce7e58e4302ccb36"
+  version "0.3.8"
   license "MIT"
 
   depends_on "python@3.12"

@@ -35,6 +35,7 @@ import gedcom_model as gm  # noqa: E402
 import given_up as gu  # noqa: E402
 import harness_io as hio  # noqa: E402
 import lessons as ls  # noqa: E402
+import not_entered as ne  # noqa: E402
 import paleographic_freeze as pf  # noqa: E402
 import parent_acts as pa  # noqa: E402
 import public_copy as pc  # noqa: E402
@@ -229,6 +230,7 @@ def _search(gate: Gate) -> None:
         if reason:
             gate.stop(f"--again \"{reason}\" is too short. Say what the earlier search did not do: other pictures, a larger size, another spelling.")
         gate.next.append(gate.command(again="WHAT IS DIFFERENT THIS TIME", person=typed))
+    _said_in_reports(gate)
     notes = files.mentions(register.named_in)
     gate.many(gate.note, [f"Read first: {entry.shown()}" for entry in notes.entries])
     if notes.files_left:
@@ -253,6 +255,16 @@ def _search(gate: Gate) -> None:
             f"At the end add this row to {files.negative_logs[0][1]}, also when you covered only a part: | {date.today()} | {code} | "
             f"{years[0]}-{years[1]}, {pages or 'pictures FIRST-LAST'} | HOW AND AT WHAT SIZE | RESULT, for {people} | WHAT IT DOES NOT RULE OUT |"
         )
+
+
+def _said_in_reports(gate: Gate) -> None:
+    """What earlier reports already say about the people of this search. Such a line can answer the question without any search."""
+    folder = gate.vault / "stage_a"
+    rows = ne.about([folder], gate.given["person"]) if folder.is_dir() else []
+    gate.facts["said_in_reports"] = [ne.pointer(row, folder) for row in rows]
+    if rows:
+        more = f", and {len(rows) - SHOWN_AT_MOST} more" if len(rows) > SHOWN_AT_MOST else ""
+        gate.note(f"Your reports already say something about this person. Read it before you search: {'; '.join(gate.facts['said_in_reports'][:SHOWN_AT_MOST])}{more}.")
 
 
 def _part_to_reserve(gate: Gate, years: tuple[int, int]) -> str:
@@ -976,21 +988,71 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     if facts.living:
         some = ", ".join(list(facts.living)[:SHOWN_AT_MOST])
         gate.stop(f"{hio.count(len(facts.living), 'person', 'people')} may be living: {some}. Remove them, or find their death records.", f"archivist tree-check {hio.quoted(gate.given['file'])} --only maybe-living --limit 0")
-    errors = sum(finding.level == "error" for finding in tc.run_tests(facts, tr.TESTS))
-    if errors:
+    found = tc.run_tests(facts, tr.TESTS)
+    if errors := sum(finding.level == "error" for finding in found):
         gate.ask(f"The tree has {hio.count(errors, 'probable error')}. Settle them first, or let a person accept them.", f"archivist tree-check {hio.quoted(gate.given['file'])}")
+    _wrong_sex(gate, facts, [*dict.fromkeys(pid for finding in found if finding.test == "name-and-sex" for pid in finding.people)])
     _titles(gate, tree)
     _places(gate, [record for record in records if record.xref not in facts.living])
     _shown_here(gate, pc.notes_that_do_not_fit(facts))
     gate.facts |= {"people": len(tree.people), "families": len(tree.families)}
-    if private_tree := gate.given.get("made_from"):
-        private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today)
+    private_one = tr.Facts(gm.load_tree(Path(private_tree)), facts.today) if (private_tree := gate.given.get("made_from")) else None
+    _facts_in_reports(gate, (private_one or facts).tree, private_tree or gate.given["file"], own_numbers=private_one is None)
+    if private_one:
         _lost_relatives(gate, pc.relatives_left_out(private_one, facts), facts)
         _lost_sources(gate, gh.facts_without_their_source(private_one.tree, tree), "this copy")
         _lost_doubts(gate, doubts.left_out(private_one, facts), facts)
         _given_up_dates(gate, gu.shown_in(private_one, facts), facts)
     else:
         gate.note("Is this a public copy of a private tree? Name that tree with --made-from. Then parents, sources and doubts that got lost on the way are counted, and dates that the private notes give up.")
+
+
+def _facts_in_reports(gate: Gate, tree: gm.Tree, name: str, own_numbers: bool) -> None:
+    """What stands in the reports of the vault, but not in the tree: a new edition should not go out without it.
+
+    `own_numbers`: nobody named the tree at home. A public copy has numbers of its own, so then a line counts only when the whole name fits its record.
+    """
+    folder = gate.vault / "stage_a"
+    read = ne.read_reports([folder]) if folder.is_dir() else ne.Reports()
+    command = f"archivist not-entered --gedcom {hio.quoted(name)}{vl.vault_option(gate.vault)}"
+    gate.many(gate.note, [f"A report cannot be read, so nobody has compared it: {reason}" for reason in read.broken.values()])
+    if not read.rows:
+        gate.facts |= {"not_entered": [], "not_wanted": [], "disputed": []}
+        gate.note(f"No report in {hio.quoted(str(folder))} has a filled table \"Facts for the tree\". So nobody has compared what your reports say with this file. "
+                  f"Do they stand somewhere else? Then: archivist not-entered REPORT --gedcom {hio.quoted(name)}")
+        return
+    found = ne.compare(read.rows, tree)
+
+    def sure(one: dict[str, Any]) -> bool:
+        return one["way"] not in ("no record", "other name") and (not own_numbers or one["name_in_the_tree"] == "there" or one["record"] == "new")
+
+    left = [ne.in_words(one) for key in ("does_not_fit", "not_entered") for one in found[key] if sure(one)]
+    unwanted = [f"{ne.in_words(one)} ({one['state']})" for key in ("rejected_but_there", "entered_too_early") for one in found[key] if sure(one)]
+    disputed = [f"{ne.in_words(one)} ({one['state']})" for one in found["disputed"] if sure(one)]
+    gate.facts |= {"not_entered": left, "not_wanted": unwanted, "disputed": disputed}
+    if left:
+        gate.ask(f"{hio.count(len(left), 'fact')} from your reports {'is' if len(left) == 1 else 'are'} not in the tree, or {'differs' if len(left) == 1 else 'differ'} there. "
+                 f"For example {'; '.join(left[:SHOWN_AT_MOST])}. Enter them before you publish, or let a person accept the gap.", command)
+    if unwanted:
+        gate.ask(f"{hio.count(len(unwanted), 'fact')} that your reports reject or still check {'stands' if len(unwanted) == 1 else 'stand'} in the tree. "
+                 f"For example {'; '.join(unwanted[:SHOWN_AT_MOST])}. Settle them before you publish, or let a person accept them.", command)
+    if disputed:
+        gate.ask(f"Your reports disagree about these facts: {'; '.join(disputed[:SHOWN_AT_MOST])}{' ...' if len(disputed) > SHOWN_AT_MOST else ''}. Settle them before you publish, or let a person accept them.", command)
+    strangers = sum(not sure(one) for key in ("does_not_fit", "not_entered", "disputed", "rejected_but_there", "entered_too_early") for one in found[key])
+    if strangers:
+        gate.note(f"{hio.count(strangers, 'line')} of your reports {'names' if strangers == 1 else 'name'} a record that is missing or somebody else here, or {'gives' if strangers == 1 else 'give'} no name. "
+                  + ("Has this copy numbers of its own? Then name the tree at home with --made-from, and they can be compared." if own_numbers else f"See them with: {command}"))
+    if unread := sum(len(found[key]) for key in ("unreadable", "unclear", "not_compared")):
+        gate.note(f"{hio.count(unread, 'line')} of your reports could not be compared. See them with: {command}")
+
+
+def _wrong_sex(gate: Gate, facts: tr.Facts, people: list[str]) -> None:
+    gate.facts["name_and_sex"] = people
+    if people:
+        some = "; ".join(f"{facts.show(pid)} ({'man' if facts.tree.people[pid].sex == 'M' else 'woman'})" for pid in people[:SHOWN_AT_MOST])
+        gate.ask(f"{hio.count(len(people), 'person has', 'people have')} a first name that in this tree nearly always belongs to the other sex. For example {some}. "
+                 "A website shows such a father as the mother. Settle each one, or let a person accept it.",
+                 f"archivist tree-check {hio.quoted(gate.given['file'])} --only name-and-sex --limit 0")
 
 
 def _places(gate: Gate, records: Iterable[gm.Node]) -> None:
@@ -1085,11 +1147,11 @@ def _titles(gate: Gate, tree: gm.Tree) -> None:
 # --------------------------------------------------------------------------------------
 
 STEPS: dict[str, tuple[Callable[[Gate], None], str]] = {
-    "search": (_search, "Has this register been searched before, or is somebody at it now?"),
+    "search": (_search, "Has this register been searched before, is somebody at it now, and what do your reports already say about these people?"),
     "read": (_read, "Is this passage closed, by the hash of the picture and by the name of the page?"),
     "link": (_link, "Is the evidence enough to join these two people?"),
     "write": (_write, "Do you hold the lease, and is the file still the version that you read?"),
-    "publish": (_publish, "Living people, internal text and source titles. Never answers GO."),
+    "publish": (_publish, "Living people, internal text, source titles, and facts that wait in the reports of your vault (stage_a). Never answers GO."),
 }
 NEEDS_VAULT = ("search", "read", "write")
 

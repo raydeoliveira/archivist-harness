@@ -230,6 +230,16 @@ class SearchTests(GateCase):
                 self.assertEqual(rt.main(pc.words(claim)[2:]), 0)
                 self.assertNotIn("reserves the whole book", out.getvalue())
 
+    def test_what_earlier_reports_say_about_the_person_comes_first(self) -> None:
+        self.assertEqual(self.search("GO")["facts"]["said_in_reports"], [])
+        self.file("vault/stage_a/zita/Findings.md", "| Record | Name | Fact | Date or name | Source | State |\n|---|---|---|---|---|---|\n"
+                  "| @I1@ | Rosa Papoila | father | Bras Papoila | Notary 5 | wait: a second look |\n| new | Tecla Melro | burial | 4 MAY 1702 | CNT14/5 | enter |\n")
+        result = self.search("GO")
+        self.says(result, "Your reports already say something about this person. Read it before you search: ")
+        self.assertEqual(result["facts"]["said_in_reports"], [f"{Path('zita', 'Findings.md')}, line 3: father (wait)"])
+        self.assertNotIn("Bras", json.dumps(result))
+        self.assertEqual(self.search("GO", person=["Ivo Melro"])["facts"]["said_in_reports"], [])
+
     def test_an_earlier_empty_search_stops_until_something_is_different(self) -> None:
         self.log("| 2026-11-02 | CNT14/3/7 | 1695-1705, images 1-88 | small pictures | not found, for Papoila | the rest |")
         self.says(self.search("STOP"), "Negative_Searches.md", "--again")
@@ -1022,6 +1032,56 @@ class PublishTests(GateCase):
         self.publish("STOP", b"")
         self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, person("C", "Ivo /Papoila/", "M", "BIRT 1674"), family("F", "A", "", "C"))), "has 1 probable error.")
         self.says(self.publish("STOP", whole(*self.PEOPLE)), "Fault in the file: No such record in the file: @B@ SOUR @S@. Add the record, or take the link out.")
+
+    def test_a_first_name_of_the_other_sex_needs_a_person(self) -> None:
+        roses = [person(f"R{n}", "Rosa /Melro/", "F", "DEAT 1770") for n in range(6)]
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *roses, person("C", "Rosa /Cotovia/", "M", "DEAT 1770")))
+        self.says(result, "1 person has a first name that in this tree nearly always belongs to the other sex", "@C@ Rosa Cotovia (man)", "--only name-and-sex")
+        self.assertEqual(result["facts"]["name_and_sex"], ["@C@"])
+        fine = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *roses))
+        self.assertNotIn("other sex", json.dumps(fine))
+        # A wife who is recorded as a man, with two husbands who are recorded as women, is one person and not two.
+        ivos = [person(f"V{n}", "Ivo /Melro/", "M", "DEAT 1770") for n in range(11)]
+        twice = [person("C", "Rosa /Cotovia/", "M", "DEAT 1770"), *(person(x, "Ivo /Papoila/", "F", "DEAT 1770") for x in "DE"), family("F1", "C", "D"), family("F2", "C", "E")]
+        self.assertEqual(sorted(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE, *roses, *ivos, *twice))["facts"]["name_and_sex"]), ["@C@", "@D@", "@E@"])
+
+    def test_facts_that_wait_in_the_reports_need_a_person(self) -> None:
+        def report(*rows: str) -> None:
+            self.file("vault/stage_a/rosa.md", "\n".join(["| Record | Name | Fact | Date | State |", "|---|---|---|---|---|", *rows]))
+
+        there = "| @A@ | Tomé Papoila | death | 1740 | enter |"
+        report(there, "| @B@ | Rosa Papoila | death | 9 JUN 1771 | enter |", "| @B@ | Rosa Papoila | burial | 10 JUN 1771 | wait: a hole |", "| @Z@ | Ivo Melro | death | 1700 | enter |")
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE))
+        self.says(result, "1 fact from your reports is not in the tree, or differs there. For example @B@ Rosa Papoila, death 9 JUN 1771.", "archivist not-entered --gedcom ")
+        self.assertEqual(result["facts"]["not_entered"], ["@B@ Rosa Papoila, death 9 JUN 1771"])
+        # The numbers of the reports are those of the tree at home, not those of the public copy.
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE)))
+        public = whole(*(one.replace("@A@", "@P1@").replace("@B@", "@P2@") for one in self.PEOPLE), self.SOURCE)
+        self.says(self.publish("ASK", public, made_from=private), "1 fact from your reports is not in the tree", f"archivist not-entered --gedcom {hio.quoted(private)}")
+        report(there)
+        self.assertEqual(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE))["facts"]["not_entered"], [])
+        report("| @A@ | Tomé Papoila | death | 1740 | rejected: another Tomé |", "| @A@ | Tomé Papoila | death | the feast of Saint John | enter |", "| @A@ | Tomé Papoila | death | 1740 | hm |")
+        self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE)), "1 fact that your reports reject or still check stands in the tree. For example @A@ Tomé Papoila, death 1740 (rejected: another Tomé).",
+                  "2 lines of your reports could not be compared.")
+        report("| @A@ | Tomé Papoila | burial | 11 JUN 1740 | enter |", "| @A@ | Tomé Papoila | burial | 11 JUN 1740 | rejected: another Tomé |")
+        result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE))
+        self.says(result, "Your reports disagree about these facts: @A@ Tomé Papoila, burial 11 JUN 1740 (enter); @A@ Tomé Papoila, burial 11 JUN 1740 (rejected: another Tomé).")
+        self.assertEqual((result["facts"]["not_entered"], len(result["facts"]["disputed"])), ([], 2))
+
+    def test_the_numbers_of_a_public_copy_are_not_those_of_the_reports(self) -> None:
+        """The report said Rosa, @A@. In the public copy @A@ was another Rosa, and the gate said that her baptism was missing."""
+        self.file("vault/stage_a/rosa.md", "| Record | Name | Fact | Date | State |\n|---|---|---|---|---|\n| @A@ | Rosa Melro | baptism | 4 AUG 1647 | enter |\n| @A@ |  | baptism | 4 AUG 1647 | enter |\n")
+        public = whole(person("A", "Rosa /Cotovia/", "F", "BAPM 9 SEP 1701", "DEAT 1770"), person("B", "Rosa /Melro/", "F", "BAPM 4 AUG 1647", "DEAT 1702"))
+        result = self.publish("ASK", public)
+        self.assertEqual(result["facts"]["not_entered"], [])
+        self.says(result, "2 lines of your reports name a record that is missing or somebody else here, or give no name.", "with --made-from")
+
+    def test_no_report_to_compare_is_told(self) -> None:
+        bad = self.file("vault/stage_a/rosa.md", "")
+        bad.write_bytes("| Record | Fact | Date |\n|---|---|---|\n| @A@ | morte de Graça | 1740 |\n".encode("cp1252"))
+        self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE)), "A report cannot be read, so nobody has compared it: ", "save it as UTF-8", "So nobody has compared what your reports say with this file.")
+        bad.unlink()
+        self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE)), "has a filled table \"Facts for the tree\". So nobody has compared what your reports say with this file.")
 
     def test_a_copy_that_lost_sources_on_the_way(self) -> None:
         def tree(xref: str, *cited: str, title: str = "Baptisms of Vila Nova, 1690-1710, /Users/ana/m0012.jpg") -> bytes:

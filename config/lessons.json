@@ -16,7 +16,7 @@
       "title": "Look for earlier work first",
       "rule": "Before you search a register or read a page, look for it in the notes, the tasks and the list of empty searches, by record number and by name. Say what you will do differently.",
       "why": "Two agents did the same sweep one minute apart. Another proposed two books that others had finished reading a few hours before. A list of ancestors \"without any search\" was too long, because some had been treated under their names, not their numbers.",
-      "guard": "Name the earlier entry you found, or the places where you looked and found none. Then claim the register, so that the next one sees you.",
+      "guard": "Name the earlier entry you found, or the places where you looked and found none. Then claim the register, so that the next one sees you. Search the reports for every number the person ever had, and for the parent whom you suspect.",
       "steps": [
         "search"
       ],
@@ -99,7 +99,7 @@
       "title": "List every act on the page, not only yours",
       "rule": "List every act on a page you open, in one shared list per book, not only the name you want. Then let a program compare the list with the whole tree. Its hits are hints: check each one.",
       "why": "358 of 649 tasks with exact pages named a page that an earlier task had named, mostly for another person. When five books had been listed act by act (3,664 acts), comparing the list with the tree changed 334 records and added 37 direct ancestors. A second program run over all lists found two burials and one probably wrong father that everybody had missed.",
-      "guard": "For every picture you opened there is at least one line in the list of the book, or the words \"not readable\" or \"closed\". Each line gives picture, side, place on the page, date, kind of act and the names as written. A line helps to find the act; it is not a proof. \"Nobody found\" is no proof either: search the tree by hand before you add a person.",
+      "guard": "For every picture you opened there is at least one line in the list of the book, or the words \"not readable\" or \"closed\". Each line gives picture, side, place on the page, date, kind of act and the names as written. A line helps to find the act; it is not a proof. \"Nobody found\" is no proof either: search the tree by hand before you add a person. Compare the list with the parents who are only proposed, too.",
       "steps": [
         "search",
         "read"
@@ -134,7 +134,7 @@
       "id": "later-weddings-name-the-parents",
       "title": "Read every wedding of both partners",
       "rule": "To find a married person's parents, read every wedding of both partners, also the later weddings of the widow or widower.",
-      "why": "The third wedding of a widower names the parents of his first wife. Before that, her mother was known only by exclusion. Another act lists a bride's earlier husbands with their parents and gave a new generation on both sides.",
+      "why": "The third wedding of a widower names the parents of his first wife. Before that, her mother was known only by exclusion. Another act lists a bride's earlier husbands with their parents and gave a new generation on both sides. In our tree 35 of 48 widowers married again within two years of their wife's death.",
       "guard": "List all weddings of both partners with year and book, and mark which ones you have read. Check a name from such an act with the baptism, because one of them had the mother's name wrong.",
       "steps": [
         "search"
@@ -439,7 +439,7 @@
       "title": "Search by the parents, not by the surname",
       "rule": "Women and children appear under changing surnames. Search by the first names of father and husband and by the hamlet. Another surname is neither a proof nor a veto.",
       "why": "One mother has three surnames in four acts. In one parish 9 of 15 brides and grooms used the first name of the father as a surname.",
-      "guard": "In a small book read every act and group the children by parents and hamlet.",
+      "guard": "In a small book read every act and group the children by parents and hamlet. Treat ç, s and z as one letter when you compare hamlets. A by-name such as \"de Simão\" can name the father.",
       "steps": [
         "search",
         "link"
@@ -584,7 +584,7 @@
       "title": "A list of your changes is not a comparison with the website",
       "rule": "Before you call an online tree correct, compare the trees themselves, not only what you changed lately. Begin with the direct line: go up both trees from one person, father with father and mother with mother.",
       "why": "We corrected more than a thousand values on one site, read each of them back, and believed that the tree was right. Then we went up both trees from one person. 28 dates of direct ancestors still didn't fit. Then we compared everybody else: with the side lines it was 116, and 29 of those showed the day of the baptism as the birthday. They had been wrong before our list began, so no list named them.",
-      "guard": "Say which kinds you compared: parents, names, births, baptisms, deaths, weddings, places. A page with the ancestors often shows no baptisms and no weddings. Correct what is wrong first, then add what is missing. Decide again about dates that you once left because they were only less exact.",
+      "guard": "Say which kinds you compared: parents, names, sex, births, baptisms, deaths, weddings, places. A page with the ancestors often shows no baptisms and no weddings. Correct what is wrong first, then add what is missing. Decide again about dates that you once left because they were only less exact.",
       "steps": [
         "publish"
       ],
@@ -595,8 +595,8 @@
       "id": "a-warning-is-a-question",
       "title": "A warning is a question, not a score",
       "rule": "Never press Ignore, Delete or Merge to bring a number of warnings down. Compare each one with the record, then correct the fact or write down why it is right.",
-      "why": "An agent brought 2,350 warnings on a website to zero in two days, but 719 were only hidden. The next day nine real errors were found in the same trees. The reverse is true as well: a father 65 years older than his child was proved by the register.",
-      "guard": "Every hidden warning has a written reason that names a source. A report always gives two numbers: open and hidden.",
+      "why": "An agent brought 2,350 warnings on a website to zero in two days, but 719 were only hidden. The next day nine real errors were found in the same trees. A check on our own tree had named 19 of 22 people with the wrong sex, and nobody had gone through that part of its list. The reverse is true as well: a father 65 years older than his child was proved by the register.",
+      "guard": "Every hidden warning has a written reason that names a source. A report always gives two numbers: open and hidden. Go through the list to its end, correct, and run the check again.",
       "steps": [
         "write",
         "publish"
@@ -619,10 +619,22 @@
       "id": "silent-check-is-no-proof",
       "title": "A check without warnings proves nothing",
       "rule": "Write \"none of these kinds of conflict found\", name the kinds, and say how many people the check left out. Never write \"verified\" or \"no errors\" because a program is silent.",
-      "why": "One tree had no conflict left in its checks. The reading that followed corrected 373 dates and 276 parent links. Nearly half of the wrong parents break no rule that a program can see. And a comparison of a website with our tree found nothing more to correct. It had passed over some 80 people whom we had added there by hand, because the list didn't know their numbers. 18 of them lacked dates that we had found since, and six couples lacked their wedding.",
-      "guard": "Say what the check cannot see. Look at how many records it compared: \"nothing was compared\" is not \"nothing is wrong\". On a website, subtract the people compared from all people there, and look at the rest one by one. Compare each person with the attached text and the acts before you call a branch checked.",
+      "why": "One tree had no conflict left in its checks. The reading that followed corrected 373 dates and 276 parent links. Nearly half of the wrong parents break no rule that a program can see. And a comparison of a website with our tree found nothing more to correct. It had passed over some 80 people whom we had added there by hand, because the list didn't know their numbers. 18 of them lacked dates that we had found since, and six couples lacked their wedding. A new program passed 770 tests, and a reader who tried to break it found 49 faults.",
+      "guard": "Say what the check cannot see. Look at how many records it compared: \"nothing was compared\" is not \"nothing is wrong\". On a website, subtract the people compared from all people there, and look at the rest one by one. Compare each person with the attached text and the acts before you call a branch checked. Try it with a list that fits completely, and with one in which every line is wrong.",
       "steps": [
         "write",
+        "publish",
+        "handoff"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "count-every-line",
+      "title": "Say what became of every line",
+      "rule": "When you or a program go through a list, say how many lines it had, how many you used, and name each one that you left out, with the reason. The numbers must add up.",
+      "why": "A program of ours looked for facts that nobody had entered and answered \"nothing to do\". One line of the report had lost the mark at its end, so this line and all lines below it had disappeared. A line marked \"not entered yet\" was taken for a rejection and was gone as well. A comparison with a website passed over some 80 people in the same silent way.",
+      "guard": "The answer begins with the total and its parts, and the parts add up. Lines that nobody could read have a list of their own. If nothing at all was compared, that is an error and not a good result.",
+      "steps": [
         "publish",
         "handoff"
       ],
@@ -722,7 +734,7 @@
       "id": "every-sentence-is-a-claim",
       "title": "Write fewer sentences and check each one",
       "rule": "Put every sentence you wrote next to the record and delete the ones you cannot point to. If one sentence goes on many people, check it for each. Use \"proved\", \"excluded\" and \"complete\" only if the record shows it.",
-      "why": "Ten rounds of review of one large clean-up found 97 errors. About four in five were false or outdated sentences in notes and reports, not wrong links. A sentence that was right for two people had been copied to 24 relatives and was wrong for 22 of them.",
+      "why": "Ten rounds of review of one large clean-up found 97 errors. About four in five were false or outdated sentences in notes and reports, not wrong links. One sentence was made of two dates and said something that neither record says. A sentence that was right for two people had been copied to 24 relatives and was wrong for 22 of them.",
       "guard": "Each statement names its source, or says that it is open. Numbers come from a count and times from a log, not from memory. For a text used more than once, a program lists all people who carry it.",
       "steps": [
         "write",
@@ -730,6 +742,19 @@
       ],
       "severity": "high",
       "command": "archivist same-facts OLD NEW"
+    },
+    {
+      "id": "facts-table-at-the-end",
+      "title": "End every report with the table of its facts",
+      "rule": "End every report with a table, one line for each fact: record, name, kind of fact, date or relative, source, state (enter, wait: why, rejected: why). After each change of the tree, compare the tables with it.",
+      "why": "In nine days helpers proved 21 dates of direct ancestors, eight more facts and 40 relatives. All of it stood in reports, and nobody had entered it. For 81 of 276 ancestors without parents an old report named one. No program could find it later: the reports were plain sentences, and a search for a record number and a date in one line gave 970 hits, with only 11 of 20 known cases among them.",
+      "guard": "The table has as many lines as the report has facts, and parents count as facts. The command prints the empty table with --table. With --gedcom it names what is missing in the tree, what differs, what waits, what was rejected although the tree still has it, and what two reports disagree about.",
+      "steps": [
+        "write",
+        "handoff"
+      ],
+      "severity": "critical",
+      "command": "archivist not-entered --gedcom FILE"
     },
     {
       "id": "put-off-is-not-done",
@@ -846,14 +871,25 @@
     {
       "id": "slow-down-when-told",
       "title": "Slow down when a site says \"too many requests\"",
-      "rule": "Pause everything you run on that site, go on more slowly, and do the most important corrections first. Never switch to another address to get around the limit.",
-      "why": "One site refused five times in a morning. Each run had its own clock, so together they were too fast. A pause of ten minutes was too short, because the allowance came back slowly.",
-      "guard": "All runs share one pace and one pause, and only one run at a time uses a browser tab. Write down when a refusal came and after how many requests.",
+      "rule": "Pause everything you run on that site, go on more slowly, and correct what is wrong before you fill what is empty. Never switch to another address to get around the limit.",
+      "why": "One site refused five times in a morning. Each run had its own clock, so together they were too fast. A pause of ten minutes was too short. After about 8,400 requests in ten hours an hour of rest brought only 70 to 100 more, and hundreds of empty fields had to wait.",
+      "guard": "All runs share one pace and one pause, and only one run at a time uses a browser tab. Write down when a refusal came and after how many requests. Before you start, count: cards times requests for each card. To check, use a page that shows many people at once.",
       "steps": [
         "search",
         "publish"
       ],
       "severity": "high"
+    },
+    {
+      "id": "know-where-delete-stands",
+      "title": "Never click on an empty spot of a form",
+      "rule": "Before the first click on a form, find out where Delete, Remove and Merge stand, and keep away. Look at the page again before each click: the form is longer for some people. Close a list of suggestions by clicking into a text field.",
+      "why": "A helper wanted to close a list of places and clicked beside the form. On that spot stood \"Delete this individual\". A safety check stopped the click. On another site the click on Save only closed the open list, and nothing was saved. On a third one a click on Cancel could pick a name from the list.",
+      "guard": "You have looked at the form as it is now, for this person. You can name the target of each click. The value in the field was the old one on your list before you changed it. Afterwards you read the page of the person, not the form.",
+      "steps": [
+        "publish"
+      ],
+      "severity": "critical"
     },
     {
       "id": "look-before-you-repeat",

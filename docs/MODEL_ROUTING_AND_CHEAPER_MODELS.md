@@ -15,6 +15,8 @@ Model names change every few months, so the table goes by strength and not by na
 | They fill in a missing parent to be helpful. | They write proposals, never the tree. `archivist before link` asks for a second fact besides the name. |
 | They change a reading when you ask twice. | A log of readings that closes a passage after two readers. |
 | They say "not found" after a look at previews. | The form for an empty search in [START_HERE](../START_HERE.md). |
+| They find a fact, report it in a sentence, and nobody enters it. | A table of the facts at the end of each report. `archivist not-entered` compares it with the tree. |
+| They fill in a form in their own way, such as a name where the date belongs. | The form shows one filled line of each kind. The command names the line that it can't read, and says how to write it. |
 | They quote what such entries usually say. | `archivist quote-check` against the typed page. |
 | They add facts when they shorten or translate a text. | `archivist same-facts OLD NEW` lists every new name, number and date. |
 | They send the sample words of a printed command back. | The checks refuse them and show a filled-in example. |
@@ -60,7 +62,7 @@ Leave out the family name, your own reading and anything a file name would give 
 
 ## A good setup for a small model
 
-1. Test it once with the [three practice cases](../practice/README.md). They have an answer key.
+1. Test it once with the [four practice cases](../practice/README.md). They have an answer key.
 2. Let it read [START_HERE](../START_HERE.md), and one guide for the job. No more.
 3. Give it one question, one book and one span of years.
 4. Let it create its findings file first and add each result when it sees it.

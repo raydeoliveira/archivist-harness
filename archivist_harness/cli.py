@@ -21,6 +21,7 @@ import harness_io as hio  # noqa: E402
 import held_pictures as hp  # noqa: E402
 import init_vault as iv  # noqa: E402
 import lessons as ls  # noqa: E402
+import not_entered as ne  # noqa: E402
 import paleo_crop as pc  # noqa: E402
 import paleographic_freeze as pf  # noqa: E402
 import preflight as gate  # noqa: E402
@@ -36,10 +37,10 @@ import vault_index as vi  # noqa: E402
 FORWARDED = {
     "before": gate.main, "tree-check": tc.main, "lessons": ls.main, "gedcom": gh.main, "task": rt.main, "paleo": pf.main,
     "crop": pc.main, "steward": st.main, "quote-check": qc.main, "same-facts": sf.main, "acts": acts.main, "held": hp.main, "book": bc.main,
-    "readback": rb.main,
+    "readback": rb.main, "not-entered": ne.main,
 }
-TAKES_JSON = {"before", "tree-check", "lessons", "quote-check", "same-facts", "acts", "held", "book", "readback"}
-TAKES_VAULT = {"before", "task", "paleo", "crop", "steward", "acts", "held", "book"}
+TAKES_JSON = {"before", "tree-check", "lessons", "quote-check", "same-facts", "acts", "held", "book", "readback", "not-entered"}
+TAKES_VAULT = {"before", "task", "paleo", "crop", "steward", "acts", "held", "book", "not-entered"}
 
 CLI_COMMANDS: list[dict[str, str]] = [
     {"name": "init", "summary": "Make a local genealogy vault (with --demo: sample data).", "example": "archivist init --vault vault --demo"},
@@ -55,6 +56,8 @@ CLI_COMMANDS: list[dict[str, str]] = [
      "example": "archivist same-facts vault/stage_a/README_Sample_Dossier.md typed_page.txt"},
     {"name": "readback", "summary": "Compare your own tree (FILE) with the one exported from a website (EXPORT): wrong parents and dates first, then what is missing. With --root only one person and the ancestors. Also compares two editions. FILE alone: the numbers that the website must show.",
      "example": "archivist readback vault/sample_tree.ged"},
+    {"name": "not-entered", "summary": "Which facts of your reports are not in the tree yet? Compares the table \"Facts for the tree\" at the end of each report with the tree. --table prints the empty table.",
+     "example": "archivist not-entered --gedcom vault/sample_tree.ged --vault vault"},
     {"name": "acts", "summary": "List a register once, act by act (new), check the list (check), and compare all acts with the tree and with the empty searches (match).",
      "example": "archivist acts match --gedcom vault/sample_tree.ged --vault vault"},
     {"name": "held", "summary": "Is this page saved already? Looks in the vault and in other folders, by shelf code in any spelling, film number, file name or content.",

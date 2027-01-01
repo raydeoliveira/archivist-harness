@@ -59,10 +59,11 @@ Don't open a website yet.
 ```text
 Question: who are the parents of [name], born about [year] in [parish]?
 Before you start, run `archivist lessons --step search`, or read rules 1 and 5 in START_HERE.md.
-Create a findings file now, with four headings: Question, Looked at, Found, Not done.
+Create a findings file now (in the folder stage_a, if we have a vault), with four headings: Question, Looked at, Found, Not done.
 Open the book [archive, code]. Read images [x] to [y] one after another, at reading size.
 Add each entry that could matter to the file when you see it.
 Add one line for every entry to the list of the book (`archivist acts new CODE` makes the list).
+End the file with the table that `archivist not-entered --table` prints: one line for each date, parent, husband or wife that belongs into the tree.
 Stop after image [y] and tell me what you could not read.
 ```
 
@@ -112,6 +113,7 @@ Work on a copy of the tree. Change one thing at a time and keep the old value in
 Run `archivist before write` with the copy as `--candidate`, and show me every new warning.
 Make an undo file with `archivist gedcom create-patch`.
 Then search all notes for the old values and list where they still stand.
+Last, run `archivist not-entered` with our reports and the new tree, and show me which facts still wait.
 ```
 
 ### 8. Before you publish

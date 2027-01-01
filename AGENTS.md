@@ -36,9 +36,10 @@ The steps are `search`, `read`, `link`, `write` and `publish`.
 2. `archivist task claim` reserves them. If a task had the same page or the same question, it names that task. Read it, then say what is new.
 3. `archivist task checkpoint` saves what you have so far. `archivist task renew` gives you more hours.
 4. `archivist task release` ends your own task with one word and a result. The words are found, lead, nothing, rework, changed, blocked and stopped. "Done" is not a result. It asks for the name under which you reserved.
-5. You have a result but cannot enter it now? Release with `--pending-write` and `--into`. Whoever reserves that file next is told.
-6. You planned a run for later? Note it with `archivist task expect`. If no result comes, `archivist task status` shows it first.
-7. A file called `PAUSE` in the vault means: start nothing new. Close what you have, and leave the file there.
+5. Every report stands in `stage_a` of the vault and ends with the table that `archivist not-entered --table` prints: one line for each fact, with its record, its date or relative, and its source. `archivist not-entered --gedcom TREE` later says which of them the tree still lacks, and on which two reports disagree.
+6. You have a result but cannot enter it now? Release with `--pending-write` and `--into`. Whoever reserves that file next is told.
+7. You planned a run for later? Note it with `archivist task expect`. If no result comes, `archivist task status` shows it first.
+8. A file called `PAUSE` in the vault means: start nothing new. Close what you have, and leave the file there.
 
 ## The rules
 
@@ -85,7 +86,7 @@ The steps are `search`, `read`, `link`, `write` and `publish`.
 27. Never publish, send, pay, merge or delete without a clear yes from the owner for exactly that.
 28. Never tick "I am not a robot". Leave the page open and tell the owner.
 29. A clean check is not proof. Say what you tested and what the test cannot see.
-30. End with three lists: found, what speaks against it, not checked.
+30. End with three lists: found, what speaks against it, not checked. Below them stands the table of the facts for the tree.
 
 The stories behind most of these rules are in [docs/LESSONS_FROM_REAL_MISTAKES.md](docs/LESSONS_FROM_REAL_MISTAKES.md).
 
@@ -121,6 +122,7 @@ archivist book CNT14/3 --vault vault                         # what is known abo
 archivist acts check CNT14/3 --vault vault                   # the list of acts of a book; acts new CODE begins one
 archivist acts match --gedcom vault/sample_tree.ged --vault vault   # compare all listed acts with the tree
 archivist tree-check vault/sample_tree.ged                   # probable errors, worst first
+archivist not-entered --gedcom vault/sample_tree.ged --vault vault   # which facts of the reports are not in the tree yet
 archivist same-facts old.md new.md                           # what a shortened or translated text added
 archivist readback vault/sample_tree.ged                     # what a website must show; add its export to compare, and --root PERSON for the ancestors
 archivist gedcom audit-gedcom vault/sample_tree.ged          # broken links and damaged characters

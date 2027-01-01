@@ -87,6 +87,8 @@ def write_dream_report(vault: Path) -> dict[str, Any]:
         f"- **Open passages that a model family has not read yet:** `{json.dumps(audit['paleography']['eligible_second_frontier_by_family'])}`",
         "",
         *_overdue_lines(audit["overdue"]),
+        "Are the facts of the notes in the tree? `archivist not-entered --gedcom TREE` compares them.",
+        "",
         "## Open questions",
         "",
     ]

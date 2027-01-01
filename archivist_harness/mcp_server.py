@@ -22,10 +22,12 @@ sys.path[:0] = [str(folder) for folder in (TOOLS_DIR, ROOT_DIR) if str(folder) n
 import acts  # noqa: E402
 import book_cards as bc  # noqa: E402
 import gedcom_history as gh  # noqa: E402
+import gedcom_model as gm  # noqa: E402
 import harness_io as hio  # noqa: E402
 import held_pictures as hp  # noqa: E402
 import init_vault as iv  # noqa: E402
 import lessons as ls  # noqa: E402
+import not_entered as ne  # noqa: E402
 import paleographic_freeze as pf  # noqa: E402
 import preflight as gate  # noqa: E402
 import quote_check as qc  # noqa: E402
@@ -45,7 +47,7 @@ MAX_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_GEDCOM_BYTES = 2 * 1024 * 1024
 
 PLAYBOOK_TOPICS: dict[str, tuple[str, str]] = {
-    "start_here": ("START_HERE.md", "One page: ten rules, eight steps, six forms, and when to stop"),
+    "start_here": ("START_HERE.md", "One page: ten rules, eight steps, seven forms, and when to stop"),
     "handwriting_steps": ("docs/HANDWRITING_STEP_BY_STEP.md", "Reading an old page in 15 steps, with tables of words that look alike"),
     "lessons_learned": ("docs/LESSONS_FROM_REAL_MISTAKES.md", "What went wrong, how to check, and a table for: is it the same person?"),
     "checking_a_tree": ("docs/CHECKING_A_TREE.md", "What the tree check finds, how often it was right, and odd facts that are true"),
@@ -182,7 +184,7 @@ TOOLS: list[dict[str, Any]] = [
         "Call this before you search a register, read a page, link two people, write a shared file or publish. It answers GO, STOP or ASK (a person must decide), "
         "with the reason and what to do next. On STOP, do not take the step. It never guesses a missing fact, and publish never gets GO. "
         "Commands in `next` are for a shell. Here, use the tool of the same name: before = archivist_before_step, task = archivist_task_lease, "
-        "paleo = archivist_paleo_..., tree-check = archivist_tree_check, readback = archivist_readback, acts, held, book and same-facts = archivist_acts, archivist_held, archivist_book, archivist_same_facts.",
+        "paleo = archivist_paleo_..., tree-check = archivist_tree_check, readback = archivist_readback, not-entered = archivist_not_entered, acts, held, book and same-facts = archivist_acts, archivist_held, archivist_book, archivist_same_facts.",
         _schema(
             ("step",), step=_text("The step you want to take.", enum=list(gate.STEPS)), vault_path=_VAULT,
             **{name: _fact_schema(fact) for name, fact in gate.FACTS.items() if name != "titles_out"},
@@ -214,6 +216,19 @@ TOOLS: list[dict[str, Any]] = [
             export_path=_text("Path of the GEDCOM file exported from the website, or of the new edition.", default=""),
             root=_text("Record ID in file_path such as @I1@, or a full name. Compares only this person and the ancestors, nearest first.", longest=200, default=""),
             limit={"type": "integer", "minimum": 0, "maximum": 10000, "default": 10, "description": "Entries of each list; 0 returns all."},
+        ),
+        _RO_ANNOTATIONS,
+    ),
+    _tool(
+        "archivist_not_entered", "Facts That Wait in the Reports",
+        "After a report, and before you call the work finished: which facts of the reports are not in the tree (GEDCOM) yet, or differ there? "
+        "It reads the table \"Facts for the tree\" at the end of a report: | Record | Name | Fact | Date or name | Source | State |. A fact is a birth, baptism, wedding, death, burial, father, mother, husband or wife. "
+        "It cannot compare free text. It also names facts that don't fit the life in the tree (a death before the baptism), facts that a report rejects although the tree still has them, and lines that nobody can read. It does not say whether a fact is right, and changes nothing.",
+        _schema(
+            gedcom_path=_GEDCOM_PATH, gedcom_text=_GEDCOM_TEXT,
+            report_text=_text("The text of one report with its table. Give this, or report_paths, or both, or neither for the folder stage_a of the vault.", longest=500_000, default=""),
+            report_paths={"type": "array", "items": _needed(), "default": [], "description": "Reports, or folders with reports."}, vault_path=_VAULT,
+            limit={"type": "integer", "minimum": 0, "maximum": 10000, "default": 50, "description": "Entries of each list; 0 returns all."},
         ),
         _RO_ANNOTATIONS,
     ),
@@ -566,6 +581,13 @@ def _readback(a: dict[str, Any]) -> dict[str, Any]:
     return _cut(report, limit, *(name for name, value in report.items() if isinstance(value, list)))
 
 
+def _not_entered(a: dict[str, Any]) -> dict[str, Any]:
+    raw, label = _gedcom_bytes(a)
+    reports = [Path(path) for path in a["report_paths"]] or ([] if a["report_text"].strip() else [hio.require_vault(_vault_of(a)) / "stage_a"])
+    found = ne.run(gm.parse_tree(raw), reports, a["report_text"])
+    return {"file": label, **_cut(found, a["limit"], *(name for name, value in found.items() if isinstance(value, list)))}
+
+
 def _lessons(a: dict[str, Any]) -> dict[str, Any]:
     return ls.for_step(a.get("step", ""), limit=a.get("limit"))
 
@@ -697,6 +719,7 @@ HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "archivist_before_step": _before_step,
     "archivist_tree_check": _tree_check,
     "archivist_readback": _readback,
+    "archivist_not_entered": _not_entered,
     "archivist_quote_check": _quote_check,
     "archivist_same_facts": _same_facts,
     "archivist_held": _held,

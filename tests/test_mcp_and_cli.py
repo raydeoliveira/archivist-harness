@@ -62,7 +62,7 @@ class McpAndCliTestSuite(unittest.TestCase):
         self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
         self.assertEqual(replies[9]["error"]["code"], -32602)
         self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "archivist-harness")
-        self.assertEqual(len(replies[2]["result"]["tools"]), 21)
+        self.assertEqual(len(replies[2]["result"]["tools"]), 22)
         self.assertEqual(len(replies[3]["result"]["prompts"]), 4)
         self.assertIn("MMV05", replies[4]["result"]["messages"][0]["content"]["text"])
         self.assertEqual(len(replies[5]["result"]["resources"]), 4)
@@ -164,6 +164,26 @@ class McpAndCliTestSuite(unittest.TestCase):
             self.assertIn("--root compares two trees", call(root="@I1@")[1])
             self.assertTrue(call(export_path=str(Path(folder) / "nowhere.ged"))[0])
 
+    def test_the_facts_of_a_report_without_a_shell(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mcp._execute_tool("archivist_init_vault", {"vault_path": folder, "demo": True})
+            tree = str(Path(folder) / "sample_tree.ged")
+
+            def call(**arguments) -> tuple[bool, dict | str]:
+                answer = mcp._execute_tool("archivist_not_entered", {"gedcom_path": tree, "vault_path": folder, **arguments})
+                return answer["isError"], answer.get("structuredContent") or answer["content"][0]["text"]
+
+            report = "| Record | Fact | Date |\n|---|---|---|\n| @I1@ | birth | 14 MAY 1798 |\n| @I1@ | death | 2 JUN 1861 |\n"
+            for arguments, facts, there in (({}, 3, 1), ({"report_paths": [str(Path(folder) / "stage_a")]}, 3, 1), ({"report_text": report}, 2, 1)):
+                refused, found = call(**arguments)
+                self.assertFalse(refused, found)
+                self.assertEqual((found["facts"], found["in_the_tree"], len(found["not_entered"])), (facts, there, 1), arguments)
+            self.assertIn("The report has no table with the columns Record, Fact and Date or name.", call(report_text="Manuel died in 1861.")[1])
+            many = report + "| @I1@ | death | 3 JUN 1861 |\n" * 60
+            found = call(report_text=many, report_paths=[str(Path(folder) / "stage_a")])[1]
+            self.assertEqual((found["reports"], found["facts"], len(found["not_entered"]), found["not_entered_not_shown"]), (2, 65, 50, 12))
+            self.assertEqual(len(call(report_text=many, limit=0)[1]["not_entered"]), 61)
+
     def test_the_texts_give_the_right_number_of_tools_and_name_them_all(self):
         """The badge and one list still said 20 when there were 21."""
         root = Path(cli.__file__).resolve().parents[1]
@@ -245,7 +265,7 @@ class McpAndCliTestSuite(unittest.TestCase):
     def test_cli_describe_manifest(self):
         manifest = cli.describe_manifest()
         self.assertEqual(manifest["name"], "archivist-harness")
-        self.assertEqual(len(manifest["mcp_tools"]), 21)
+        self.assertEqual(len(manifest["mcp_tools"]), 22)
         self.assertEqual(len(manifest["mcp_prompts"]), 4)
         self.assertEqual(len(manifest["mcp_resources"]), 4)
 

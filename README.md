@@ -7,7 +7,7 @@
 [![CI](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/raydeoliveira/archivist-harness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-494B2B.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B_Stdlib-8C5E1A.svg)](#install)
-[![MCP](https://img.shields.io/badge/MCP-21_tools-8B372C.svg)](#for-developers)
+[![MCP](https://img.shields.io/badge/MCP-22_tools-8B372C.svg)](#for-developers)
 
 **[Start here](START_HERE.md)** · **[For relatives of the Oliveira family](family/CONTINUE_THE_OLIVEIRA_TREE.md)** · **[Install](#install)** · **[Lessons from real mistakes](docs/LESSONS_FROM_REAL_MISTAKES.md)** · **[The family story](https://www.raymonddeoliveira.com/roots)**
 
@@ -66,6 +66,7 @@ Rules for this step:
 | `archivist held CODE PAGE` | Says whether the picture of a page is saved already, in the vault or in your other folders. |
 | `archivist book CODE` | The card of a book: its years, the lost years, and which picture shows leaf 86. |
 | `archivist tree-check FILE.ged` | Lists probable errors in a tree, worst first: children on the wrong marriage, two cards of one person that don't agree, copied dates, impossible ages, people who may be living. |
+| `archivist not-entered --gedcom FILE.ged` | Names the facts that stand in your reports and not in the tree: dates, parents, husbands and wives. For that each report ends with a small table of its facts. |
 | `archivist quote-check` | Names the quoted words that are not on the page you typed. |
 | `archivist same-facts OLD NEW` | Names every name, number and date that a shortened or translated text added. |
 | `archivist readback FILE.ged EXPORT.ged` | Compares your own tree with the one that you exported from a website, before you correct it there and after an upload. Wrong parents and wrong dates come first, then what is missing. With `--root PERSON` it compares only this person and the ancestors. |
@@ -175,7 +176,7 @@ On Windows, write `python` instead of `python3`.
 
 | Guide | What is in it |
 | --- | --- |
-| [START_HERE.md](START_HERE.md) | Ten rules, eight steps, six forms, and when to stop. One page. |
+| [START_HERE.md](START_HERE.md) | Ten rules, eight steps, seven forms, and when to stop. One page. |
 | [AGENTS.md](AGENTS.md) | Thirty short rules for AI agents, and which guide to read for which job. |
 | [Old handwriting, step by step](docs/HANDWRITING_STEP_BY_STEP.md) | 15 steps, and tables of Portuguese words, figures and short forms that look alike. |
 | [When readings disagree](docs/PALEOGRAPHY_3X_AND_FREEZE_GUIDE.md) | How to ask for a second opinion, and what settles a dispute. |
@@ -195,7 +196,7 @@ On Windows, write `python` instead of `python3`.
 Everything is Python's standard library. The same functions are available on the command line, as single scripts in `tools/`, and through a local MCP server on stdin and stdout.
 
 <details>
-<summary><b>MCP: 21 tools, 4 prompts, 4 resources</b></summary>
+<summary><b>MCP: 22 tools, 4 prompts, 4 resources</b></summary>
 
 | Tool | Purpose |
 | --- | --- |
@@ -203,6 +204,7 @@ Everything is Python's standard library. The same functions are available on the
 | `archivist_before_step` | The check before search, read, link, write or publish. |
 | `archivist_tree_check` | Probable errors in a GEDCOM file. |
 | `archivist_readback` | Your tree against the one on a website: what is wrong there, what is missing. |
+| `archivist_not_entered` | Facts that stand in the reports and not in the tree. |
 | `archivist_quote_check` | Quotations against the typed page. |
 | `archivist_same_facts` | What a shortened or translated text added. |
 | `archivist_held` | Is the picture of this page saved already? |
