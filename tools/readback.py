@@ -102,7 +102,7 @@ class Side:
         return [pid for pid in dict.fromkeys(ids) if pid in self.people]
 
     def name(self, pid: str) -> str:
-        return "(may be living)" if pid in self.facts.living else self.people[pid].name or "(no name)"
+        return "(may be living)" if pid in self.facts.living else self.facts.name(pid) or "(name not shown)" if self.people[pid].names else "(no name)"
 
     def born_recently(self, pid: str) -> bool:
         return pid in self.facts.living and bool(self.people[pid].date("BIRT", "BAPM", "CHR"))
@@ -217,8 +217,8 @@ def _alike(a: gm.Person, b: gm.Person) -> int:
 
 def _given(person: gm.Person) -> gm.NameKey:
     """Only the first names. António Jorge is the son of a Jorge, not another spelling of Jorge Fernandes."""
-    raw = person.names[0] if person.names else ""
-    return gm.name_key(raw.partition("/")[0]) if raw.partition("/")[0].strip() else person.key
+    given = gm.name_parts(person.names[0])[0] if person.names else ""
+    return gm.name_key(given) if given else person.key
 
 
 def _another_name(a: gm.Person, b: gm.Person) -> bool:
@@ -395,7 +395,7 @@ class Comparison:
                 continue
             a, b = file.people[pid], export.people[other]
             if _plain(a.name) != _plain(b.name):
-                yield self._row("name", pid, a.name, b.name or "nothing", "missing" if self.hidden(pid) else "other name" if _another_name(a, b) else "differs")
+                yield self._row("name", pid, self._words(a.name), self._words(b.name) or "nothing", "missing" if self.hidden(pid) else "other name" if _another_name(a, b) else "differs")
             if a.sex in SEX and a.sex != b.sex:
                 yield self._row("sex", pid, SEX[a.sex], SEX.get(b.sex, "nothing"), "contradicts" if b.sex in SEX else "missing")
             for kind, tags in EVENTS.items():
@@ -477,7 +477,12 @@ class Comparison:
         """The website may show somebody as living whom the file knows to be dead for 300 years."""
         if other not in self.back:
             return self.export.name(other)
-        return "(may be living)" if self.private(self.back[other]) else self.export.people[other].name or "(no name)"
+        return "(may be living)" if self.private(self.back[other]) else self._words(self.export.people[other].name)
+
+    def _words(self, name: str) -> str:
+        """A name as one of the two trees has it, unless it also names somebody who may be living, such as "Rosa mother of Lia Ventoinha"."""
+        strangers = any(other not in self.back or self.private(self.back[other]) for other in self.export.facts.living_names.people(name))
+        return "(name not shown)" if strangers or self.file.facts.living_names.people(name) else name
 
 
 def _dates_differ(here: Iterable[gm.Event], there: Iterable[gm.Event], tags: tuple[str, ...], other_days: Container[tuple[Any, ...]] = ()) -> tuple[str, str, str] | None:

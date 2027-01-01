@@ -145,4 +145,4 @@ def _sentence(text: str, start: int, end: int) -> str:
     first = max((m.end() for m in _SENTENCE_END.finditer(text, 0, start)), default=0)
     last = next((m.start() for m in _SENTENCE_END.finditer(text, end)), len(text))
     cut = text.rfind(" ", first, start - WIDTH // 2) + 1 if start - first > WIDTH // 2 else 0
-    return ("… " if cut else "") + hio.clean_excerpt(text[cut or first:last], WIDTH, "")
+    return hio.Excerpt(("… " if cut else "") + hio.clean_excerpt(text[cut or first:last], WIDTH, ""), text[first:last])

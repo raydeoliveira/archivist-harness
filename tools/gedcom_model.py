@@ -429,7 +429,7 @@ def _respell(word: str) -> str:
 def fold_word(word: str) -> str:
     """One word in its comparison form: `M.el`, `Manoel` and `Manuel` give the same text."""
     low = re.sub("(?<=.[^a])ã$", "ão", word.lower())  # Simã is Simão, but Saã is Sá
-    low = strip_accents(re.sub("([ãẽĩõũ])(?=[b-df-hj-np-tv-z])", r"\1n", low))  # Fernãdes, Martĩs
+    low = strip_accents(re.sub("([ãẽĩõũ])(?=[b-df-hj-np-tv-z])", r"\1n", low)).lower()  # Fernãdes, Martĩs
     plain = low.replace(".", "")
     respelled = _respell(plain)
     for form in (low, low.rstrip("."), plain, plain.replace("u", "v"), respelled):
@@ -543,10 +543,28 @@ def other_senses(name: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
     return tuple(found)
 
 
+_ROMAN_NUMBER = re.compile(r"[IVX]+")
+_NO_FIRST_NAME = PARTICLES | GENERATION_MARKS | UNKNOWN_WORDS
+
+
+@lru_cache(maxsize=65536)
+def name_parts(raw: str) -> tuple[str, str, str]:
+    """(first names, surname, what stands behind it). In "/Chan/ Siu Ming" the first names come last, as in the name of a person in China or Hungary."""
+    given, _, rest = raw.partition("/")
+    surname, _, behind = rest.partition("/")
+    if fold_words(surname) and not fold_words(_ASIDE.sub(" ", given)):
+        words = _written_words(_ASIDE.sub(" ", behind))
+        first = next((word for word in words if fold_word(word) not in TITLES), "")
+        if first and fold_word(first) not in _NO_FIRST_NAME and not _ROMAN_NUMBER.fullmatch(first):
+            return behind.strip(), surname.strip(), given.strip()
+    return given.strip(), surname.strip(), behind.strip()
+
+
 @lru_cache(maxsize=65536)
 def name_key(raw: str) -> NameKey:
-    given, slash, _ = raw.partition("/")
-    text = raw.replace("/", " ")
+    given, surname, behind = name_parts(raw)
+    slash = "/" in raw
+    text = f"{given} {surname} {behind}".replace("/", " ") if slash else raw
     aside = {w for part in _ASIDE.findall(text) for w in fold_words(part)}
     main, *others = _ALTERNATIVE.split(_ASIDE.sub(" ", text))
     for other in others:
@@ -568,7 +586,12 @@ def same_first_name(a: NameKey, b: NameKey) -> bool | None:
     for key in (a, b):
         if len(key.first) < 2 or key.first in UNKNOWN_WORDS:
             return None
-    return _found_in(a.first, (*b.words, *b.aside)) or _found_in(b.first, (*a.words, *a.aside))
+    return has_first_name(b, a.first) or has_first_name(a, b.first)
+
+
+def has_first_name(key: NameKey, first: str) -> bool:
+    """The name `key` holds this first name somewhere, perhaps in an older spelling."""
+    return _found_in(first, (*key.words, *key.aside))
 
 
 _SOUND = str.maketrans("eocb", "iusv")
@@ -672,6 +695,7 @@ class Person:
     other_dates: list[DateValue] = field(default_factory=list)  # of lines that no test knows, such as FACT, PROP and _MILT. Somebody lived then
     cited: tuple[str, ...] = ()  # as in Event, for the whole record
     fields: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of names, places, causes and other short lines
+    other_names: list[tuple[str, str]] = field(default_factory=list)  # (tag, value) of every line that gives a name or a part of one, except NAME itself
     associated: bool = False
 
     @property
@@ -731,9 +755,7 @@ class Tree:
     notes: dict[str, str] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     unread_dates: list[tuple[str, str]] = field(default_factory=list)
-
-    def names_of(self, *ids: str) -> str:
-        return ", ".join(f"{i} {self.people[i].name}" if i in self.people else i for i in ids)
+    repeated: list[Person] = field(default_factory=list)  # people whose record number somebody before them has. No test reads them, but the search for names does
 
     def names_a_source(self, item: Event | Person | Family) -> bool:
         """A link to a source record that is missing or empty names nothing."""
@@ -859,7 +881,7 @@ def iter_records(text: str, faults: LineFaults | None = None) -> Iterator[Node]:
     """Yield one nested node for every level-0 record, with CONC and CONT already joined."""
     stack: list[Node] = []
     last = 0
-    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    for line in text.replace("\ufeff", "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):  # \ufeff stands where somebody joined two files
         m = _LINE.match(line)
         if not m:
             if stack and line.strip():
@@ -891,6 +913,17 @@ def iter_records(text: str, faults: LineFaults | None = None) -> Iterator[Node]:
         yield stack[0]
 
 
+# What people type into a field that they cannot fill, and into the death of somebody who is living. It says nothing about an event.
+_NO_ANSWER = frozenset(
+    "|n|na|n a|no|nao|none|nil|tba|unknown|not known|date unknown|place unknown|unknown date|unknown place|desconhecido|desconhecida|data desconhecida|local desconhecido"
+    "|ignorado|ignorada|incerto|incerta|unbekannt|inconnu|inconnue|desconocido|desconocida|private|privado|privada|prive|privat"
+    "|living|alive|still living|still alive|is living|is alive|vivo|viva|ainda vivo|ainda viva|esta vivo|esta viva|em vida|vivant|vivante|lebt|lebend".split("|"))
+
+
+def says_nothing(text: str) -> bool:
+    return " ".join(re.sub(r"[\W_]+", " ", strip_accents(text)).lower().split()) in _NO_ANSWER
+
+
 def _event(node: Node, owner: str, tree: Tree) -> Event:
     tag = node.tag
     if tag == "EVEN":
@@ -899,10 +932,10 @@ def _event(node: Node, owner: str, tree: Tree) -> Event:
     parsed = parse_date(raw) if raw else None
     if parsed is not None and not parsed.known:
         tree.unread_dates.append((owner, raw))
-    asserted = bool(raw or node.first("PLAC").strip()) or node.value.strip().upper() not in ("", "N", "NO")
+    asserted = not (says_nothing(raw) and says_nothing(node.first("PLAC")) and says_nothing(node.value))
     doubtful = node.first("_DISPUTED_DATE").strip()
     ends = parsed is not None and parsed.known and parsed.high < OPEN_HIGH
-    bare = all(kid.tag == "_DISPUTED_DATE" or kid.tag == "DATE" and not ends for kid in node.kids)
+    bare = all(kid.tag == "_DISPUTED_DATE" or kid.tag == "DATE" and not ends or kid.tag in _ANSWERS and not kid.kids and says_nothing(kid.value) for kid in node.kids)
     return Event(tag, parsed, asserted, bare=bare, held=parse_date(doubtful) if doubtful and not raw else None,
                  cited=_cited(node), age=node.first("AGE").strip())
 
@@ -913,6 +946,7 @@ def _other_dates(record: Node) -> list[DateValue]:
     return [value for value in dates if value.known]
 
 
+_ANSWERS = frozenset({"PLAC", "NOTE", "TYPE", "CAUS", "AGE", "AGNC"})
 _TEXT_TAGS = frozenset({"NOTE", "PAGE", "TEXT", "TITL", "ABBR"})
 _LINE_END = re.compile(r"<br\s*/?>|</(?:p|div|li|tr)>", re.IGNORECASE)
 _MARKUP = re.compile(r"</?[a-zA-Z][^<>]{0,200}>")
@@ -968,6 +1002,25 @@ def _short_fields(node: Node) -> list[tuple[str, str]]:
     return out
 
 
+# Programs have many lines for a nickname, a married name or a name in another script, and most of them stand below NAME. These stand beside it too.
+NAME_LINES = frozenset("ALIA ROMN FONE NICK _AKA _AKAN _MARNM _MARN".split())
+_NO_NAME_BELOW = re.compile(r"\w*(?:NPFX|NSFX|SPFX|TYPE|DATE|PLAC)|LANG|CHAN|CREA|_?UID|EXID|_PRIM|_PREF")
+_IS_A_NAME = re.compile(r"[^\W\d_]{2}|[\u3400-\u9fff]")
+
+
+def _other_names(nodes: Iterable[Node], *, below: bool = False) -> list[tuple[str, str]]:
+    out = []
+    for node in nodes:
+        value = node.value.strip()
+        if node.tag in _OTHER_THINGS or _NO_NAME_BELOW.fullmatch(node.tag):
+            continue
+        if (below or node.tag in NAME_LINES) and _IS_A_NAME.search(value) and not _POINTER.match(value) and not re.search(r"\d", value):
+            out.append((node.tag, value))
+        if below or node.tag == "NAME" or node.tag in NAME_LINES:
+            out += _other_names(node.kids, below=True)
+    return out
+
+
 def _is_natural(node: Node, *tags: str) -> bool:
     return all(kid.value.strip().lower() in _NATURAL for kid in node.get(*tags))
 
@@ -987,6 +1040,7 @@ def _person(record: Node, tree: Tree) -> Person:
     person.cited = _cited(record)
     person.sources = _source_links(person.cited)
     person.fields = _short_fields(record)
+    person.other_names = _other_names(record.kids)
     person.associated = bool(record.get("ASSO", "ALIA"))
     return person
 
@@ -1042,8 +1096,10 @@ def parse_tree(raw: bytes) -> Tree:
             tree.sources[record.xref] = "\n".join(_texts(record, tree))
             if not any(kid.value.strip() or kid.kids for kid in record.get(*_SAYS_WHAT_IT_IS)):
                 tree.empty_sources.add(record.xref)
-        elif record.tag == "INDI" and record.xref not in tree.people:
-            tree.people[record.xref] = _person(record, tree)
+        elif record.tag == "INDI":
+            person = _person(record, tree)
+            if tree.people.setdefault(record.xref, person) is not person:
+                tree.repeated.append(person)
         elif record.tag == "FAM" and record.xref not in tree.families:
             tree.families[record.xref] = _family(record, tree)
     tree.warnings = warnings + faults.summary()

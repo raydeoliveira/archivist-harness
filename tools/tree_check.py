@@ -199,7 +199,7 @@ def format_report(report: dict[str, Any], limit: int) -> str:
     lines += [f"! {warning}" for warning in report["file_warnings"][:5]]
     if report["dates_not_understood"]:
         some = "; ".join(report["dates_not_understood"][:5])
-        lines.append(f"! {len(report['dates_not_understood'])} dates could not be read and were not tested: {some}")
+        lines.append(f"! {hio.count(len(report['dates_not_understood']), 'date')} could not be read, and nothing was compared with {'it' if len(report['dates_not_understood']) == 1 else 'them'}: {some}")
     if grown_up := report["baptized_as_adults"]:
         lines.append(f"! {hio.count(len(grown_up), 'person', 'people')} baptized as an adult, by an age or a note, so the baptism sets no limit for the birth: {', '.join(grown_up[:5])}"
                      f"{' and more' if len(grown_up) > 5 else ''}. If that is wrong, say it in other words in the note.")

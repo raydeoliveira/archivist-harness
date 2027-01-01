@@ -345,8 +345,8 @@ def _names_in(cell: str, couple: bool = False) -> list[gm.NameKey]:
 
 def _given(raw: str) -> tuple[str, ...]:
     """The first names of a person in the tree. Rosa is not one of Tomé Rosa."""
-    given, slash, _ = raw.partition("/")
-    words = gm.name_key(given if slash else raw).words
+    slash = "/" in raw
+    words = gm.name_key(gm.name_parts(raw)[0] if slash else raw).words
     return words if slash or len(words) < 2 else words[:-1]
 
 
@@ -586,14 +586,14 @@ class Comparison:
         if not wanted.known or wanted.approx:
             return ""
         for person in self._people(*self._about(record)):
-            weddings = self.facts.marriages[person.id]
+            weddings = [family for family in self.facts.marriages[person.id] if not any(pid in self.facts.living for pid in family.spouses)]
             for other in _LIFE:
                 for value in _dates(weddings if other == "wedding" else [person], other):
                     first, later = _LIFE.index(other) < _LIFE.index(kind), value.low > wanted.high
                     if value.approx or not (first and later or _LIFE.index(other) > _LIFE.index(kind) and value.high < wanted.low):
                         continue
                     again = " Parents often gave the name of a dead child again, so look for two children of this name." if first and kind in ("death", "burial") and other != "wedding" else ""
-                    return f"In the tree {person.name} has the {other} {value.raw}, and that is {'after' if later else 'before'} this {kind}. This is another person of the same name, or one of the two dates is wrong.{again}"
+                    return f"In the tree {self.facts.name(person.id) or person.id} has the {other} {value.raw}, and that is {'after' if later else 'before'} this {kind}. This is another person of the same name, or one of the two dates is wrong.{again}"
         return ""
 
     def lines(self, row: Row) -> list[dict[str, Any]]:
@@ -653,23 +653,25 @@ class Comparison:
             "state": row["state"], "means": row.state, "way": one["way"], "says": " ".join(filter(None, (WAYS[one["way"]].format(there=there), one.get("against"), one.get("also")))),
             "found": one.get("found", ""), "its_year": one.get("its_year", False), "fits_the_life": not one.get("against"),
         }
+        # This cell can say more than the kind of fact: "wife Lia Ventoinha".
+        plain = {"fact": tr.listed([*_kinds(row["fact"]), *_roles(row["fact"])]) or ("name" if _NAME.fullmatch(row["fact"]) else "another fact")} if fact == row["fact"] else {}
         if not hidden:
-            kept = [name for name in ("who", "value", "source", "state") if self.facts.living_names.people(row["name"] if name == "who" else out[name])]
+            kept = [name for name in ("who", "fact", "value", "source", "state") if self.facts.living_names.people(row["name"] if name == "who" else out[name])]
             if "who" in kept:
                 out["who"] = self.facts.show(*(person.id for person in people)) if people else record or "A person"
             if "value" in kept and one["way"] == "unreadable":
                 out["says"] = f"This line cannot be compared. {one['plain']}"
-            return out | {name: "" for name in kept if name != "who"} | ({"says": f"{out['says']} {KEPT_BACK}".strip()} if kept else {})
+            return out | {name: plain.get(name, "") for name in kept if name != "who"} | ({"says": f"{out['says']} {KEPT_BACK}".strip()} if kept else {})
         # Lists get shared. So the number has to do, and what the report says about this person stays in the report.
         unread = {"says": f"This line cannot be compared. {one['plain']}"} if one["way"] == "unreadable" else {}
-        return out | {"who": f"{record or 'A person'} (possibly living)", "value": "", "source": "", "state": row.state} | unread
+        return out | plain | {"who": f"{record or 'A person'} (possibly living)", "value": "", "source": "", "state": row.state} | unread
 
     def _who(self, row: Row, record: str, named: str) -> str:
         """The person as the report writes it, and the name in the tree when no last name is the same."""
         people = self._about(record)
         if not row["name"]:
             return self.facts.show(*people) if people else record
-        there = " and ".join(person.name for person in self._people(*people))
+        there = " and ".join(self.facts.name(person.id) or person.id for person in self._people(*people))
         return f"{record} {row['name']}{f' (in the tree {there})' if named in ('other last name', 'other first name') else ''}".strip()
 
     def _may_be_living(self, record: str, known: bool, kinds: list[str], roles: list[str], wanted: gm.DateValue, dated_long_ago: bool = False) -> bool:

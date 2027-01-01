@@ -168,6 +168,15 @@ class NameTests(unittest.TestCase):
         for one, other in (("maria", "marta"), ("domingo", "domingas"), ("rosa", "roca"), ("ventoinha", "ventura")):
             self.assertFalse(gm.alike(one, other), one)
 
+    def test_first_names_and_surname_by_the_slashes(self) -> None:
+        for raw, parts in (
+                ("Lia Graça /Ventoinha/", ("Lia Graça", "Ventoinha", "")), ("/Mo/ Fengche", ("Fengche", "Mo", "")), ("/Ventoinha/ Lia Graça", ("Lia Graça", "Ventoinha", "")),
+                ("Tomé /Papoila/ Junior", ("Tomé", "Papoila", "Junior")), ("/Papoila/", ("", "Papoila", "")), ("/Papoila/ Junior", ("", "Papoila", "Junior")), ("Lia Ventoinha", ("Lia Ventoinha", "", ""))):
+            with self.subTest(raw=raw):
+                self.assertEqual(gm.name_parts(raw), parts)
+        self.assertEqual(gm.name_key("/Ventoinha/ Lia Graça").full, gm.name_key("Lia Graça /Ventoinha/").full)
+        self.assertEqual(gm.name_key("/Mo/ Fengche").first, "fengche")
+
     def test_what_tells_namesakes_apart_is_kept(self) -> None:
         self.assertEqual(gm.name_key("Tomé Papoila, o moço").marks, {"moco"})
         self.assertEqual(gm.name_key("Tomé 2.º /Papoila/").marks, {"2"})
@@ -229,6 +238,10 @@ class DateRuleTests(unittest.TestCase):
         for name, facts in wrong.items():
             with self.subTest(name=name):
                 self.assertEqual(one(household(person("A", "Tomé /Ventoinha/", "M", *facts)), "event-order")["level"], "error")
+        for facts, clash in (
+                (("BIRT 1730", "DEAT 9 JUN 1790", "PROB 1 JUN 1790"), "probate (1 JUN 1790) stands before the death (9 JUN 1790)"),
+                (("BIRT 1730", "PROB 1 JUN 1729"), "probate (1 JUN 1729) stands before the birth (1730)"), (("PROB 1 JUN 1790", "CENS 1801"), "census (1801) stands after the probate (1 JUN 1790)")):
+            self.assertIn(clash, one(check(person("A", "Tomé /Ventoinha/", "M", *facts)), "event-order")["message"])
         fine = household(person("A", "Tomé /Ventoinha/", "M", "BIRT 1730", "BAPM 1730", "DEAT 1 JUN 1790", "BURI 2 JUN 1790", "PROB 1792"))
         self.assertEqual(found(fine, "error", "review"), set())
 
@@ -1348,6 +1361,23 @@ class DuplicateAndNameTests(unittest.TestCase):
                 self.assertEqual(one(check(person("A", name, "M", "DEAT 1770")), "odd-name")["level"], level)
         self.assertNotIn("odd-name", found(check(person("A", "Tomé de Sá de Sousa", "M", "DEAT 1770"))))
 
+    def test_a_whole_name_in_quotes_is_not_repeated_when_the_person_may_be_living(self) -> None:
+        for name in ('"Lia Ventoinha"', "(Lia Ventoinha)", "Lia Lia /Ventoinha/", "Lia 2 /Ventoinha/"):
+            with self.subTest(name=name):
+                item = one(check(person("A", name, "F", "BIRT 1975")), "odd-name")
+                self.assertIn("@A@ (possibly living)", item["message"])
+                self.assertNotRegex(item["message"], "Lia|Ventoinha|2")
+        self.assertIn('"(Lia Ventoinha)"', one(check(person("A", "(Lia Ventoinha)", "F", "DEAT 1770")), "odd-name")["message"])
+
+    def test_the_name_field_of_somebody_dead_can_name_somebody_living(self) -> None:
+        """Only the first name and surname of the dead person are left then, in every finding."""
+        lia = person("L", "Lia /Ventoinha/", "F", "BIRT 1975")
+        mother = person("M", "Rosa /Papoila/ mother of Lia Ventoinha", "F", "BIRT 1750", "DEAT 1740")
+        item = one(check(lia, mother), "event-order")
+        self.assertIn("@M@ Rosa Papoila: death (1740) stands before the birth (1750)", item["message"])
+        self.assertNotIn("Lia", item["message"])
+        self.assertIn("@M@ Rosa Papoila mother of Lia Ventoinha", one(check(mother), "event-order")["message"])
+
     def test_a_placeholder_is_not_a_parent(self) -> None:
         father = person("H", "Pai /Desconhecido/", "M")
         child = person("A", "Tomé /Ventoinha/", "M", "BIRT 1 JUN 1726", "DEAT 1790")
@@ -1611,6 +1641,17 @@ class NamedRelativeTests(unittest.TestCase):
         self.assertIn("note-parents", found(report("+1 NOTE @N1@", note)))
         self.assertIn("note-parents", found(report("+1 SOUR @S1@", "0 @S1@ SOUR\n1 NOTE @N1@", note)))
 
+    def test_a_quotation_that_ends_inside_a_name_gives_nothing_away(self) -> None:
+        """The answer shows a few words before the phrase. The cut can fall between "Lia" and "Graça", and "Graça says" alone is no name for the search."""
+        lia, hidden = person("L", "Lia /Graça/", "F", "BIRT 1977"), 0
+        for length in range(60):
+            note = f"Lia Graça has it {'so ' * 20}"[:17 + length] + ". Tomé, son of Gil Cotovia"
+            tome = person("A", "Tomé /Ventoinha/", "M", "BIRT 1 JUN 1730", "DEAT 1790", f"+1 NOTE {note}")
+            message = one(household(tome, person("X", "Gil /Cotovia/", "M", "DEAT 1799"), lia), "note-parents")["message"]
+            self.assertNotRegex(message, "Lia|Graça")
+            hidden += "these words may name somebody who is living" in message
+        self.assertGreater(hidden, 20)
+
     def test_the_subject_is_the_name_before_the_phrase(self) -> None:
         statement = nr.statements("Baptism of Rosa, daughter of Baltasar Cotovia and Úrsula")[0]
         self.assertEqual((statement.subject, statement.names), ("Rosa", (("father", "Baltasar Cotovia"), ("mother", "Úrsula"))))
@@ -1707,6 +1748,25 @@ class NameAndFieldTests(unittest.TestCase):
                 item = one(self.noted(note, living), "number-and-name")
                 self.assertIn("another name", item["message"])
                 self.assertNotIn("Zulmira", item["message"])
+
+    def test_a_living_person_is_not_named_by_part_of_the_name_either(self) -> None:
+        """The note leaves out a middle name, or uses the name that she got by her marriage."""
+        living = person("L", "Zulmira Graça /Cotovia/", "F", "+1 NAME Zulmira Graça /Cotovia/", "+2 _MARNM Tordo", "BIRT 3 MAY 1971")
+        for note in ("Told by @C@ Zulmira Cotovia.", "Told by @C@ Zulmira Tordo.", "Told by @C@ Zulmira Graça."):
+            with self.subTest(note):
+                message = one(self.noted(note, living), "number-and-name")["message"]
+                self.assertIn("The text in @A@ calls @C@ another name, but this record is @C@ Ivo Melro.", message)
+                self.assertNotIn("Zulmira", message)
+
+    def test_a_name_that_stands_in_another_field_fits_too(self) -> None:
+        def told(line: str) -> bool:
+            tecla = person("P", "Tecla /Tordo/", "F", "+1 NAME Tecla /Tordo/", line, "DEAT 1770")
+            return "number-and-name" in found(self.noted("Godparent: @P@ Rosa Melro.", tecla))
+
+        for line in ("+2 _MARNM Rosa Melro", "+2 _AKA Rosa Melro", "+2 NICK Roza", "+1 ALIA Rosa Melro", "+1 NAME Rosa /Melro/"):
+            self.assertFalse(told(line), line)
+        for line in ("+2 SURN Melro", "+2 _MARNM Melro", "+2 _PREVIOUS_NAME Rosa Melro"):  # a surname says nothing, and a name that was given up is an old mistake
+            self.assertTrue(told(line), line)
 
     def named(self, name: str, line: str) -> dict:
         return check(person("A", name, "M", *[f"+{line}"] * bool(line), "DEAT 1770"))

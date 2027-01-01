@@ -17,6 +17,7 @@ import sys
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
+import harness_io as hio  # noqa: E402
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +128,7 @@ def _doubtful(text: str, start: int, end: int) -> bool:
 
 
 def _quote(text: str, start: int, end: int) -> str:
-    return " ".join(text[max(0, start - 30):end].split())
+    return hio.Excerpt(" ".join(text[max(0, start - 30):end].split()), text[max(0, start - 110):end + 80])
 
 
 def _from_phrases(text: str) -> list[Statement]:

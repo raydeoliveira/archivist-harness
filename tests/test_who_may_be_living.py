@@ -169,6 +169,21 @@ class TrueFamilies:
             year = dice.randint(1700, 1900)
             one.facts.append((dice.choice(("RESI", "CENS", "OCCU", "EVEN")) if "event" in kind else "DEAT", date(year, 5, 4), "day"))
             return f"{one.id} got the {one.facts[-1][0]} of {year}"
+        if kind == "a probate of somebody else" and not one.died:
+            one.facts.append(("PROB", date(dice.randint(1700, 1900), 5, 4), "day"))
+            return f"{one.id} got the probate of {one.facts[-1][1].year}"
+        if kind == "husband or wife in an old family":
+            old = self.stranger("F" if one.sex == "M" else "M")
+            wrong = Couple(f"@F{len(self.couples) + 1}@", *((one, old) if one.sex == "M" else (old, one)))
+            if dice.random() < .7:
+                wrong.facts = [("MARR", old.born + years(dice.uniform(19, 30)), "day")]
+            for n in range(dice.randint(0, 3)):
+                wrong.children.append(child := self.stranger(dice.choice("MF"), old.born.year + 31 + 2 * n))
+                child.home = wrong
+            one.couples.append(wrong)
+            old.couples = [wrong]
+            self.couples.append(wrong)
+            return f"{one.id} stands in the family of {old.id} of {old.born.year}"
         return ""
 
     def records(self) -> list[str]:
@@ -230,6 +245,30 @@ class ExampleTests(unittest.TestCase):
             self.assertIn("the death doesn't fit later dates", self.lia(*facts, others=others)["@A@"], facts)
         self.assertEqual(self.lia("BIRT 1850", "DEAT 1900", "RESI 1985"), {})  # two old facts that agree
 
+    def test_a_line_that_says_nothing_is_no_death(self) -> None:
+        """Some programs write "Living" into the place of a death that never was. A burial can be ticked like a death, and a day of next year is a slip."""
+        for lines in (
+                ("+1 DEAT", "+2 PLAC Living"), ("+1 DEAT", "+2 DATE Living", "+2 PLAC ?"), ("+1 DEAT", "+2 PLAC unknown"), ("+1 DEAT", "+2 NOTE desconhecido"), ("+1 DEAT", "+2 CAUS -"),
+                ("+1 BURI Y",), ("+1 CREM Y",), ("BURI AFT 2020",), ("PROB AFT 1990",), ("DEAT 3 MAY 2090",), ("BURI 2031",)):
+            self.assertIn("@A@", self.lia("BIRT 1950", *lines), lines)
+        for lines in (
+                ("+1 DEAT", "+2 PLAC Vila Nova"), ("+1 DEAT Y", "+2 SOUR Deaths, book 3, f. 4"), ("+1 DEAT Y", "+2 CAUS fever"), ("+1 DEAT Y", "+2 NOTE Drowned near the mill."),
+                ("+1 BURI", "+2 PLAC New cemetery of Vila Nova"), ("BURI 1999",), ("PROB 1999",), ("CREM BEF 1999",)):
+            self.assertEqual(self.lia("BIRT 1950", *lines), {}, lines)
+
+    def test_a_probate_of_somebody_else(self) -> None:
+        self.assertIn("the death doesn't fit later dates", self.lia("BIRT 1975", "PROB 1850")["@A@"])
+        father = person("M", "Ivo /Melro/", "M", "BIRT 1945"), family("F", "M", "", "A", wedding="1970")
+        self.assertEqual(self.lia("PROB 1850", others=father).keys(), {"@A@", "@M@"})
+
+    def test_a_wrong_link_into_an_old_family(self) -> None:
+        """She stands as the wife of a man of 1715. His birth, his death, the wedding and the child all come through this one link, so they are one fact and not four."""
+        father = person("N", "Nuno /Melro/", "M", "BIRT 1940", "DEAT 2011"), family("F", "N", "", "A", wedding="1965")
+        old = person("T", "Tomé /Pisco/", "M", "BIRT 1715", "DEAT 1785"), person("R", "Rosa /Pisco/", "F", "BIRT 1745", "DEAT 1805"), family("G", "T", "A", "R", wedding="1742")
+        self.assertEqual(self.lia(others=(*father, *old)).keys(), {"@A@"})
+        self.assertEqual(self.lia(others=old), {})
+        self.assertEqual(self.lia(others=(*father, *old, person("Z", "Zita /Papoila/", "F", "BIRT 1700"), family("H", "", "Z", "A"))).keys(), set())  # a mother of 1700 is a second fact
+
     def test_a_wedding_that_is_wrong_for_one_is_wrong_for_both(self) -> None:
         """The wedding of 1994 stands in the tree as 1894. His parents show it. About her the tree says nothing else."""
         parents = person("W", "Rosa /Papoila/", "F", "BIRT 1935"), family("F", "", "W", "M")
@@ -249,7 +288,8 @@ class ExampleTests(unittest.TestCase):
 
 class OneMistakeTests(unittest.TestCase):
     KINDS = (
-        "wrong parents", "wrong parent", "wrong partner", "wrong child", "wrong century", "wrong decade", "wrong century of a wedding", "an event of somebody else", "a death of somebody else")
+        "wrong parents", "wrong parent", "wrong partner", "wrong child", "wrong century", "wrong decade", "wrong century of a wedding", "an event of somebody else", "a death of somebody else",
+        "a probate of somebody else", "husband or wife in an old family")
 
     def test_one_mistake_makes_nobody_living_dead(self) -> None:
         """Somebody who has a fact of the last 110 years, or whose parents, children, brothers, sisters or partner have one, must stay on the list.

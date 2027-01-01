@@ -59,6 +59,17 @@ class ReplaceTests(TreeCase):
         self.assertIn("44 people and 0 families of the old version are missing", result["reason"])
         self.assertIn("--allow-removed 44", result["reason"])
 
+    def test_a_wrong_link_of_the_new_version_does_not_name_a_living_person(self) -> None:
+        """Ana stands in an old family by mistake, and then the new version alone would take her for dead."""
+        def tree(*wife: str) -> bytes:
+            return whole(
+                person("N", "Nuno /Ventoinha/", "M", "BIRT 1940", "DEAT 2011"), person("A", "Ana /Ventoinha/", "F"), family("F", "N", "", "A", wedding="4 JUN 1965"),
+                person("T", "Tomé /Pisco/", "M", "BIRT 1715", "DEAT 1785"), person("R", "Rosa /Pisco/", "F", "BIRT 1745", "DEAT 1805"), family("G", "T", *(wife or ("",)), "R", wedding="1742"),
+                person("Z", "Zita /Papoila/", "F", "BIRT 1700"), family("H", "", "Z", *(["A"] if wife else [])))
+        _, result = self.replace(tree(), tree("A"))
+        self.assertIn("@A@ (possibly living)", json.dumps(result))
+        self.assertNotIn("Ana", json.dumps(result))
+
     def test_a_removal_on_purpose_needs_the_number(self) -> None:
         self.assertEqual(self.replace(village(50), village(48), "--allow-removed", "1")[0], 2)
         code, result = self.replace(village(50), village(48), "--allow-removed", "2", "--patch-out", str(self.dir / "undo.gz"))

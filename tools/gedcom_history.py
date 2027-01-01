@@ -186,14 +186,14 @@ def private_fields(records: Iterable[gm.Node]) -> dict[str, list[str]]:
 
 def _privacy_hits(raw: bytes, text: str, living_cutoff_year: int | None, patterns_path: Path | None) -> list[str]:
     """People who may be living, addresses, telephone numbers and the private patterns of the vault."""
-    facts = tr.Facts(gm.parse_tree(raw), gm.day_of(date.today()))
+    facts = _facts(raw)
     hits = []
     living = set(facts.living)
     if living_cutoff_year:
         first_day = gm.day_number(living_cutoff_year, 1, 1)
         living |= {
             pid for pid, latest in facts.births.latest.items()
-            if first_day <= latest < gm.OPEN_HIGH and not tr.shown_dead(facts.tree.people[pid])
+            if first_day <= latest < gm.OPEN_HIGH and (pid in facts.births.deaths_not_believed or not tr.shown_dead(facts.tree.people[pid], facts.today))
         }
     if living:
         hits.append(f"{hio.count(len(living), 'person', 'people')} may be living: no death with a date, place or source, and born less than {tr.LIVING_YEARS} years ago or without any date ({', '.join(sorted(living)[:5])})")
@@ -207,7 +207,7 @@ def _privacy_hits(raw: bytes, text: str, living_cutoff_year: int | None, pattern
             kinds[leak.kind] += 1
         elif leak.kind == "private pattern":
             kinds[f"private pattern, {leak.found}"] += 1
-    return hits + [f"{kind[0].upper()}{kind[1:]}: {count} times" for kind, count in kinds.items()]
+    return hits + [f"{kind[0].upper()}{kind[1:]}: {hio.count(count, 'time')}" for kind, count in kinds.items()]
 
 
 def audit_structure(raw_bytes: bytes) -> dict[str, Any]:
@@ -318,9 +318,13 @@ def faults_in(audit: dict[str, Any], kinds: Iterable[str] = (*_BROKEN, "line_fau
     return [text for name in kinds for text in audit[name]]
 
 
-def _probable_errors(raw: bytes) -> dict[str, str]:
-    """Key and text of what tree-check calls an error, such as a child that is older than the mother."""
-    return {f["key"]: f["message"] for f in tc.check_tree(raw)["findings"] if f["level"] == "error"}
+def _facts(raw: bytes, before: tr.Facts | None = None) -> tr.Facts:
+    """A wrong link or date in a new version can make a living person look dead. Only a death that the version `before` did not have takes the cover away."""
+    facts = tr.Facts(gm.parse_tree(raw), gm.day_of(date.today()))
+    if before:
+        people = facts.tree.people
+        facts.living |= {pid: why for pid, why in before.living.items() if pid in people and not tr.shown_dead(people[pid], facts.today)}
+    return facts
 
 
 def audit_gedcom_bytes(
@@ -330,12 +334,16 @@ def audit_gedcom_bytes(
     living_cutoff_year: int | None = None,
     extra_patterns_path: Path | None = None,
     label: str = "<inline>",
+    before: bytes | None = None,
 ) -> dict[str, Any]:
-    """`structure_ok`: people and families hang together, and nothing private was found. `clean`: also no fault in a single line and no probable error."""
+    """`structure_ok`: people and families hang together, and nothing private was found. `clean`: also no fault in a single line and no probable error.
+
+    `before`: the version that this one replaces. It may know better who is living.
+    """
     audit = audit_structure(raw_bytes)
     text, _ = gm.decode_gedcom(raw_bytes)
     private = _privacy_hits(raw_bytes, text, living_cutoff_year, extra_patterns_path) if public_check else []
-    errors = list(_probable_errors(raw_bytes).values()) if audit["indi"] else []
+    errors = [f.message for f in _findings(_facts(raw_bytes, _facts(before) if before else None)) if f.level == "error"] if audit["indi"] else []
     structure_ok = not (faults_in(audit, _BROKEN) or private)
     return {
         "source": label, **audit, "privacy_hits": private, "probable_errors": errors,
@@ -470,8 +478,7 @@ def _dated_people(finding: tr.Finding) -> set[str]:
 
 def compare_trees(before: bytes, after: bytes) -> dict[str, Any]:
     """What a new version loses against the old one, and which faults and warnings are new. Old ones are not repeated."""
-    today = gm.day_of(date.today())
-    facts_before, facts_after = (tr.Facts(gm.parse_tree(raw), today) for raw in (before, after))
+    facts_after = _facts(after, facts_before := _facts(before))
     old, new = facts_before.tree, facts_after.tree
     found_before, found_after = _findings(facts_before), _findings(facts_after)
     known = {tc.finding_key(f) for f in found_before if f.level == "error"}
@@ -504,7 +511,7 @@ def stage_b_preflight(
 ) -> dict[str, Any]:
     """Refuse a new version that is damaged, loses people or families, or brings new probable errors."""
     before, after = hio.read_verified(before_path), hio.read_verified(after_path)
-    rep = audit_gedcom_bytes(after, public_check=public_check, extra_patterns_path=extra_patterns_path if public_check else None, label=str(after_path))
+    rep = audit_gedcom_bytes(after, public_check=public_check, extra_patterns_path=extra_patterns_path if public_check else None, label=str(after_path), before=before)
     result: dict[str, Any] = {"pass": False, "audit": rep}
     if not rep["structure_ok"]:
         why = "privacy check" if rep["privacy_hits"] else "structural audit"
@@ -513,7 +520,7 @@ def stage_b_preflight(
     removed = len(changes["people_lost"]) + len(changes["families_lost"])
     if removed > allow_removed:
         return result | {"reason": (
-            f"{len(changes['people_lost'])} people and {len(changes['families_lost'])} families of the old version are missing in the new one. "
+            f"{hio.count(len(changes['people_lost']), 'person', 'people')} and {hio.count(len(changes['families_lost']), 'family', 'families')} of the old version are missing in the new one. "
             f"That usually comes from a failed read. If you removed them on purpose, add --allow-removed {removed}."
         )}
     for name, what in (("new_faults", "new fault"), ("new_probable_errors", "new probable error")):

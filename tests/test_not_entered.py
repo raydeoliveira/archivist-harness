@@ -419,6 +419,17 @@ class CompareTests(unittest.TestCase):
                 (self.assertNotIn if hidden else self.assertIn)("Cotovia" if "Cotovia" in "".join(cells.values()) else "Lina Ventoinha", answer)
                 (self.assertIn if hidden else self.assertNotIn)("possibly living", answer)
 
+    def test_the_wedding_day_of_a_living_partner_stays_hidden(self) -> None:
+        """Gil has died, and Lia may be living. Their wedding day is hers, too. A burial of 1950 does not fit his life, and the answer then looks at all his dates."""
+        couple = "0 @Y2@ INDI\n1 NAME Gil /Cotovia/\n1 SEX M\n1 BIRT\n2 DATE 1930\n1 DEAT\n2 DATE 5 MAY 1999\n0 @Y3@ INDI\n1 NAME Lia /Ventoinha/\n1 SEX F\n0 @FY@ FAM\n1 HUSB @Y2@\n1 WIFE @Y3@\n1 MARR\n2 DATE 4 JUN 1960\n"
+        tree = gm.parse_tree((TREE.replace("0 TRLR", "") + couple + "0 TRLR\n").encode())
+        for fact, when in (("burial", "7 MAY 1950"), ("wedding", "8 JUN 1961"), ("wife Lia Ventoinha", "5 MAY 1999"), ("wife", "Lia Ventoinha"), ("letter of Lia Ventoinha", "5 MAY 1999")):
+            with self.subTest(fact=fact):
+                result = ne.compare(ne.rows_of(HEAD + row(record="@Y2@", name="Gil Cotovia", date=when, fact=fact), "a.md"), tree)
+                answer = ne.format_result(result | {"reports": 1, "without_table": [], "empty_table": [], "broken_reports": []})
+                for text in (answer, json.dumps(result, ensure_ascii=False, default=str)):
+                    self.assertNotRegex(text, "Lia|Ventoinha|4 JUN 1960|8 JUN 1961")
+
     def test_a_wedding_of_two_people_whom_the_tree_has_is_shown(self) -> None:
         """Both have died, and the wedding was less than 110 years ago."""
         couple = "0 @Y2@ INDI\n1 NAME Gil /Cotovia/\n1 SEX M\n1 DEAT\n2 DATE 1970\n0 @FY@ FAM\n1 HUSB @Y2@\n1 WIFE @Y1@\n"

@@ -367,7 +367,7 @@ def plain_text(path: Path) -> str:
     except UnicodeDecodeError:
         raise ValueError(f"{NOTHING} {path} is no plain text. Save its text in a text file and give that file.") from None
     if path.suffix.lower() in {".html", ".htm"}:
-        text = re.sub(r"(?is)<(script|style)\b.*?</\1\s*>|<!--.*?-->", lambda m: "\n" * m[0].count("\n"), text)
+        text = hio.without_hidden_parts(text, lambda part: "\n" * part.count("\n"))
         text = _BLOCK.sub(lambda m: " | " + "\n" * m[0].count("\n"), text)
         text = html.unescape(re.sub(r"<[^>]+>", lambda m: " " + "\n" * m[0].count("\n"), text))
     return text

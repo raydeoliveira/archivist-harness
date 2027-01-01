@@ -219,6 +219,16 @@ class ReadbackTests(unittest.TestCase):
         self.assertEqual(report["differences"]["birth"], [{"id": "@P8@", "id_in_the_export": "@P8@", "name": "(may be living)", "file": "hidden", "export": "hidden", "way": "contradicts"}])
         self.assertIn("1 person in this file may really be living. They do not belong in a public file.", self.run_it(tree)[1])
 
+    def test_a_name_that_also_names_somebody_living_is_not_printed(self) -> None:
+        """Zita's name on the website also tells who her daughter is."""
+        tree = FILE.replace("0 @F1@ FAM", LIVING + "0 @F1@ FAM")
+        export = tree.replace("1 NAME Zita /Melra/", "1 NAME Zita /Melra/ aunt of Quiteria Rouxinol")
+        for options in ((), ("--json",)):
+            text = self.run_it(tree, export, options=options)[1]
+            self.assertNotRegex(text, "Quiteria|Rouxinol")
+            self.assertIn("Zita Melra", text)
+        self.assertEqual([(row["id"], row["export"]) for row in self.report(tree, export)["differences"]["name"]], [("@P2@", "(name not shown)")])
+
     def test_somebody_whom_only_the_export_shows_as_born_recently_is_not_printed(self) -> None:
         tree = FILE.replace("0 @F1@ FAM", LIVING.replace("1 BIRT\n2 DATE 7 JUL 1988\n", "1 DEAT Y\n") + "0 @F1@ FAM")
         report = self.report(tree, tree.replace("/Rouxinol/\n1 SEX F\n1 DEAT Y\n", "/Rouxinol/\n1 SEX F\n1 BIRT\n2 DATE 7 JUL 1988\n"))

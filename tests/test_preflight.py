@@ -734,6 +734,33 @@ class LinkTests(GateCase):
         self.assertEqual([shlex.split(command)[-1] for command in result["next"]], ["Hélder Cotovia"])
         self.assertNotIn("Graça", json.dumps(result, ensure_ascii=False))
 
+    def test_a_living_namesake_is_only_counted(self) -> None:
+        """Somebody dead has the name of the living one. So that name beside the number of the living one would give it away."""
+        mother = person("M", "Rosa /Melro/", "F", "BIRT 1905", "DEAT 1990")
+        tree = self.tree(person("L", "Lia /Ventoinha/", "F", "CENS 1950"), person("D", "Lia /Ventoinha/", "F", "BIRT 1930", "DEAT 1931"), mother)
+        about_the_dead = self.link("STOP", self.ACT, self.HAMLET, person=["@D@", "@M@"], gedcom=tree)
+        self.says(about_the_dead, "1 person who may be living has the name of @D@ Lia Ventoinha too. Look in your tree, and say in --namesakes, with the number of the record")
+        self.assertEqual(about_the_dead["facts"]["namesakes_in_tree"], {"@D@": [], "@M@": []})
+        self.hides(about_the_dead, "@L@")
+        self.link("GO", self.ACT, self.HAMLET, person=["@D@", "@M@"], gedcom=tree, namesakes="@L@ was seen in 1950, the child of this act died in 1931")
+        about_the_living = self.link("STOP", self.ACT, self.HAMLET, person=["@L@", "@M@"], gedcom=tree)
+        self.says(about_the_living, "Same name as @L@ (possibly living), not mentioned in --namesakes: @D@ (born 1930, died 1931).")
+        self.hides(about_the_living, "Lia", "Ventoinha")
+        for evidence in ((self.PARENTS, "spouse=named in the burial of 1980, f. 3"), (self.ACT,)):
+            self.hides(self.link("STOP", *evidence, person=["@D@", "@L@"], relation="same-as", gedcom=tree), "Lia", "Ventoinha")
+
+    def test_a_living_child_of_the_same_name_is_only_counted(self) -> None:
+        mother = person("M", "Rosa /Melro/", "F", "BIRT 1905", "DEAT 1990")
+        living, dead = person("L", "Lia /Ventoinha/", "F", "CENS 1950"), person("D", "Lia Graça /Ventoinha/", "F", "BIRT 1930", "DEAT 1999")
+        tree = self.tree(living, dead, mother, family("F", "", "M", "L"))
+        result = self.link("ASK", self.ACT, self.PARENTS, person=["@D@", "@M@"], gedcom=tree, namesakes="nobody else of this name")
+        self.says(result, "@M@ Rosa Melro has 1 child already who may be living, with a name and dates that fit. Look in your tree. Is it the same person?")
+        self.hides(result, "@L@")
+        tree = self.tree(living, dead, mother, family("F", "", "M", "D"))
+        result = self.link("ASK", self.ACT, self.PARENTS, person=["@L@", "@M@"], gedcom=tree, namesakes="nobody else of this name")
+        self.says(result, "@M@ Rosa Melro has a child of this name already: @D@ (born 1930, died 1999). Is it the same person?")
+        self.hides(result, "Lia", "Ventoinha")
+
 
 class WriteTests(GateCase):
     TREE = whole(
@@ -1009,6 +1036,23 @@ class PublishTests(GateCase):
         self.publish("ASK", "Three books of Vila Nova were read.", "note.md")
         self.publish("ASK", png(9, 9) + b"\xff\xfe", "page.png")
 
+    def test_the_comparison_after_the_upload_fits_the_file(self) -> None:
+        """A web page cannot be exported as a tree, so the command for a tree would only fail."""
+        self.assertEqual(self.publish("ASK", "Three books of Vila Nova were read.", "note.md")["next"], ["After the yes: upload. Then open the page on the website and compare it with this file."])
+        tree = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE))
+        self.assertEqual(tree["next"][-1], f"archivist readback {hio.quoted(str(self.dir / 'public.ged'))} EXPORT")
+
+    def test_what_no_program_can_read_needs_a_person(self) -> None:
+        text = "Thanks to the archive of São João."
+        for name, content in (("page.png", png(9, 9) + b"\xff\xfe"), ("book.pdf", b"%PDF-1.7\n" + text.encode()), ("letter.rtf", b"{\\rtf1 " + text.encode("cp1252")), ("letter.docx", b"PK\x03\x04" + text.encode()),
+                              ("letter.txt", text.encode("utf-16-le")), ("letter.txt", text.encode("utf-16-be")), ("letter.txt", text.encode("utf-32"))):
+            with self.subTest(name=name, content=content[:12]):
+                self.says(self.publish("ASK", content, name), "This is not a plain text file, so no program has looked for private data in all of it.")
+        self.says(self.publish("ASK", text.encode("mac_roman"), "letter.txt"), "It was read as Windows-1252; accents may be wrong. So a name with accents can stand in it unseen.")
+        for encoding in ("utf-8", "utf-8-sig", "utf-16"):
+            self.assertEqual(len(self.publish("ASK", text.encode(encoding), "letter.txt")["reasons"]), 3, encoding)  # the yes of a person, and two notes
+        self.says(self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).decode().encode("mac_roman")), "accents may be lost. A website can show wrong letters then.")
+
     def test_living_people_stop_the_release(self) -> None:
         for lines in (
             ("BIRT 5 MAY 1950",), ("BAPM 1990",), ("BIRT 1920",), (), ("BIRT 1950", "+1 DEAT Y"), ("BIRT 1950", "DEAT AFT 1990"), ("BIRT 1950", "DEAT unknown"),
@@ -1035,16 +1079,35 @@ class PublishTests(GateCase):
             self.says(result, kind, "@P@")
             self.assertNotIn("000 111", json.dumps(result))
 
+    def test_an_answer_never_repeats_a_private_value(self) -> None:
+        """Answers are copied into chats and reports. So they tell only where a value stands."""
+        lia = person("L", "Lia /Ventoinha/", "F", "BIRT 17 SEP 1977", "+1 EMAIL lia.melro@example.com", "+1 PHON +351 912 345 678", "+1 NOTE /Users/lia/tree/a.md")
+        couple = family("F", "A", "L", wedding="3 MAY 1999", extra=("2 PLAC Rua das Flores 7, but living at the mill",))
+        title = "0 @T@ SOUR\n1 TITL Letters of the archive to lia.melro@example.com"
+        result = self.publish("STOP", whole(*self.PEOPLE, self.SOURCE, title, lia, couple))
+        self.says(result, "e-mail address, 2 times. For example @T@ TITL; @L@ EMAIL.", "phone number, 1 time. For example @L@ PHON.", "local path, 1 time. For example @L@ NOTE.", "the title of @T@, which holds something private")
+        self.hides(result, "lia", "Lia", "912", "Flores", "1977", "1999")
+        result = self.publish("STOP", "The mill\nWrite to lia.melro@example.com\nor call +351 912 345 678 (born 1977)", "page.txt")
+        self.says(result, "e-mail address, 1 time. For example line 2.", "phone number, 1 time. For example line 3.", "1 birth less than 110 years ago: line 3.")
+        self.hides(result, "lia", "912", "1977")
+
     def test_a_recent_birth_in_a_title_or_a_note_needs_a_person(self) -> None:
         tree = gedcom(*self.PEOPLE, self.SOURCE, "0 @T@ SOUR\n1 TITL Letter from Zulmira Cotovia (born 1984) to the archive")
-        self.says(self.publish("ASK", tree), "1 birth less than 110 years ago: @T@ TITL (1984)")
+        result = self.publish("ASK", tree)
+        self.says(result, "1 birth less than 110 years ago: @T@ TITL.", "First ones: Baptisms of Vila Nova, 1690-1710; the title of @T@, which may name somebody who is living.")
+        self.hides(result, "Zulmira", "1984")
         for text, asked in (("Rui Melro, b. 3 MAY 1950, a grandson", True), ("nascida em Vila Nova em 1961", True), ("born 1850, seen again in 1990", False), ("born 1750", False)):
             shown = json.dumps(self.publish("ASK", text, "note.md")["reasons"])
             self.assertEqual("years ago" in shown, asked, text)
             self.assertNotIn("Melro", shown)
 
     def test_the_author_of_a_tree_may_be_a_living_person(self) -> None:
-        self.says(self.publish("ASK", gedcom(*self.PEOPLE, self.SOURCE, "0 @U@ SUBM\n1 NAME Zulmira Cotovia")), "names its author: Zulmira Cotovia")
+        tree = gedcom(*self.PEOPLE, self.SOURCE, "0 @U@ SUBM\n1 NAME Zulmira Cotovia")
+        self.says(self.publish("ASK", tree), "names its author: \"Zulmira Cotovia\". That may be a living person.")
+        private = self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, person("Z", "Zulmira /Cotovia/", "F", "BIRT 1984")))
+        result = self.publish("STOP", tree, made_from=str(private))
+        self.says(result, "@Z@ (@U@ NAME)", "names its author: (these words may name somebody who is living. Read them in the tree)")
+        self.hides(result, "Zulmira")
         result = self.publish("STOP", gedcom(*self.PEOPLE, "0 @U@ SUBM\n1 NAME Zulmira Cotovia\n1 ADDR Rua do Moinho 3"))
         self.says(result, "postal address of the author", "@U@ ADDR")
         self.assertNotIn("Rua do Moinho", json.dumps(result))
@@ -1253,19 +1316,52 @@ class PublishTests(GateCase):
             with self.subTest(name=name):
                 self.says(self.publish("STOP", text, name, made_from=private), "private.ged: @L@ (line 1). Take the names out")
                 self.says(self.publish("ASK", text, name), "name your own tree with --made-from")
-        for harmless in ("Her daughter Lia has the photo.", "The parish of Santa Lia Ventoinha", "Family Ventoinha", "Lia Papoila"):
+        for harmless in ("Her daughter Lia has the photo.", "Family Ventoinha", "Lia Papoila"):
             with self.subTest(harmless=harmless):
                 result = self.publish("ASK", copy.replace(b"1 BIRT", f"1 NOTE {harmless}\n1 BIRT".encode(), 1), made_from=private)
                 self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["perhaps_names_of_living_people"]), ({}, {}))
 
     def test_words_that_may_name_somebody_living_go_to_a_person(self) -> None:
         private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
-        for note in ("The act of 1841 names Lia Ventoinha.", "Lia, Ventoinha", "Photo: Lia Graça, Porto"):
+        for note in ("The act of 1841 names Lia Ventoinha.", "Lia, Ventoinha", "Photo: Lia Graça, Porto", "The parish of Santa Lia Ventoinha"):
             with self.subTest(note=note):
                 result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
                 self.says(result, "These places may name somebody who is living, or a namesake of long ago: @L@ (@A@ NOTE).", "take out the name of a living person")
                 self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["perhaps_names_of_living_people"]), ({}, {"@L@": ["@A@ NOTE"]}))
                 self.hides(result, "Lia", "Ventoinha")
+
+    def test_words_that_hardly_name_somebody_living_are_told_apart(self) -> None:
+        """Two things speak against it. Silence would be wrong, and so would the same weight as for the others."""
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        for note in ("The act of 1841 names Lia, Ventoinha.", "In 1841 the parish of Santa Lia Ventoinha"):
+            with self.subTest(note=note):
+                result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+                self.says(result, "Here the words hardly mean somebody who is living, because two things speak against it, such as an old year and a loose form: @L@ (@A@ NOTE).")
+                self.assertEqual([result["facts"][f"{how}names_of_living_people"] for how in ("", "perhaps_", "hardly_")], [{}, {}, {"@L@": ["@A@ NOTE"]}])
+                self.hides(result, "Lia", "Ventoinha")
+
+    def test_the_answer_says_for_whom_nothing_was_looked_for(self) -> None:
+        page, name = "Our cousin Lia Ventoinha sent this.", "page.txt"
+        nobody = "0 @N@ INDI\n1 SEX F\n1 BIRT\n2 DATE 1980"
+        for people, answer, text in (
+            ((self.LIA, nobody), "STOP", "1 person who may be living has no first name and surname in"), ((nobody,), "ASK", "so nothing was looked for: @N@."),
+            ((self.LIA, person("P", "/Ventoinha/", "F", "BIRT 1985"), person("Q", "Zita", "F", "BIRT 1986")), "STOP", "2 people who may be living have no first name and surname in"),
+            ((self.LIA,), "STOP", ""),
+        ):
+            result = self.publish(answer, page, name, made_from=str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, *people))))
+            self.says(result, text)
+            self.assertEqual("nothing was looked for" in json.dumps(result), bool(text))
+
+    def test_faults_of_the_tree_at_home_can_hide_people(self) -> None:
+        page, private = "Our cousin Lia Ventoinha sent this.", whole(*self.PEOPLE, self.SOURCE, self.LIA)
+        twice = whole(*self.PEOPLE, self.SOURCE, self.LIA.replace("@L@", "@A@"))
+        result = self.publish("STOP", page, "page.txt", made_from=str(self.file("twice.ged", twice)))
+        self.says(result, "twice.ged has faults, so people or names can be missing from this check. One number for two records: @A@.", "twice.ged: @A@ (line 1). Take the names out")
+        marked = private.replace(b"0 @L@", "\ufeff0 @L@".encode())
+        self.says(self.publish("STOP", page, "page.txt", made_from=str(self.file("marked.ged", marked))), "marked.ged: @L@ (line 1). Take the names out")
+        for encoding in ("utf-16-le", "utf-32"):
+            unread = self.file("unread.ged", private.decode().encode(encoding))
+            self.says(self.publish("STOP", page, "page.txt", made_from=str(unread)), f"No people were found in {unread}, so nobody was looked for.")
 
     def test_a_web_page_is_searched_line_by_line_and_so_is_its_name(self) -> None:
         private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
@@ -1273,8 +1369,7 @@ class PublishTests(GateCase):
         result = self.publish("STOP", page, "page.html", made_from=private)
         self.says(result, "private.ged: @L@ (line 3 and 1 more). Take the names out")
         self.assertEqual(result["facts"]["names_of_living_people"], {"@L@": ["line 3", "line 5"]})
-        for name in ("Lia Ventoinha.html", "lia_ventoinha.ged"):
-            content = "<p>The mill</p>" if name.endswith("html") else whole(*self.PEOPLE, self.SOURCE)
+        for name, content in (("Lia Ventoinha.html", "<p>The mill</p>"), ("lia_ventoinha.ged", whole(*self.PEOPLE, self.SOURCE)), ("lia_ventoinha.png", png(9, 9) + b"\xff\xfe"), ("Lia-Ventoinha.pdf", b"%PDF-1.7")):
             with self.subTest(name=name):
                 self.assertEqual(self.publish("STOP", content, name, made_from=private)["facts"]["names_of_living_people"], {"@L@": ["the file name"]})
 
@@ -1313,6 +1408,20 @@ class PublishTests(GateCase):
                 result = self.publish("ASK", tree, made_from=private)
                 self.hides(result, "Lia", "Ventoinha")
                 self.says(result, "(these words may name somebody who is living. Read them in the tree)")
+
+    def test_a_quotation_that_ends_inside_a_name_gives_nothing_away(self) -> None:
+        """An answer shows only the first part of a long note. The cut can fall between the words of a name, and "Lia Vent..." alone is no name for the search."""
+        tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)
+        hidden = 0
+        for start, end in (("Not proved: another man can be the father,", "as Lia Ventoinha says"), ("Rosa was born on 4 May 1700, not 3 May 1700,", "as Lia Ventoinha found"), ("So Ivo Melro, who is shown here, is not her father,", "as Lia Ventoinha told")):
+            for length in range(0, 260, 5):
+                note = f"{start} {'and so on ' * 26}"[:len(start) + 1 + length] + f" {end}."
+                private = str(self.file("private.ged", whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE, self.LIA).replace(b"1 FAMC @F@", f"1 NOTE {note}\n1 FAMC @F@".encode())))
+                copy = tree if "shown here" not in start else tree.replace(b"1 FAMC @F@", f"1 NOTE {note}\n1 FAMC @F@".encode())
+                result = self.before("publish", "ASK" if copy == tree else "STOP", file=str(self.file("public.ged", copy)), to="example.org", made_from=private)
+                self.hides(result, "Lia", "Vent")
+                hidden += "these words may name somebody who is living" in json.dumps(result)
+        self.assertGreater(hidden, 60)
 
     def test_a_copy_that_drops_a_doubt_needs_a_person(self) -> None:
         tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)

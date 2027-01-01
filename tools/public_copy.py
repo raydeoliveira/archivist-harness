@@ -63,7 +63,7 @@ def relatives_left_out(private: tr.Facts, copy: tr.Facts) -> dict[str, dict[str,
         if pid in private.living or any(other in copy.living for other in others):
             continue
         for kind, there, here in (("parents", private.homes, copy.homes), ("partners", private.marriages, copy.marriages)):
-            names = [private.tree.people[p].name for p in _couple(private, there[pid], pid) if p not in private.living and private.tree.people[p].key.full]
+            names = [name for p in _couple(private, there[pid], pid) if private.tree.people[p].key.full and (name := private.name(p))]
             if names and not any(_couple(copy, here[other], other) for other in others):
                 lost[kind][others[0]] = names
     return lost
@@ -129,4 +129,4 @@ def _named(facts: tr.Facts, name: str, people: Iterable[str]) -> bool:
 
 def _sentence(text: str, match: re.Match[str]) -> str:
     start = max(text.rfind(end, 0, match.start()) for end in (". ", "\n", "; ")) + 1
-    return hio.clean_excerpt(text[start:match.end() + 60], 200, "")
+    return hio.Excerpt(hio.clean_excerpt(text[start:match.end() + 60], 200, ""), text[start:match.end() + 140])

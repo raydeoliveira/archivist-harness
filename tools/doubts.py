@@ -51,13 +51,14 @@ _COUPLE = re.compile(r"\b(?:husband|wife|spouse|married|marriage|wedding|marido|
 
 
 def doubt_in(text: str, *about: re.Pattern[str]) -> str:
-    """The first sentence with a doubt and what follows it, cut to one line, or "". With `about`, only a doubt about such things."""
+    """The first sentence with a doubt and what follows it, as an excerpt of one line, or "". With `about`, only a doubt about such things."""
     sentences = _SENTENCE_END.split(unicodedata.normalize("NFC", text))
     for number, sentence in enumerate(sentences):
         found = _DOUBT.search(_NO_DOUBT.sub(lambda m: " " * len(m[0]), sentence))
         if found and (not about or any(words.search(sentence) for words in about)):
             start = sentence.rfind(" ", 0, max(0, found.start() - WIDTH // 3)) + 1 if found.start() > WIDTH // 2 else 0
-            return ("…" if start else "") + hio.clean_excerpt(" ".join([sentence[start:], *sentences[number + 1:]]), WIDTH, "")
+            whole = " ".join([sentence, *sentences[number + 1:]])
+            return hio.Excerpt(("…" if start else "") + hio.clean_excerpt(whole[start:], WIDTH, ""), whole[:start + WIDTH + 80])
     return ""
 
 
