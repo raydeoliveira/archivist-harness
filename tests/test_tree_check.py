@@ -338,6 +338,7 @@ class OpenDateTests(unittest.TestCase):
     def test_the_burial_closes_an_open_death(self) -> None:
         mother = person("W", "Quitéria /Papoila/", "F", "BIRT 1700", "DEAT AFT 1720", "BURI 5 MAY 1725")
         late = one(check(COUPLE[0], mother, person("A", "Tecla /Ventoinha/", "F", "BIRT 5 JUN 1735", "DEAT 1790"), family("F", "H", "W", "A")), "born-after-parent-death")
+        self.assertIn("was dead at the birth of the only child: @A@ Tecla Ventoinha", late["message"])
         self.assertIn("(buried 5 MAY 1725) was dead", late["message"])
 
     def test_an_event_outside_a_life_with_an_open_end(self) -> None:
@@ -724,6 +725,7 @@ class WrongMarriageTests(unittest.TestCase):
 
     def test_a_child_on_the_wrong_marriage(self) -> None:
         item = one(self.tree("G"), "other-marriage")
+        self.assertIn("before the birth of the only child of @G@ with @V@", item["message"])
         self.assertEqual((item["level"], set(item["records"])), ("review", {"@H@", "@A@", "@V@", "@W@", "@G@", "@F@"}))
         self.assertIn("Which marriage do they belong to?", item["message"])
         self.assertIn("other-marriage", found(self.tree("G", second="")))

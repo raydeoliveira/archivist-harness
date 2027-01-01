@@ -532,7 +532,7 @@ def born_after_parent_death(facts: Facts) -> Iterator[Finding]:
             details = "; ".join(f"{facts.show(cid)} ({facts.when(cid, w.text)})" for cid, w in late)
             yield Finding(
                 "born-after-parent-death", _level(sure), 80 + min(15, days // 365), [pid, *(c for c, _ in late)], [family.id],
-                f"The {role} {facts.show(pid)} ({facts.when(pid, end.text)}) was dead when {_share([c for c, _ in late], len(dated))} was born: {details}.",
+                f"The {role} {facts.show(pid)} ({facts.when(pid, end.text)}) was dead at the birth of {_share([c for c, _ in late], len(dated))}: {details}.",
                 [end.text, *(w.text for _, w in late)],
             )
 
@@ -668,8 +668,8 @@ def _other_marriage_finding(facts: Facts, pid: str, home: gm.Family, other: gm.F
     of_home = f"wedding {facts.wedding(home)}" if own else "no wedding date"
     return Finding(
         "other-marriage", level, 74 if own else 66, [pid, *(c for c, _ in fits), *linked, partner], [home.id, other.id],
-        f"{facts.show(pid)} had married {facts.show(partner)} ({other.id}, {facts.wedding(other)}) before {_share([c for c, _ in fits], total)} "
-        f"of {home.id} with {facts.show(*linked) or 'nobody'} ({of_home}) was born: {details}. Which marriage do they belong to?",
+        f"{facts.show(pid)} had married {facts.show(partner)} ({other.id}, {facts.wedding(other)}) before the birth of {_share([c for c, _ in fits], total)} "
+        f"of {home.id} with {facts.show(*linked) or 'nobody'} ({of_home}): {details}. Which marriage do they belong to?",
         [wedding.raw, own.raw if own else "", *(w.text for _, w in fits)],
     )
 
