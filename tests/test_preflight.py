@@ -1218,24 +1218,54 @@ class PublishTests(GateCase):
     def test_no_text_may_name_somebody_who_may_be_living(self) -> None:
         private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
         copy = whole(*self.PEOPLE, self.SOURCE)
-        for note in ("Her daughter Lia Ventoinha, who is shown here, has the photo.", "Perhaps born earlier, as Lia da Ventoinha told.", "(LIA GRAÇA VENTOINHA)", "Photo: Lia Graça, Porto", "Lia\u00a0Ventoinha"):
+        for note in ("Her daughter Lia Ventoinha, who is shown here, has the photo.", "Perhaps born earlier, as Lia da Ventoinha told.", "(LIA GRAÇA VENTOINHA)", "Lia\u00a0Ventoinha"):
             with self.subTest(note=note):
                 result = self.publish("STOP", copy.replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
-                self.says(result, f"names people who may be living, by the record number of {private}: @A@ NOTE names @L@.", "Take the names out, or find a death record.")
+                self.says(result, f"names 1 person who may be living, by the record number of {private}: @L@ (@A@ NOTE).", "Take the names out, or find a death record.")
                 self.hides(result, "Lia", "LIA", "Ventoinha", "VENTOINHA")
         for name, text in (("page.html", "<p>Our cousin Lia <b>Ventoinha</b> sent this.</p>"), ("page.md", "Thanks to Lia&nbsp;Ventoinha.")):
             with self.subTest(name=name):
-                self.says(self.publish("STOP", text, name, made_from=private), "private.ged: @L@. Take the names out")
+                self.says(self.publish("STOP", text, name, made_from=private), "private.ged: @L@ (line 1). Take the names out")
                 self.says(self.publish("ASK", text, name), "name your own tree with --made-from")
-        for harmless in ("Her daughter Lia has the photo.", "Lia, Ventoinha", "The parish of Santa Lia Ventoinha", "Family Ventoinha", "Lia Papoila"):
+        for harmless in ("Her daughter Lia has the photo.", "The parish of Santa Lia Ventoinha", "Family Ventoinha", "Lia Papoila"):
             with self.subTest(harmless=harmless):
                 result = self.publish("ASK", copy.replace(b"1 BIRT", f"1 NOTE {harmless}\n1 BIRT".encode(), 1), made_from=private)
-                self.assertEqual(result["facts"]["names_of_living_people"], {})
+                self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["perhaps_names_of_living_people"]), ({}, {}))
+
+    def test_words_that_may_name_somebody_living_go_to_a_person(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        for note in ("The act of 1841 names Lia Ventoinha.", "Lia, Ventoinha", "Photo: Lia Graça, Porto"):
+            with self.subTest(note=note):
+                result = self.publish("ASK", whole(*self.PEOPLE, self.SOURCE).replace(b"1 BIRT", f"1 NOTE {note}\n1 BIRT".encode(), 1), made_from=private)
+                self.says(result, "These places may name somebody who is living, or a namesake of long ago: @L@ (@A@ NOTE).", "take out the name of a living person")
+                self.assertEqual((result["facts"]["names_of_living_people"], result["facts"]["perhaps_names_of_living_people"]), ({}, {"@L@": ["@A@ NOTE"]}))
+                self.hides(result, "Lia", "Ventoinha")
+
+    def test_a_web_page_is_searched_line_by_line_and_so_is_its_name(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        page = "<html>\n<p>The mill</p>\n<img src='a.jpg' alt='Lia Ventoinha'>\n<p>Lia Papoila</p>\n<p>Thanks to Lia &amp; Gil Ventoinha</p>\n</html>"
+        result = self.publish("STOP", page, "page.html", made_from=private)
+        self.says(result, "private.ged: @L@ (line 3 and 1 more). Take the names out")
+        self.assertEqual(result["facts"]["names_of_living_people"], {"@L@": ["line 3", "line 5"]})
+        for name in ("Lia Ventoinha.html", "lia_ventoinha.ged"):
+            content = "<p>The mill</p>" if name.endswith("html") else whole(*self.PEOPLE, self.SOURCE)
+            with self.subTest(name=name):
+                self.assertEqual(self.publish("STOP", content, name, made_from=private)["facts"]["names_of_living_people"], {"@L@": ["the file name"]})
+
+    def test_a_person_can_accept_words(self) -> None:
+        private = str(self.file("private.ged", whole(*self.PEOPLE, self.SOURCE, self.LIA)))
+        page = "<p>The mill of Lia Ventoinha stood here.</p>"
+        for allowed, answer in (("mill of Lia Ventoinha", "ASK"), ("lia ventoinha", "ASK"), ("Ventoinha", "STOP"), ("mill of Lia", "STOP")):
+            with self.subTest(allowed=allowed):
+                (self.vault / "living_shield_patterns.json").write_text(json.dumps({"forbidden_patterns": ["Zulmira"], "allowed_patterns": [allowed]}), encoding="utf-8")
+                result = self.publish(answer, page, "page.html", made_from=private)
+                self.assertEqual(result["facts"]["names_of_living_people"], {} if answer == "ASK" else {"@L@": ["line 1"]})
+        self.says(result, "Then a person adds the words to allowed_patterns in living_shield_patterns.json.")
 
     def test_a_name_that_somebody_dead_has_too_gives_nobody_away(self) -> None:
         for name, note, answer in (
             ("Lia /Ventoinha Melro/", "The act of 1841 names Lia Ventoinha.", "ASK"), ("Lia /Ventoinha Melro/", "Told by Lia Graça Ventoinha.", "STOP"),
-            ("Ana Lia /Ventoinha/", "The act of 1841 names Ana Lia Ventoinha.", "ASK"), ("Ana Lia /Ventoinha/", "The act of 1841 names Lia Ventoinha.", "STOP"),
+            ("Ana Lia /Ventoinha/", "The act of 1841 names Ana Lia Ventoinha.", "ASK"), ("Ana Lia /Ventoinha/", "The act names Lia Ventoinha.", "STOP"),
             ("Lia /Ventoinha/", "Lia Ventoinha stands in the act of 1841.", "ASK"), ("Ana Lia /Ventoinha/", "Ana Lia Ventoinha stands in the act of 1841.", "ASK"),
         ):
             with self.subTest(name=name, note=note):
@@ -1256,7 +1286,7 @@ class PublishTests(GateCase):
                 private = str(self.file("private.ged", whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE, self.LIA).replace(b"1 FAMC @F@", f"1 NOTE {note}\n1 FAMC @F@".encode())))
                 result = self.publish("ASK", tree, made_from=private)
                 self.hides(result, "Lia", "Ventoinha")
-                self.says(result, "(these words name somebody who may be living. Read them in the tree)")
+                self.says(result, "(these words may name somebody who is living. Read them in the tree)")
 
     def test_a_copy_that_drops_a_doubt_needs_a_person(self) -> None:
         tree = whole(*self.PEOPLE, family("F", "A", "", "B"), self.SOURCE)

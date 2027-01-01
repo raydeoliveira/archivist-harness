@@ -28,6 +28,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import gedcom_model as gm  # noqa: E402
 import harness_io as hio  # noqa: E402
+import living_names as ln  # noqa: E402
 import named_relatives as nr  # noqa: E402
 import text_facts as tf  # noqa: E402
 import vault_lookup as vl  # noqa: E402
@@ -203,9 +204,6 @@ class _Lists(dict):
         self.setdefault(key, []).append(item)
 
 
-_SAINTS = frozenset("s sao san santo santa sto sta st saint".split())  # "São Miguel de Oliveira" is a parish
-
-
 class Facts:
     """A tree plus the small indexes that several tests share."""
 
@@ -245,33 +243,12 @@ class Facts:
         return _after(self.births.latest[pid], YEARS_LATER[role]) > self.first_living_day
 
     @cached_property
-    def _by_first_name(self) -> tuple[dict[str, list[tuple[str, frozenset[str]]]], dict[str, list[tuple[str, frozenset[str]]]]]:
-        """(those who may be living, all others): by the first name, the record and all other words of the name."""
-        living, others = _Lists(), _Lists()
-        for person in self.tree.people.values():
-            for key in {gm.name_key(name) for name in person.names}:
-                if len(key.first) > 1 and key.rest and not key.nobody:
-                    (living if person.id in self.living else others).add(key.first, (person.id, frozenset(key.rest)))
-        return living, others
-
-    def named_living(self, text: str) -> list[str]:
-        """People who may be living and whose first name and a surname stand in this text.
-
-        A name that somebody dead has too is not among them, because nobody can tell who is meant: "Ana Rosa Melro" is not Rosa Melro.
-        """
-        living, others = self._by_first_name
-        found: dict[str, None] = {}
-        for words in gm.names_run(text):
-            for at, first in enumerate(words):
-                for pid, rest in living.get(first, ()) if not at or words[at - 1] not in _SAINTS else ():
-                    end = next((n for n in range(at + 1, len(words)) if words[n] not in rest), len(words))
-                    if end > at + 1 and not any(rest_of_other.issuperset(words[start + 1 : end]) for start in range(max(at - 3, 0), at + 1) for _, rest_of_other in others.get(words[start], ())):
-                        found[pid] = None
-        return list(found)
+    def living_names(self) -> ln.LivingNames:
+        return ln.LivingNames(self.tree, self.living, gm.year_of(self.first_living_day), gm.year_of(self.today))
 
     def quote(self, text: str) -> str:
         """The words of a note for an answer. Answers get shared, so words that name somebody who may be living stay in the tree."""
-        return "(these words name somebody who may be living. Read them in the tree)" if self.named_living(text) else f'"{text}"'
+        return "(these words may name somebody who is living. Read them in the tree)" if self.living_names.people(text) else f'"{text}"'
 
     @cached_property
     def own_dates(self) -> dict[str, _OwnDates]:
@@ -1668,7 +1645,7 @@ def _named_finding(facts: Facts, person: gm.Person, linked: dict, relation: str,
     named = ", ".join(f"{role} {name}" for (role, _), name in unique.items())
     against = [pid for role in dict.fromkeys(role for role, _ in unique) for pid in dict.fromkeys(linked[role])]
     hidden = person.id in facts.living or any(
-        facts.unknown_may_be_living(person.id, "husband or wife" if role == "spouse" else role) or facts.named_living(name) for (role, _), name in unique.items())
+        facts.unknown_may_be_living(person.id, "husband or wife" if role == "spouse" else role) or facts.living_names.people(name) for (role, _), name in unique.items())
     quote = "" if hidden else f" Text: {facts.quote(items[0][2][:160])}"
     named = "somebody else" if hidden else named
     return Finding(

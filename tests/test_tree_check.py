@@ -1439,7 +1439,7 @@ class NamedRelativeTests(unittest.TestCase):
         self.assertNotIn("Cotovia", json.dumps(one_of_two))
 
     def test_the_words_of_a_note_name_nobody_who_may_be_living(self) -> None:
-        for name, words in (("Lia Pisco", "(these words name somebody who may be living. Read them in the tree)"), ("Ana Pisco", "as Ana Pisco found")):
+        for name, words in (("Lia Pisco", "(these words may name somebody who is living. Read them in the tree)"), ("Ana Pisco", "as Ana Pisco found")):
             with self.subTest(name=name):
                 rui = person("A", "Rui /Ventoinha/", "M", "BIRT 3 MAY 1730", "DEAT 1790", f"+1 NOTE Rui was born on 4 May 1730, not 3 May 1730, as {name} found.")
                 report = check(rui, person("L", "Lia /Pisco/", "F", "BIRT 17 SEP 1977"), only=["given-up-date"])

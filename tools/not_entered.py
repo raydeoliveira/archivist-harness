@@ -653,7 +653,7 @@ class Comparison:
             "found": one.get("found", ""), "its_year": one.get("its_year", False), "fits_the_life": not one.get("against"),
         }
         if not hidden:
-            return out | {name: "" for name in ("source", "state") if self.facts.named_living(out[name])}
+            return out | {name: "" for name in ("source", "state") if self.facts.living_names.people(out[name])}
         # Lists get shared. So the number has to do, and what the report says about this person stays in the report.
         unread = {"says": f"This line cannot be compared. {one['plain']}"} if one["way"] == "unreadable" else {}
         return out | {"who": f"{record or 'A person'} (possibly living)", "value": "", "source": "", "state": row.state} | unread

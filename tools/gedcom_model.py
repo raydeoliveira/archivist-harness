@@ -518,16 +518,6 @@ def _name_words(text: str) -> list[str]:
     return words
 
 
-_BREAK = re.compile(r"[,;:!?()\[\]\"“”«»]+")
-
-
-def names_run(text: str) -> Iterator[list[str]]:
-    """The words of a text that can be parts of a name, without "de" and the like, up to each comma or bracket. To look for a name that is known."""
-    for piece in _BREAK.split(text.replace("/", " ")):
-        if words := [word for word in fold_words(piece) if word not in PARTICLES]:
-            yield words
-
-
 @lru_cache(maxsize=65536)
 def other_senses(name: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """This name with its unclear short forms in their second sense, and which ones these are: (("Domingos Melro", ('"D.o" can be Domingos',)),).

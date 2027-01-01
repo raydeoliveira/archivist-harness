@@ -963,7 +963,7 @@ def _publish(gate: Gate) -> None:
     else:
         _internal_text(gate, [("", text)], private)
         if at_home := _private_tree(gate):
-            _living_names(gate, [("", text)], at_home)
+            _living_names(gate, [("the file name", path.name), ("", text)], at_home, private)
         else:
             gate.note("Does this text speak of your family? Then name your own tree with --made-from, and the names of people who may be living are looked for.")
     _internal_text(gate, [("file name", path.name)], private)
@@ -1002,7 +1002,7 @@ def _publish_tree(gate: Gate, raw: bytes, private: pt.PrivatePatterns | None) ->
     if private_one:
         people = [record for record in records if record.tag == "INDI"]
         names = {(f"{person.xref} {node.tag}", node.value) for person in people for node in person.lines() if node.tag in _NAMES}
-        _living_names(gate, (told for told in _record_texts(records) if told not in names), private_one)
+        _living_names(gate, [("the file name", Path(gate.given["file"]).name), *(told for told in _record_texts(records) if told not in names)], private_one, private)
         _living_namesakes(gate, sorted(names), private_one)
         facts.same_day_elsewhere = pc.born_and_baptized_on_one_day(private_one, facts)
     found = _not_accepted(gate, tc.run_tests(facts, tr.TESTS))
@@ -1121,21 +1121,31 @@ def _private_tree(gate: Gate) -> tr.Facts | None:
     return tr.Facts(gm.load_tree(Path(path)), gm.day_of(date.today())) if (path := gate.given.get("made_from")) else None
 
 
-def _named(texts: Iterable[tuple[str, str]], at_home: tr.Facts) -> dict[str, str]:
-    """Where a text names somebody who may be living -> the record of that person at home. Never the name."""
-    return {" ".join(where.split()): ", ".join(people) for where, text in texts if (people := at_home.named_living(pt.as_read(text)))}
+def _living_names(gate: Gate, texts: Iterable[tuple[str, str]], at_home: tr.Facts, private: pt.PrivatePatterns | None) -> None:
+    """Where the texts name somebody who may be living, by the record of that person at home. Never the name."""
+    sure, perhaps = defaultdict(list), defaultdict(list)
+    for where, text in texts:
+        for hit in at_home.living_names.hits(text, private.allowed if private else ()):
+            (sure if hit.sure else perhaps)[hit.person].append(" ".join(where.split()) or f"line {hit.line}")
+    gate.facts |= {"names_of_living_people": sure, "perhaps_names_of_living_people": perhaps}
+    accept = f"Is it somebody else, or your own name that may be public? Then a person adds the words to allowed_patterns in {pt.PRIVATE_PATTERNS_FILE}."
+    if sure:
+        gate.stop(f"The text names {hio.count(len(sure), 'person', 'people')} who may be living, by the record number of {gate.given['made_from']}: {_places_of(sure)}. Take the names out, or find a death record. {accept}")
+    if perhaps:
+        gate.ask(f"These places may name somebody who is living, or a namesake of long ago: {_places_of(perhaps)}. Look at each one, and take out the name of a living person. {accept}")
+    if hidden := at_home.living_names.shared_with_the_dead:
+        gate.note(f"{hio.count(hidden, 'person', 'people')} who may be living {'has' if hidden == 1 else 'have'} the first name and surname of somebody dead in {gate.given['made_from']}. "
+                  "Where a text gives only these two words, this check says nothing. Look for them yourself.")
 
 
-def _living_names(gate: Gate, texts: Iterable[tuple[str, str]], at_home: tr.Facts) -> None:
-    gate.facts["names_of_living_people"] = found = _named(texts, at_home)
-    if found:
-        some = "; ".join(f"{where} names {people}" if where else people for where, people in list(found.items())[:SHOWN_AT_MOST])
-        gate.stop(f"The text names people who may be living, by the record number of {gate.given['made_from']}: {some}. Take the names out, or find a death record.")
+def _places_of(people: dict[str, list[str]]) -> str:
+    some = [f"{pid} ({places[0]}{f' and {len(places) - 1} more' if len(places) > 1 else ''})" for pid, places in list(people.items())[:SHOWN_AT_MOST]]
+    return "; ".join(some + [f"and {len(people) - len(some)} more. The same command with --json lists them all"] * (len(people) > len(some)))
 
 
 def _living_namesakes(gate: Gate, names: Iterable[tuple[str, str]], at_home: tr.Facts) -> None:
     """Somebody in the copy has a name that only a person has who may be living."""
-    found = {where.split()[0]: people for where, people in _named(names, at_home).items()}
+    found = {where.split()[0]: ", ".join(people) for where, name in names if (people := at_home.living_names.same_name(name))}
     gate.facts["names_like_living_people"] = found
     if found:
         some = "; ".join(f"{xref} ({people})" for xref, people in list(found.items())[:SHOWN_AT_MOST])
