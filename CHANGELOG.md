@@ -31,6 +31,7 @@ Privacy:
 Also changed:
 
 - `archivist before publish` takes `--ignore FILE`, the same list of accepted findings as `tree-check`.
+- Names in notes end with their sentence now. "Widower of Rosa Papoila. He came from ..." gave the name *Rosa Papoila. He*, and so it was with 482 of 18,890 names in our tree.
 - A convert who was baptized as a grown-up is no longer taken for a baby, if the age or a note says so. `ADOP` alone is enough for an adopted child who has only one family. A year such as 10000 no longer stops the check. `archivist not-entered` also finds a marriage that only the family record names.
 - A helper that hadn't written these checks found 25 faults in them, although 814 tests had passed. Its worst find: our own advice made eight of nine other mistakes invisible. We repaired them, and it looked again, and once more. It found 15 others, among them the woman of 1970, and then 17. All 57 are repaired, and every repair in the program has a test.
 - Four tests now invent families by the hundred and compare the answers. One works out with a second calculation whether the dates of a family can be right at all. It found two gaps that all three reviews had missed.

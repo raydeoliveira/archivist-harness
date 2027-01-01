@@ -441,6 +441,13 @@ def fold_word(word: str) -> str:
     return respelled
 
 
+def is_short_form(word: str) -> bool:
+    """`Ant.`, `Fran.co` and `Roiz` leave letters out. `Manoel` and `Thome` are only old spellings."""
+    low = strip_accents(word.lower())
+    full = next((table[form] for form in (low, low.rstrip(".")) for table in (_EXPAND, _FIRST) if form in table), "")
+    return len(full) > len(low.replace(".", "")) + 1
+
+
 def _words(text: str) -> frozenset[str]:
     """Words as written and in their comparison form, because folding changes some of them ("incognito", "y")."""
     return frozenset(text.split()) | {fold_word(w) for w in text.split()}

@@ -1615,6 +1615,26 @@ class NamedRelativeTests(unittest.TestCase):
         statement = nr.statements("Baptism of Rosa, daughter of Baltasar Cotovia and Úrsula")[0]
         self.assertEqual((statement.subject, statement.names), ("Rosa", (("father", "Baltasar Cotovia"), ("mother", "Úrsula"))))
 
+    def test_a_name_ends_with_its_sentence(self) -> None:
+        for note, *names in (
+            ("Widower of Tecla Cotovia. He came from Serra.", "Tecla Cotovia"), ("Son of Baltasar Cotovia. The bride was Rosa and Gil came too.", "Baltasar Cotovia"),
+            ("filho de Baltasar Cotovia e de Úrsula Melro. Avós paternos: Gil e Rosa", "Baltasar Cotovia", "Úrsula Melro"), ("Son of Gil Ant.a. Padrinhos: Rui e Rosa", "Gil Ant.a"),
+            ("Son of Baltasar Cotovia. Rosa Papoila came too.", "Baltasar Cotovia"), ("Pais: Baltasar Cotovia, Úrsula Melro. Padrinhos: Gil, Rosa", "Baltasar Cotovia", "Úrsula Melro"),
+            ("Pai: Baltasar Cotovia. Mãe: Úrsula", "Baltasar Cotovia"),
+            # These full stops belong to short forms and titles.
+            ("Son of Franc. Ant.o Cotovia and M.a Marq. Melro", "Franc. Ant.o Cotovia", "M.a Marq. Melro"), ("Son of Padre. Gil Cotovia", "Padre. Gil Cotovia"), ("Widow of Rui S. José", "Rui S. José"),
+        ):
+            with self.subTest(note=note):
+                self.assertEqual([[name for _, name in statement.names] for statement in nr.statements(note)], [names])
+
+    def test_the_first_name_of_a_sentence_is_its_subject(self) -> None:
+        for note, subject in (
+            ("The witness was Gil Cotovia. Rosa Papoila, daughter of Baltasar Melro", "Rosa Papoila"), ("The act names Gil Ant. Cotovia, son of Baltasar Melro", "Gil Ant. Cotovia"),
+            ("The witness was Gil Cotovia. Son of Baltasar Melro", ""), ("Godparents: Gil and Rosa. Rui Cotovia, son of Baltasar Melro", "Rui Cotovia"),
+        ):
+            with self.subTest(note=note):
+                self.assertEqual([statement.subject for statement in nr.statements(note)], [subject])
+
 
 def source(xref: str, title: str) -> str:
     return f"0 @{xref}@ SOUR\n1 TITL {title}"

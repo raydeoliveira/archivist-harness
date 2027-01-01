@@ -86,17 +86,34 @@ _KEYWORDS = re.compile(
 )
 
 
-def _ends_sentence(name: str) -> bool:
-    """`Gomes.` ends a sentence; `M.el`, `Fr.co` and `Ant.` are abbreviations."""
-    last = name.split()[-1]
-    return last.endswith(".") and "." not in last[:-1] and len(last) > 5
+# What may follow a full stop after a name: "widow of Rosa Papoila. The bride ...", and not "widow of Ant. Papoila".
+_STOP = re.compile(rf"(?<![\w.])([\w'’~.ªº]+)\.[ \t]+(?=({_CAPITAL}))")
+_BEGINS_SENTENCE = frozenset(
+    "the this that these both but and no not he she it his her its they their in on at as by for from one all read see compare born died buried "
+    "baptized baptised married witness witnesses godparents godfather godmother sponsors parents bride groom o os um uma ele ela foi era no na em por "
+    "padrinho padrinhos madrinha testemunha testemunhas avos pais noiva noivo".split()
+)
+
+
+def _ends_sentence(word: str) -> bool:
+    """`Gomes.` ends a sentence. `M.el.`, `Franc.` and `S.` are short forms, and a word of fewer than four letters may be one."""
+    bare = word.rstrip(".")
+    return len(bare) > 3 and "." not in bare and not gm.is_short_form(f"{bare}.") and gm.strip_accents(bare.lower()) not in gm.TITLES
+
+
+def _sentences_apart(text: str) -> str:
+    """The text with a line break after each sentence, because no name runs over a line break. The space behind it shows that the sentence ends there too."""
+    def cut(m: re.Match) -> str:
+        ends = gm.strip_accents(m[2].lower()) in _BEGINS_SENTENCE or _ends_sentence(m[1])
+        return f"{m[1]}.\n " if ends else m[0]
+    return _STOP.sub(cut, text)
 
 
 def _subject_before(text: str, start: int) -> tuple[str, str] | None:
     """(name, ID) just before the phrase; empty when a sentence starts here; None when it is unclear."""
     before = text[max(0, start - 90):start]
     m = _SUBJECT.search(before)
-    if m and not _ends_sentence(m["name"]):
+    if m and not (m["name"].endswith(".") and _ends_sentence(m["name"].split()[-1])):
         return m["name"].strip(" ."), (m["id"] or m["id2"] or "").strip("@")
     if m or _FRESH_START.search(before):
         return "", ""
@@ -136,7 +153,8 @@ def _from_labels(text: str) -> list[Statement]:
     out = []
     for m in _LABEL_LINE.finditer(text):
         role = _LABELS[m[1].casefold()]
-        names = [found[1] for part in _BORN.sub("", m[2]).split(",") if (found := _LEADING_NAME.match(part))]
+        first_sentence = _sentences_apart(_BORN.sub("", m[2])).split("\n")[0]
+        names = [found[1].strip(" .") for part in first_sentence.split(",") if (found := _LEADING_NAME.match(part))]
         if role == "parents":
             pairs = (("father", names[0]), ("mother", names[1])) if len(names) == 2 else ()
         else:
@@ -153,7 +171,7 @@ def statements(text: str) -> tuple[Statement, ...]:
     if not _KEYWORDS.search(text):
         return ()
     text = _RESTORED.sub(r"\1\2", text)
-    return tuple(_from_phrases(text) + _from_labels(text))
+    return tuple(_from_phrases(_sentences_apart(text)) + _from_labels(text))
 
 
 def _surnames_meet(a: gm.NameKey, b: gm.NameKey) -> bool:
