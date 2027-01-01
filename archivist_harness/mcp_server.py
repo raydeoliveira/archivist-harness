@@ -274,7 +274,7 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "archivist_acts", "The List of All Acts of a Book",
         "One list for each register, with one line for each act, so that the next question finds its act without opening the pages again. new: make the empty list of a register; then write your lines into that file. "
-        "check: what is wrong in which line, and which pictures nobody has listed. match: compare all acts with the family tree and with the empty searches. "
+        "check: what is wrong in which line, and which pictures nobody has listed. match: compare all acts with the family tree and with the empty searches, and name the dates of the tree that cite no source and stand on the very day of an act. "
         "Hints are no proof: open the page before you use a name or a date.",
         _schema(
             ("action",), action=_text(enum=["new", "check", "match"]), code=_text("Shelf code of the register, for example CNT14/3/7. For check and match: without it, all lists.", longest=256, default=""),
@@ -621,7 +621,7 @@ def _acts(a: dict[str, Any]) -> dict[str, Any]:
         return {"answer": acts.new_list(vault, a["code"]).splitlines()}
     if action == "match":
         _require(a, action, "gedcom_path")
-        return _cut(acts.compare(vault, Path(a["gedcom_path"]), wanted), a["limit"], *acts.GROUPS, "wrong_empty_searches")
+        return _cut(acts.compare(vault, Path(a["gedcom_path"]), wanted), a["limit"], *acts.GROUPS, "wrong_empty_searches", "dates_without_source")
     return {"lists": [_cut(acts.report(one, bc.card_of(vault, one.book)), a["limit"], "wrong", "look_again") for one in acts.find_lists(vault, wanted)]}
 
 

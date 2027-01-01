@@ -23,7 +23,7 @@ Each lesson below has a rule, what happened, and a check that would have caught 
 **A search that finds nothing may be broken.** One search index left out the whole family tree when the file grew too large. After that it answered "0 hits" for people who are in the tree. Another tool said that no page was saved for 543 of 894 books. It was asked for `CNT07/4/8`, and the files are named `CNT07-004-0008`.
 *Check:* search the same place for something that you know is there. `archivist held` knows both spellings.
 
-**The search knew one spelling.** We compared 7,134 weddings from our own lists with 293 couples and thought we were done. Then the program learned about 200 more spellings, and the same lists gave 110 more weddings of these couples. Three of them were new to us. `D.o` is short for Diogo. The program had dropped it 364 times, because it took it for the little word *do*.
+**The search knew one spelling.** We compared 7,134 weddings from our own lists with 293 couples and thought we were done. Then the program learned about 200 more spellings, and the same lists gave 110 more weddings in their families. Three of them were new to us. Another search asked for the name of the village, and so it missed the act that leaves the village out. `D.o` is short for Diogo. The program had dropped it 364 times, because it took it for the little word *do*.
 *Check:* before you search, write down how the clerks of those years wrote each name, and list in your note the spellings you tried. The [table of short forms](HANDWRITING_STEP_BY_STEP.md#short-forms) is a start. `archivist acts match` knows more than 400.
 
 **A label is a claim.** A film called "confirmations" held baptisms. A cover said 1741 on a book of 1841.
@@ -50,6 +50,12 @@ The method is in [Reading old handwriting, step by step](HANDWRITING_STEP_BY_STE
 
 **The same page, opened again and again.** Of 649 tasks that named exact pages, 358 named one that an earlier task had already named, mostly for another person. Then five books were listed entry by entry, by readers who didn't know the tree. The list has 3,664 entries. Comparing it with the tree changed 334 records and brought 37 new direct ancestors.
 *Check:* when you open a page, write one line for every entry on it, with all the names. Keep one list for each book.
+
+**The source was in our own lists.** 458 dates in our tree named no source. The acts stood in lists that we had made for other questions, so nobody had to open a picture. 77 of the dates turned out to be wrong or too exact, and 60 of these were birthdays that were really the day of the baptism.
+*Check:* `archivist acts match --gedcom TREE` names the dates without a source that stand on the very day of an act. Do this again after each new list.
+
+**Row 120.** A program had compared all our weddings with the couples we were looking for. One row of its table was the wedding of two ancestors, with the names of both pairs of parents. Nobody followed it up. Somebody else found the same act again by another way.
+*Check:* a table of matches is a list of work. Every row gets a result: opened and right, opened and wrong, or waiting for somebody.
 
 **The date does not fit between its neighbors.** A baptism of 1802 was read as 1810, with "94% confidence". The entry above it is dated 16 August 1802 and the one below 29 August 1802.
 *Check:* write four dates on one line: the years of the book, the entry before, yours, the entry after.

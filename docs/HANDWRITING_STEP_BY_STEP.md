@@ -84,6 +84,7 @@ Then `archivist acts check CODE` names the lines that a search would miss. `arch
 - **Nobody found** is no proof. For a test we took the wedding dates of 312 couples out of the tree. Then 19 of them were not found and 8 were taken for another couple, mostly couples with two very common names and no other fact. So search the tree by hand before you add somebody.
 - A burial that names only the dead person is rarely matched.
 - If the tree has a couple twice, the answer says so. Look at that first.
+- **Dates that name no source** and stand on the very day of an act have a list of their own. In our tree there were 60 of them for these books. Open the page, and cite it when it is their act.
 
 ## Words that look alike
 

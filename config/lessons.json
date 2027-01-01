@@ -87,7 +87,7 @@
       "id": "search-every-spelling",
       "title": "Search every spelling of the name",
       "rule": "Before a search, write down how the clerks of those years wrote each name: D.o for Diogo, Jam for João, Enes for Anes, -r.a for -eira. Search them all, and list in your note the ones you tried.",
-      "why": "We compared 7,134 weddings from our lists with 293 couples and thought we were done. With about 200 more spellings the same lists gave 110 more weddings of these couples, three of them new to us. Our program had dropped D.o 364 times, because it took it for the little word do.",
+      "why": "We compared 7,134 weddings from our lists with 293 couples and thought we were done. With about 200 more spellings the same lists gave 110 more weddings in their families, three of them new to us. Our program had dropped D.o 364 times, because it took it for the little word do.",
       "guard": "The note names the spellings. The table of short forms in docs/HANDWRITING_STEP_BY_STEP.md is a start. archivist acts match knows more than 400 of them.",
       "steps": [
         "search"

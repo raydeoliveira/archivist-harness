@@ -480,6 +480,34 @@ class EmptySearchTests(MatchCase):
         self.assertIn('1 empty search about these books could not be tested: write "for NAME" into the row.', self.match(line()))
 
 
+class SourceTests(MatchCase):
+    """A date of the tree without a source that stands on the very day of an act."""
+
+    TITLE = "Dates of the tree that name no source"
+
+    def test_a_date_without_a_source_gets_the_act_of_that_day(self) -> None:
+        act = wedding("Ruy Cotouia", "Ines Ventoinha", "9 JUN 1690")
+        part = self.group(self.match(act), self.TITLE)
+        self.assertIn("@I6@ Rui Cotovia and @I7@ Inês Ventoinha (@F3@), wedding 9 JUN 1690", part)
+        self.assertIn("picture", part)
+        self.assertEqual(self.group(self.match(wedding("Ruy Cotouia", "Ines Ventoinha", "10 JUN 1690")), self.TITLE), "")
+
+    def test_a_source_at_the_date_or_at_the_record_is_enough(self) -> None:
+        act = wedding("Ruy Cotouia", "Ines Ventoinha", "9 JUN 1690")
+        for line in ("2 SOUR @S1@", "1 SOUR @S1@"):
+            couple = family("F3", "I6", "I7", wedding="9 JUN 1690") + f"\n{line}"
+            self.assertEqual(self.group(self.match(act, tree=(*TREE[:-1], couple, "0 @S1@ SOUR\n1 TITL Weddings")), self.TITLE), "", line)
+
+    def test_a_birthday_on_the_day_of_the_baptism(self) -> None:
+        act = line(person="Ivo", father="Bras Melro", mother="Roza Papoila", day="2 FEB 1698")
+        self.assertIn("@I3@ Ivo Melro, birth 2 FEB 1698. The act is a baptism, so the birth may be earlier", self.group(self.match(act), self.TITLE))
+
+    def test_people_who_may_be_living_are_not_named(self) -> None:
+        act = wedding("Rui Cotovia", "Ines Ventoinha", f"9 JUN {THIS_YEAR - 50}")
+        tree = (person("I6", "Rui /Cotovia/", "M"), person("I7", "Inês /Ventoinha/", "F"), family("F3", "I6", "I7", wedding=f"9 JUN {THIS_YEAR - 50}"))
+        self.assertEqual(self.group(self.match(act, tree=tree), self.TITLE), "")
+
+
 class CommandTests(MatchCase):
     def test_nothing_is_changed(self) -> None:
         self.match(line())

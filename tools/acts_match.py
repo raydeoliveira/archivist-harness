@@ -46,6 +46,7 @@ _PLACE_LINE = re.compile(r"\s*\d+\s+PLAC\s+(.+)")
 _HUSBAND = {"person": "father", "partner": "mother"}  # the part that a person of a wedding has in the new family
 _DAYS = {"baptism": ("BIRT", "BAPM", "CHR"), "wedding": ("MARR",), "burial": ("DEAT", "BURI", "CREM"), "confirmation": ("CONF",)}
 _KIND = {tag: kind for kind, tags in _DAYS.items() for tag in tags}
+_DAY_NAMES = {"BIRT": "birth", "DEAT": "death"} | {tag: kind for tag, kind in _KIND.items() if tag not in ("BIRT", "DEAT")}
 
 
 def _years(number: float) -> int:
@@ -767,6 +768,23 @@ class Matcher:
             return "" if person.has("CONF") else "The tree does not have this confirmation."
         return "The list calls this act \"other\". Read what it says."
 
+    def without_source(self, act: ai.Act, hint: Hint) -> list[str]:
+        """Dates of these people on the very day of the act that cite no source, neither at the event nor at the record. The act is probably where they come from."""
+        if hint.level not in (KNOWN, PROBABLE) or not act.date.exact:
+            return []
+        people = [pid for pid in hint.people if pid in self.tree.people]
+        if act.kind == "wedding":
+            couples = {family.id: family for pid in people for family in self.facts.marriages[pid] if len({*family.spouses} & {*people}) > 1}
+            records = [(f"{self.facts.show(*family.spouses)} ({family.id})", family) for family in couples.values()]
+        else:
+            records = [(self.facts.show(pid), self.tree.people[pid]) for pid in people]
+        found = []
+        for who, record in records:
+            that_day = [event for event in record.events if event.tag in _DAYS.get(act.kind, ()) and event.date and event.date.exact and event.date.low == act.date.low]
+            if that_day and not record.cited and not any(event.cited for event in that_day):
+                found += [f"{who}, {_DAY_NAMES[tag]} {act.date.raw}" + (". The act is a baptism, so the birth may be earlier" if tag == "BIRT" and act.word != "birth" else "") for tag in dict.fromkeys(event.tag for event in that_day)]
+        return found
+
     def _parent_news(self, act: ai.Act, role: str, pid: str) -> str:
         """What the act says about the parents of a person when the tree has none, only one, or other ones."""
         named, held, who = _parents_in(act, role), self._parents_of(pid), self.facts.show(pid)
@@ -837,6 +855,7 @@ class Match:
     acts: ai.ActList
     act: ai.Act
     hint: Hint
+    no_source: list[str] = field(default_factory=list)  # dates of the tree on this very day that cite nothing
 
 
 def match(tree: Matcher, lists: Iterable[ai.ActList]) -> list[Match]:
@@ -844,6 +863,8 @@ def match(tree: Matcher, lists: Iterable[ai.ActList]) -> list[Match]:
     lists = [*lists]
     tree.count(lists)
     found = [Match(acts, act, Hint(HIDDEN) if acts.recent(act) else tree.hint(act)) for acts in lists for act in acts.acts]
+    for one in found:
+        one.no_source = tree.without_source(one.act, one.hint)
     return sorted(found, key=lambda one: -one.hint.score)
 
 
