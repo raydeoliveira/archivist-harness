@@ -16,7 +16,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 6. **Impossible dates.** `archivist tree-check your-tree.ged` finds children older than their mothers, brothers with the same birthday, one person on two cards with other parents, and more. Each result is a question, not a verdict. [Checking a tree for mistakes](CHECKING_A_TREE.md) says how often each test was right.
 7. **A person says yes.** Not an AI model. The person looks at the list of source titles, five random people, and the number of people in the file.
 
-`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It names public notes that speak of somebody "who is shown here" when the file shows nobody of that name. It never answers "go". That is on purpose.
+`archivist before publish --file your-tree.ged --to ancestry.com` tests the points a program can test, and names the ones a person has to look at. With `--made-from` and your own tree it also counts lost parents and sources, and names doubts, such as "not proved", that the copy doesn't mention, and dates that your own notes give up. It names public notes that speak of somebody "who is shown here" when the file shows nobody of that name. It asks about facts that stand only in your reports, about facts that a report rejects and the file still has, and about people with a first name of the other sex. It never answers "go". That is on purpose.
 
 ## What each site does with your file
 
@@ -27,7 +27,7 @@ Run these on the exact file you will upload, not on the tree it was made from.
 | **FamilySearch, your own tree** ("User Trees") | Makes a new copy that you can edit. | One household lost its marriage and children, and the home person lost her sources. We repaired both by hand. | Open the home person and five households with sources. |
 | **FamilySearch, "Genealogies"** | Files a fixed copy. You can't edit it. | The number of search results is not the number of people. | There is no private setting. Deleting an old copy is final, and its comparison history goes with it. |
 | **FamilySearch, the shared Family Tree** | Nothing. You don't upload here. | | Everyone in the world edits the same person. Change it only with the record in hand, and never merge two people because their names match. |
-| **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. Many edits in a short time get you locked out for a while. We waited a few seconds between edits. The form that adds a parent has no field for the wedding. Enter the wedding afterwards, on the page of one of the two. |
+| **MyHeritage** | Makes a separate tree beside the ones you have. | Photos, links and living relatives stay in the old tree. | If you already work there, correct people one by one. The site counts your requests. It began to refuse after we had made about 8,400 in ten hours. From then on an hour of rest brought only 70 to 100 more, and midnight changed nothing. So correct what is wrong first, and fill empty fields last. One card takes two or three requests: open it, save it, read it again. The page with the ancestors shows the dates of hundreds of people at once, so check there. The form that adds a parent has no field for the wedding. Enter the wedding afterwards, on the page of one of the two. |
 | **KleioBase** | Adds people. It never replaces or updates them. | An export gives a source's title and number only. | A second upload of the same file gives you everyone twice. Our free plan stopped at 200 people. When you link people by hand, start on the page of the child: see [below](#linking-people-who-are-already-there). Other ways gave us two families, a "stepmother" and a "stepfather". |
 | **Kinroll** | Makes a new tree. | Notes were cut at 500 characters, although the import report said that nothing had been shortened. | The site disappeared from the internet a few weeks later. |
 | **23andMe** | Holds a link to your tree, not the tree. | | When Ancestry gives you a new address, this link is out of date. |
@@ -76,6 +76,19 @@ Rosa Papoila stands for the person from whom you go up, as your own file writes 
 7. **Change one person, save, reload the page and read it again.** Then do the next. At the end count the values that came back right, not the pages that you saved. In one long run every page was saved, but 17 values were not. If you added or joined people, read the site's number of people before and after. It must have changed by exactly that many.
 8. **Look at the people whom your comparison left out.** Somebody whom you added by hand has a number that your list doesn't know, so the comparison passes over them without a word. Take the number of people on the site, subtract the number compared, and look at the rest one by one. When we did that, 18 of some 80 people lacked dates that we had found since we added them, and six couples had no wedding. On another tree 108 people had come in from elsewhere. About 70 of them stood there already.
 9. **Note what you did,** including what you left alone and why.
+
+### Filling in web forms safely
+
+This is for people who click, and for AI helpers that click for them.
+
+- **First look where Delete, Remove and Merge stand,** and keep away from them. Never click on "an empty spot" of a form. One of our helpers wanted to close a list that way. On that spot stood "Delete this individual". A safety check stopped the click.
+- **Look at the page again before every click.** The same form is longer for one person than for another, so the buttons stand somewhere else.
+- **Read the old value in the field.** If it isn't the one on your list, stop. Somebody has changed it, or it is another person.
+- **Close the list of suggestions before you save.** Most fields for places open a list while you type. As long as it is open, the next click can choose something from it, or closes only the list and saves nothing. Click into a text field to close it, such as the description.
+- **Read every field before you save,** also the ones you didn't touch.
+- **Then read the page of the person, not the form.** On Geneanet the page has a view with all facts as plain text. That is the quickest to compare.
+- **An explanation is a fact as well.** Check each sentence that you add. We made one sentence out of two dates, and it said something that neither record says.
+- **When the tree at home changes, change your list too.** Otherwise the next item puts back what you corrected an hour ago.
 
 ### Linking people who are already there
 

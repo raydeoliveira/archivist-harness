@@ -12,7 +12,7 @@ This toolkit helps you research a family tree with an AI model, without letting 
 | an AI model that was told to read this file | this whole page, in order. It is written for you. If you can run programs, read [AGENTS.md](AGENTS.md) next. |
 | looking for mistakes in a tree that you already have | [Checking a tree for mistakes](docs/CHECKING_A_TREE.md) |
 | looking after a tree on Ancestry, MyHeritage, Geneanet or FamilySearch | [Publishing and correcting online trees](docs/PUBLISHING_AND_CORRECTING_TREES.md) |
-| wondering whether a model can be trusted with this | [three small test cases](practice/README.md) with an answer key |
+| wondering whether a model can be trusted with this | [four small test cases](practice/README.md) with an answer key |
 | a developer, or ready to install the tools | [README](README.md) |
 
 ## The ten rules
@@ -50,12 +50,12 @@ Do these in order. Being sure is not a reason to skip one.
 1. **Ask for one act.** An act is one entry in a book: a baptism, a wedding or a burial. One person, one kind of act, one book, a few years, and a detail that a namesake does not have. The first form below holds the question. If you don't know the book, look in [Where to look](docs/REGIONAL_ARCHIVE_PLAYBOOKS.md). If something else is missing, ask for it.
    *Of 60 questions like that, 34 brought a new fact. Of 22 searches for a surname, 3 did.*
 2. **Look for earlier work** with `archivist before search`. `archivist held CODE` finds the pictures of a book that are saved already. Without the programs, search the notes yourself for the parish, the book code and the names, in more than one spelling.
-3. **Reserve the pages, then open them.** If other people or AI models work on the same tree, tell them first which pages you will read. `archivist before search` prints the line that reserves them. Then open the page. If it will not open, or the file is empty or much smaller than its listed size, say so and stop. Never describe a page you have not seen.
+3. **Reserve the pages, then open them.** If other people or AI models work on the same tree, tell them first which pages you will read. `archivist before search` prints the line that reserves them. Then open the page. If it will not open, or the file is empty or much smaller than its listed size, say so and stop. Never describe a page you have not seen. If somebody gave you a typed page without the picture, work with it, and say in the report that you couldn't check the spelling.
 4. **Look at the whole page first, and list every act on it.** `archivist before read` says what is known about the page. Write one line for each act, not only for the one you want. The next person then does not have to open the page again (`archivist acts new CODE` makes the list of a book). Find the year, the columns, and where your entry begins and ends. It may run on to the next page. Then enlarge it. The [15 steps](docs/HANDWRITING_STEP_BY_STEP.md#the-15-steps) say when to stop.
 5. **Fill in the reading form.** One form for each entry. Then compare every name on it with the tree: the husband, the wife and all the parents.
 6. **Compare people, not names.** Use the facts on your form, and give them to `archivist before link`. If name and date are all that connect two people, write "possible" and stop there. Before you give a baptism to a grown man or woman, look for that child in the burials (*menor* means a child). Parents often gave the name again to a later child, so look for one.
 7. **Write a proposal.** Do not edit the tree. A second look decides. If a person told you to make the change, change a copy, keep the original, run `archivist before write`, and show every line that differs.
-8. **Report** what you found, what speaks against it, and what you did not check. The last form below helps. "Done" is not a result. If you reserved the pages, close the task with `archivist task release`.
+8. **Report** what you found, what speaks against it, and what you did not check. The last form below helps. End the report with the table of the facts for the tree, one line for each. "Done" is not a result. If you reserved the pages, close the task with `archivist task release`.
 
 ## Words that mislead
 
@@ -73,7 +73,7 @@ From Portuguese parish books. Small models got these wrong more than once. The h
 | *viuva que ficou de* | widow of | a surname |
 | `Fr.a`, `Fran.ca` | Ferreira, Francisca | each other |
 
-## Six forms to copy
+## Seven forms to copy
 
 **A question**
 
@@ -131,6 +131,25 @@ Against it:       anything that does not fit
 Same name:        others it could be, and why not them
 Also stands in:   notes, other copies, websites
 ```
+
+**The facts for the tree** (at the end of every report)
+
+```text
+| Record | Name | Fact | Date or name | Source | State |
+|---|---|---|---|---|---|
+| @I1@ | Rosa Papoila | baptism | 4 AUG 1647 | CNT14/3, picture 12, second act | enter |
+| @I1@ | Rosa Papoila | father | Bras Papoila | the same act | wait: a second look |
+| @I1@ | Rosa Papoila and Tomé Melro | wedding | 7 FEB 1672 | CNT14/4, picture 9, first act | enter |
+| new | Zita Melro | burial | BET 1740 AND 1749 | CNT14/5, picture 40, first act, last figure torn | enter |
+| new | Zita Melro | mother | Rosa Papoila | the same act | enter |
+```
+
+- **Fact** is birth, baptism, wedding, death, burial, father, mother, husband or wife, or `name` where the tree has a wrong one. For a wedding write the number of one of the two, both names, and the day. If a burial act names only one day, write one line: death for "died on", burial for "was buried on".
+- **Date or name** holds a date such as `4 AUG 1647`, `BEF 5 MAR 1676`, `AFT 1700` or `ABT 1650`, or the name of the relative. If a part of the year is torn, write the limits: `BET 1740 AND 1749`, or with the day `BET 2 MAY 1740 AND 2 MAY 1749`.
+- **State** is `enter` when the record says it plainly and it is clear who is meant. Otherwise write `wait:` and what is missing, for example "the burial of this child names no parents". Or write `rejected:` and the reason. If the tree has only a card called "Unknown" where the record names a parent, a husband or a wife, that is `enter` too.
+- **Record** is the number in the tree. For somebody who isn't there, write `new`, and the number later. A new person needs a line for a relative, too: father, mother, husband or wife. Otherwise nobody knows where that person belongs. A child who died before the baptism in the tree is another child of the same name, so `new`.
+
+Keep your reports in `stage_a`, the folder for findings in the vault, and name each one after the book and the pages. Then `archivist not-entered --gedcom TREE` says which of these facts the tree doesn't have yet, which don't fit the life of the person there, and where two reports disagree. It can't do that with sentences.
 
 **When you stop** (also when you stop in the middle)
 

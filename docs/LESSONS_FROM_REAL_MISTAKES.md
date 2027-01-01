@@ -148,6 +148,15 @@ In 755 cases where a look-alike was ruled out, the reason was another husband or
 **The note was right, and the date stayed.** A search had shown that the register has no baptism on the day we gave for a direct ancestor. That went into the title of a source. Our charts and public copies went on showing the day.
 *Check:* change the date in the same step, or put it on hold. `archivist tree-check your-tree.ged --only given-up-date` lists the ones somebody forgot.
 
+**Proven, reported, and never entered.** In nine days our helpers proved 21 dates of direct ancestors. All of them stood in reports, and none in the tree. When we looked further, eight more facts and 40 relatives waited in the same way. A program can't find them in sentences: it gave 970 hits and had 11 of 20 known cases among them.
+*Check:* end every report with a table of its facts, one line for each. `archivist not-entered --gedcom your-tree.ged` compares the tables with the tree.
+
+**The parents stood in an old report.** For 276 of our direct ancestors the tree has no parents. For 81 of them an earlier report names at least one. For 16 of these the evidence is strong and nothing speaks against it. Others have a reason to wait. Nobody knew the number until one helper read all reports for this question.
+*Check:* before you look for new records, search the reports for the person, under every number the person ever had, and for the parent whom you suspect. Keep one list of all proposed parents, with the act and with what speaks against them.
+
+**A man called Maria.** 22 people in our tree had the wrong sex, and in six couples husband and wife stood in each other's place. All 22 had come in with an online tree. Our own check had named 19 of them, and nobody had gone through that part of its list.
+*Check:* `archivist tree-check your-tree.ged --only name-and-sex`. Go through a list to its end, then run the check again.
+
 **A burial went to the uncle.** The entry names the wife of the dead man, and she was married to the nephew.
 *Check:* match a burial by husband or wife and village, not by name.
 
@@ -179,6 +188,9 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **A baptism as a birthday.** Of 44 birthdays that were still wrong on that website, 29 were the day of the baptism. Our own tree had both dates in the right place.
 *Check:* look for birthdays that are the day of the baptism, and move them. `archivist readback` marks them.
 
+**The click on an empty spot.** A helper wanted to close a list of places and clicked beside the form. On that spot stood "Delete this individual". A safety check stopped the click, so nothing happened.
+*Check:* before the first click, look where Delete, Remove and Merge stand. More is in [Filling in web forms safely](PUBLISHING_AND_CORRECTING_TREES.md#filling-in-web-forms-safely).
+
 **Nobody else had done it.** We told the owner of a tree that somebody had added 108 people to it. The website's page of recent changes named the accounts: 98 came from a relative's own account, ten from an AI helper of ours.
 *Check:* look up who did it and when before you say so.
 
@@ -208,6 +220,15 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 **Our own tests passed, and 18 faults were left.** We wrote a program that compares two trees, with 21 tests, and tried it on real exports. Then an agent that hadn't written it built small invented trees to break it. In one, father, grandfather and great-grandfather had the same name, and the program skipped a generation. In another it showed the birth date of somebody who may be living. We had tested only what we had thought of.
 *Check:* let somebody who didn't write a check try to break it, with small invented cases, before you rely on it.
 
+**The next program passed 770 tests and had 49 faults.** It looks for facts that stand in a report and not in the tree. A line marked "not entered yet" was taken for a rejection, and it disappeared from the answer. In another report a `|` was missing at the end of a line. That line was gone, with every line below it, and the program said that there was nothing to do. It also printed the birthday of somebody who may be living.
+*Check:* count. A program or a helper that goes through a list says how many lines there were and what became of each. If the numbers don't add up, something was lost.
+
+**A father called "unknown".** Those 49 faults were repaired, and each one had a test. Still the program said "in the tree" when a report named a father and the tree had only a card called *incógnito* for him. We found that with a simple trick. We wrote out every date and every parent of our own tree, 42,678 lines, and compared them with the same tree. Then nothing may be missing. After that we made each line wrong on purpose, with another day or another father. Then nothing may be there. Six more faults came out.
+*Check:* give a program that compares things one list that fits completely, and one in which every line is wrong.
+
+**The form was clear to the people who wrote it.** Small models filled in our new table for an invented page. They told the people of one name apart. But one of them wrote the husband into the column for the date, and the program hid most names, because a line without a date can be about somebody living. Another one left out the parents of a new child, so nobody could have said where it belongs. And most of them took a burial for certain that doesn't name the mother. We improved the form and the program after each round.
+*Check:* let a small model try a new form or command on an invented case. Ask it what it had to guess.
+
 **Every new sentence can be wrong.** Ten rounds of review of one large clean-up found 97 errors. About four in five were sentences in notes and reports, not links in the tree.
 *Check:* put each sentence next to its record, and delete the ones you can't point to.
 
@@ -221,16 +242,16 @@ More about each website is in [Publishing and correcting online trees](PUBLISHIN
 
 The cheap steps come first. In our logs a baptism (of the person, a brother, a sister or a child) settled about one question in five, and a wedding one in six.
 
-1. **What is there already.** Your own pictures, notes and list of empty searches, in every folder. One missing wedding of 1664 lay in our own files. `archivist held CODE PAGE` looks in all your picture folders and says where it looked. Then look for a volunteer's index of the parish.
+1. **What is there already.** Your own pictures, notes and list of empty searches, in every folder. One missing wedding of 1664 lay in our own files. `archivist held CODE PAGE` looks in all your picture folders and says where it looked. Search your own reports for the parent whom you suspect, not only for the ancestor. Then look for a volunteer's index of the parish.
 2. **The page you are citing.** Open it again at full size, with the entries around it and the next page.
-3. **The person's own weddings, all of them,** and the later weddings of the widow or widower. They often name both sets of parents, the hamlet and an earlier spouse. The third wedding of one widower named the parents of his first wife. Try the bride's parish first. `archivist before search` lists such acts when you give it `--gedcom TREE` and the ID of the person.
+3. **The person's own weddings, all of them,** and the later weddings of the widow or widower. They often name both sets of parents, the hamlet and an earlier spouse. The third wedding of one widower named the parents of his first wife. In our tree 35 of 48 widowers married again within two years of their wife's death, 21 of them within one. Look in the parish they came from, too. The second act can name the parents whom the first one left out. Try the bride's parish first. `archivist before search` lists such acts when you give it `--gedcom TREE` and the ID of the person.
 4. **The baptisms of all the children.** In the parishes we worked in almost all of them name the four grandparents from about 1770 on, and some parishes began around 1730.
 5. **The baptism of everyone with that name.** Then the burials of children.
-6. **The burials,** also of the husband or wife.
-7. **The whole small book, page by page.** Sort the families by parents and hamlet, not by surname. Write one line for every act (`archivist acts new CODE`). Then `archivist acts match --gedcom TREE` compares them all with the tree ([how often it was right](HANDWRITING_STEP_BY_STEP.md#the-list-of-a-book)).
+6. **The burials,** also of the husband or wife. Look in the other books, too: we found a leaf of burials in a book of baptisms, and two baptisms in a book of weddings.
+7. **The whole small book, page by page.** Sort the families by parents and hamlet, not by surname. Write one line for every act (`archivist acts new CODE`). Then `archivist acts match --gedcom TREE` compares them all with the tree ([how often it was right](HANDWRITING_STEP_BY_STEP.md#the-list-of-a-book)). Compare the list by hand with the parents who are only proposed and not in the tree yet. Priests wrote one hamlet in several ways, such as Balças and Balsas, so treat ç, s and z as one letter.
 8. **The next parish.** The hamlet may have belonged to it.
-9. **Nicknames and trades,** as a way to the next record.
-10. **Words of kinship beside other people.** Priests often say who a godparent, a witness or a dead person was: "António, single, son of José of the mill". Search the lists of acts for them. One such line, about a witness at somebody else's wedding, was the first act to name the father of an ancestor. Expect many false hits: 152 of 298 people had at least one, and only a few were useful.
+9. **Nicknames and trades,** as a way to the next record. "De" with a first name often points to a parent: Manuel *de Simão* may be the son of a Simão. We had read it as *de Cima*, from the upper village.
+10. **Words of kinship beside other people.** Priests often say who a godparent, a witness or a dead person was: "António, single, son of José of the mill". Search the lists of acts for them. Read lists of witnesses, and of people who were questioned, for every name and not only for yours. One such line, about a witness at somebody else's wedding, was the first act to name the father of an ancestor. Expect many false hits: 152 of 298 people had at least one, and only a few were useful.
 11. **The godparents, as a test.** List the godparents of all the children, and find out which family each one came from. If several of them, independent of each other, belong to one family, look at that family first. Test the rival family in the same way. A landowner or an officer who was godfather in many hamlets doesn't count. We tried it on six people without known parents. For three it pointed clearly to one family, for two weakly, for one to none. It is never a proof on its own.
 12. **The candidates you put aside.** When a new book or index has been listed, test them again. That cost us no new picture and made two lines likely, each two generations further back.
 13. **Marriage licenses, wills, land and notary books.** Some are older than the church books. When cousins married, the license file can hold their whole family tree, drawn by the priest. Look at the files of the whole village: the couple may descend from your ancestor's brother. For Coimbra these files can be searched by the words in them ([how](REGIONAL_ARCHIVE_PLAYBOOKS.md#marriage-license-files)). Read the document, not the catalog's summary.

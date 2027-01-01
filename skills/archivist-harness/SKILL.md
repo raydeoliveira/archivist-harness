@@ -33,7 +33,7 @@ Use this skill when you look for ancestors, read an old church book, compare two
 4. **Read the page** with the 15 steps in [HANDWRITING_STEP_BY_STEP.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/HANDWRITING_STEP_BY_STEP.md). List every act on it: `archivist acts new CODE` makes the list of a book, and `archivist acts match --gedcom TREE` compares it with the tree. A hint is no proof, and "nobody found" is none either.
 5. **Compare people, not names,** with the table in [LESSONS_FROM_REAL_MISTAKES.md](https://github.com/raydeoliveira/archivist-harness/blob/main/docs/LESSONS_FROM_REAL_MISTAKES.md).
 6. **Write a proposal.** Do not change the tree unless you were asked to.
-7. **Report** what you found, what speaks against it, and what you did not check. Leave no heading empty. If you reserved pages, close the task: `archivist task release`.
+7. **Report** what you found, what speaks against it, and what you did not check. Leave no heading empty. End with the table that `archivist not-entered --table` prints: one line for each date, parent, husband or wife. If you reserved pages, close the task: `archivist task release`.
 
 ## Forms
 

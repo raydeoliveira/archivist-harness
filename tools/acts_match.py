@@ -83,7 +83,7 @@ def _of_a_woman(name: str) -> bool:
     return name.rstrip("s").endswith("a")
 
 
-def _same_first(a: str, b: str) -> bool:
+def same_first(a: str, b: str) -> bool:
     """One first name in two spellings. Francisco and Francisca are two people, and so are Domingos and Domingas."""
     return a == b or _of_a_woman(a) == _of_a_woman(b) and gm.alike(a, b)
 
@@ -258,7 +258,7 @@ class Matcher:
     def __init__(self, raw: bytes) -> None:
         self.tree = gm.parse_tree(raw)
         self.facts = tr.Facts(self.tree, gm.day_of(date.today()))
-        self.first, self.second, self.surname = _Words(_same_first), _Words(_same_first), _Words(_same_surname)
+        self.first, self.second, self.surname = _Words(same_first), _Words(same_first), _Words(_same_surname)
         self.surnames: dict[str, set[str]] = {}
         self._surnames_by_name: dict[str, list[tuple[str, ...]]] = {}
         self.unnamed: set[str] = set()

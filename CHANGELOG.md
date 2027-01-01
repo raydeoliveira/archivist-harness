@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.8
+
+- New: `archivist not-entered --gedcom TREE` names the facts that stand in your reports and not in your tree. In nine days our helpers had proved 21 dates of direct ancestors, and nobody had entered one of them. Later that day eight more facts and 40 relatives turned up in the same way. No program can find such facts in sentences, so every report now ends with a small table: one line for each date, parent, husband or wife. `archivist not-entered --table` prints the empty table.
+- The command also says what differs, what waits and why, what a report rejects although the tree still has it, and what two reports disagree about. It warns when a fact doesn't fit the life of the person in the tree, such as a death before the baptism. That can be an older child of the same name. `archivist before search` shows what your reports already say about a person. `archivist before publish` asks about the facts that still wait.
+- An AI agent that hadn't written the command tried to break it and found 49 faults, although 770 tests had passed. In the worst ones, lines vanished from the answer without a word. Then we compared every date and parent of a real tree with the same tree, and after that with a copy in which every line was wrong. Six more faults came out. All 55 are repaired, and each one has a test.
+- Then small models filled in the table for an invented page. They told the people of one name apart. But one of them wrote the husband into the column for the date, and the answer hid the names of people of 1719 as "possibly living". Another one left out the parents of a new child. A third one wanted to give a name to a card called "Unknown". So the form now shows a wedding, a torn year and a relative. The command says how to correct a line, compares names too, asks where a new person belongs, and says which lines are in the tree already.
+- A fourth [practice case](practice/README.md), about a page with three women of one name. It ends with the new table, so it shows whether a model can use the command. A small model (Claude Haiku 5.5) answered it four times and got 9 to 9½ of 10 points.
+- The guide to public trees says how MyHeritage counts requests. After about 8,400 in ten hours an hour of rest brought only 70 to 100 more. So correct what is wrong first, and fill what is empty last.
+- `archivist tree-check --only name-and-sex` now finds a man called Maria, and not only husbands and wives who have changed places. 22 people in our tree had the wrong sex, all from one online tree. `before publish` asks about them too.
+- The guide to public trees has a new part on filling in web forms. A helper of ours wanted to close a list and clicked on an empty spot. There stood "Delete this individual". A safety check stopped the click.
+- Three new rules: end every report with the table of its facts, find out where Delete stands before you click, and say what became of every line. There are 77 rules now.
+- "When you are stuck" says more about second weddings, lists of witnesses, by-names that point to a parent, and acts in the wrong book.
+- AI programs that use the toolkit over MCP have the new command as a tool, `archivist_not_entered`. There are 22 tools now.
+
 ## 0.3.7
 
 - `archivist readback` now shows what to correct first: children with other parents, other husbands, wives and names, dates that can't be right on both sides, the day of a baptism as a birthday, and a limit such as "before 1700" that has lost its "before". What is missing or less exact comes after that. If the other father stands elsewhere in your file, or the same couple stands in one tree twice, it says so.

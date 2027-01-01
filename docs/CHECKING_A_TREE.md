@@ -15,7 +15,7 @@ The list never says which side is wrong. If a child was born after the mother di
 3. **Correct the fact, and only the fact.** Write down what stood there before, and why you changed it.
 4. **Look for the old date once more.** The same person often stands in the tree twice, and each copy keeps the old date. When you save a new version of a tree, `archivist before write` asks you about such copies.
 5. **If the fact is right, write that down.** Each finding ends with a key in square brackets. Write the key and your reason into a file, `{"ignore": [{"key": "unconnected:f773721bae", "reason": "No parents named, wedding of 1824"}]}`, and run the check with `--ignore FILE`. Never hide a finding just to make the number smaller.
-6. **Run the check again** and compare. A correction can bring a new finding with it.
+6. **Go through the list to its end, then run the check again.** Ours had named 19 of 22 people with the wrong sex, and nobody had gone through that part of it. We found them by hand, while we compared a website with our tree. A second run also shows what a correction brought with it.
 
 ## Compare the cards of one name
 
@@ -27,7 +27,7 @@ In two weeks of corrections, nothing in our tree went wrong more often than peop
 | `one-day-two-lives` | One name and one day of death, but the births are years apart. | 14 of 14 |
 | `copies-differ` | One person on two cards, and a date differs only in the day, the month or the year. Somebody corrected one card and forgot the other. | 20 of 20 |
 | `one-wedding-two-partners` | One wedding day stands at two couples. | 23 of 25 |
-| `name-and-sex` | Husband and wife changed places. | 20 of 21 |
+| `name-and-sex` | A first name of the other sex: one wrong click, or husband and wife changed places. | 16 of 18, two still open |
 | `number-and-name` | A note calls a record by a name that isn't its name. | 11 of 11 |
 | `birth-from-baptism` | The day of the baptism was entered as the day of birth. | 8 of 10 |
 | `title-date` | The event and the title of its source differ in one part of the date. | 7 of 11 |
@@ -43,6 +43,20 @@ Often somebody had already found the mistake and written it down, and only the d
 - `given-up-date`: the text says "not on 4 May 1700" or "no baptism on 4 May 1700", and the card still shows that day. 4 of 6 hits were real, and one of them was a direct ancestor. In the other two the date was right, and the note spoke of somebody else.
 - `note-parents`: the text names other parents than the tree. 111 of 158 were corrected later.
 - `note-spouse`: the text names another husband or wife. 13 of 35 were corrected later.
+
+## What stands only in a report
+
+A tree can be free of conflicts and still lack what you know. On the last day of December we compared our reports of nine days with the tree. 21 proven dates of direct ancestors were not in it, and later the same day eight more facts and 40 relatives turned up in the same way. Each report was right. Nobody had carried the facts over.
+
+We tried to find such facts with a program. 7,526 reports of ours are plain text. A search for a record number and a date in one line gave 970 hits, and among them were only 11 of 20 facts that we knew to be missing. So let every report end with a [small table](../START_HERE.md#seven-forms-to-copy) that a program can read:
+
+```bash
+archivist not-entered report.md --gedcom your-tree.ged
+```
+
+It names what is missing, what differs, what waits and why, what a report rejects although the tree still has it, and what two reports disagree about. Parents, husbands and wives count as facts too. First come the facts that don't fit the life in the tree, such as a death before the baptism. That can be an older child of the same name. For a new person it asks for a parent, a husband or a wife, because a name and a date alone don't say where somebody belongs. If the reports stand in `stage_a`, the folder for findings in your vault, you can leave out their names.
+
+Two other checks use the same tables. `archivist before search` shows the lines about the person whom you want to look for: the answer may be there already. `archivist before publish` asks about the facts that still wait before a new edition goes out. A public copy has record numbers of its own, so name your own tree with `--made-from`.
 
 ## Strange, and still true
 

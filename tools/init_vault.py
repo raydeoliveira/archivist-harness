@@ -13,6 +13,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import acts_index as ai  # noqa: E402
 import harness_io as hio  # noqa: E402
+import not_entered as ne  # noqa: E402
 import vault_index as vi  # noqa: E402
 import vault_lookup as vl  # noqa: E402
 
@@ -78,6 +79,19 @@ DEMO_ACTS = {
         ("41", "right", "1", "2 MAR 1824", "wedding", "Rui Cotovia", "Luisa Ventoinha", "Bras Cotovia", "Ines Melro", "Tome Ventoinha", "Zita Lagarto", "Mill Town", "yes", "ana", ""),
     ),
 }
+
+
+DEMO_REPORT = f"""# Stage A Sample Findings: Sokolov & Chen Demo
+
+Status: open
+
+- Mill Town factory ledger lead for Ivan Sokolov (1860).
+- Harbor County village index lead for Wei Chen (1895).
+
+{ne.TABLE}| @F1@ | Manuel Silva and Maria Costa | wedding | 24 FEB 1824 | Sample Parish, marriages, picture 41 left, act 1 | enter |
+| @I2@ | Maria Costa | death | 3 APR 1860 | Sample Parish, burials, picture 12 right, act 2 | enter |
+| @I4@ | Ivan Sokolov | baptism | 9 MAY 1860 | Mill Town, baptisms, picture 7 | wait: the page must be read a second time |
+"""
 
 
 def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, object]:
@@ -202,7 +216,7 @@ def initialize_vault(target_dir: Path, *, demo: bool = False) -> dict[str, objec
     if demo and not (target_dir / "stage_a" / "README_Sample_Dossier.md").exists():
         hio.write_text_atomic(
             target_dir / "stage_a" / "README_Sample_Dossier.md",
-            "# Stage A Sample Findings: Sokolov & Chen Demo\n\nStatus: open\n\n- Mill Town factory ledger lead for Ivan Sokolov (1860).\n- Harbor County village index lead for Wei Chen (1895).\n",
+            DEMO_REPORT,
         )
 
     idx_info = vi.build_index(target_dir)
