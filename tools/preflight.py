@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
+from itertools import combinations
 import json
 import os
 from pathlib import Path
@@ -573,8 +574,8 @@ def _weigh(gate: Gate, kinds: dict[str, list[str]], relation: str) -> None:
 
 
 _LINK_TESTS = (
-    "event-order", "died-as-child", "parent-age", "born-after-parent-death", "same-date-relatives", "marriage-age", "births-too-close",
-    "births-too-far-apart", "undated-between", "exchanged-deaths", "remarried-too-early", tr.COMPARE,
+    "event-order", "lifespan", "died-as-child", "parent-age", "born-after-parent-death", "same-date-relatives", "marriage-age", "births-too-close",
+    "births-too-far-apart", "undated-between", "exchanged-deaths", "remarried-too-early", "kin-couple", "own-ancestor", tr.COMPARE,
 )
 
 
@@ -605,20 +606,110 @@ def _link_in_tree(gate: Gate, people: list[str], relation: str, kinds: set[str])
     if relation == "same-as":
         if tr.close_kin(facts, first, second) or tr.outlived(facts, first, second) or not tr.may_be_one(facts, first, second):
             gate.stop(f"{facts.show(first, second)} cannot be one person: sex, dates, by-names or family links contradict it. If a date is wrong, correct it first.")
-        return
-    before = {tc.finding_key(f) for f in tc.run_tests(facts, _LINK_TESTS)}
-    linked = gm.parse_tree(raw)
-    couple = [second] if relation == "child-of" else ids
-    wives = [p for p in couple if linked.people[p].sex == "F"]
-    linked.families[tr.NEW_FAMILY] = gm.Family(tr.NEW_FAMILY, children=[first] if relation == "child-of" else [], wives=wives, husbands=[p for p in couple if p not in wives])
-    after = tr.Facts(linked, today)
-    after.living = {**after.living, **facts.living}  # a wrong link can make somebody look old. That must not show the dates of a living person
-    new = [tr.for_a_report(facts, finding) for finding in tc.run_tests(after, _LINK_TESTS) if tc.finding_key(finding) not in before]
+            return
+        _two_sets_of_parents(gate, facts, first, second)
+    before = tc.run_tests(facts, _LINK_TESTS, every_comparison=False)
+    stopped = _with_this_link(gate, facts, before, gm.parse_tree(raw), first, second, relation)
+    if relation == "child-of" and not stopped:
+        _in_each_marriage(gate, facts, before, gm.parse_tree(raw), first, second)
+
+
+def _new_findings(facts: tr.Facts, before: list[tr.Finding], linked: gm.Tree, first: str, joined: str = "") -> list[tr.Finding]:
+    """What the tests find in the second tree, and did not find in the first. `joined`: the record that became one with the first person."""
+    after = tr.Facts(linked, facts.today)
+    # Who may be living stays as it was. A wrong link can make somebody look old, and that must not show the dates of a living person.
+    # It can also make somebody long dead look living, and then nothing would be compared.
+    after.living = {first if pid == joined else pid: why for pid, why in facts.living.items()}
+    after.unnamed = facts.unnamed
+
+    def key(finding: tr.Finding) -> str:
+        return tc.finding_key(replace(finding, people=[first if pid == joined else pid for pid in finding.people]))
+
+    known = {key(finding) for finding in before}
+    new = [finding for finding in tc.run_tests(after, _LINK_TESTS, every_comparison=False) if key(finding) not in known]
+    if joined and (first in facts.living) != (joined in facts.living):
+        # The dates of the dead one can be read. "The same date as this person" would be the date of a living relative.
+        relatives = after.living.keys() - {first}
+        new = [replace(finding, test=tr.COMPARE) if first in finding.compared and relatives & {*finding.compared} else finding for finding in new]
+    return new
+
+
+def _with_this_link(gate: Gate, facts: tr.Facts, before: list[tr.Finding], linked: gm.Tree, first: str, second: str, relation: str) -> bool:
+    """Make the link on trial, in a second copy of the tree. What do the tests find there that they did not find before? True: it cannot be right."""
+    one, says = relation == "same-as", "As one person" if relation == "same-as" else "With this link"
+    if one:
+        gm.join_people(linked, first, second)
+    else:
+        couple = [second] if relation == "child-of" else [first, second]
+        wives = [pid for pid in couple if linked.people[pid].sex == "F"]
+        linked.families[tr.NEW_FAMILY] = gm.Family(
+            tr.NEW_FAMILY, children=[first] if relation == "child-of" else [], wives=wives, husbands=[pid for pid in couple if pid not in wives])
+    new = _new_findings(facts, before, linked, first, second if one else "")
+    twice: dict[str, None] = {}
+    stopped = False
     for finding in new:
-        if tr.NEW_FAMILY in finding.families and finding.test != tr.COMPARE:
-            (gate.stop if finding.level == "error" else gate.ask)(f"With this link: {finding.message}")
+        if finding.test == "kin-couple":
+            touched = finding.level == "error"  # a common ancestor further up is no mistake
+        else:
+            touched = finding.test != tr.COMPARE and (one or tr.NEW_FAMILY in finding.families)
+        if touched and one and (pair := _relative_entered_twice(facts, finding, first)):
+            twice[facts.show(*pair, alike=pair)] = None
+        elif touched:
+            (gate.stop if finding.level == "error" else gate.ask)(f"{says}: {finding.message}")
+            stopped |= finding.level == "error"
     if any(finding.test == tr.COMPARE for finding in new):
-        gate.ask("With this link, a date of somebody who may be living is equal or too close to another one in the family. Compare the records of this family in your tree.")
+        gate.ask(f"{says}, a date of somebody who may be living is equal or too close to another one in the family. Compare the records of this family in your tree.")
+    if twice:
+        gate.many(gate.note, [f"Then {pair} stand in one family. Are these two records of one person as well? If so, join them too. If not, {facts.show(first, second)} are two people." for pair in twice])
+    return stopped
+
+
+def _in_each_marriage(gate: Gate, facts: tr.Facts, before: list[tr.Finding], linked: gm.Tree, child: str, parent: str) -> None:
+    """A child belongs to one marriage, with both parents. Which of those in the tree can it be?"""
+    marriages = [family for family in facts.marriages[parent] if len(family.spouses) > 1 or family.children]
+    against: dict[str, str] = {}
+    for family in marriages:
+        children = linked.families[family.id].children
+        children.append(child)
+        errors = [finding for finding in _new_findings(facts, before, linked, child) if finding.level == "error" and family.id in finding.families]
+        children.pop()
+        if errors:
+            against[family.id] = errors[0].message
+    each = "; ".join(f"{fid}: {message.rstrip('.')}" for fid, message in against.items())
+    if against and len(against) < len(marriages):
+        gate.note(f"This child cannot belong to {'this marriage' if len(against) == 1 else 'these marriages'} of {facts.show(parent)}: {each}.")
+    elif against:
+        gate.ask(f"This child does not fit {'the only marriage' if len(against) == 1 else 'any marriage'} that {facts.show(parent)} has in this tree: {each}. Was there another marriage, or is this the wrong parent?")
+
+
+def _relative_entered_twice(facts: tr.Facts, finding: tr.Finding, first: str) -> tuple[str, str] | None:
+    """Of two records of one person, each often has its own record of the wife and of the children. Two births or two weddings then contradict nothing."""
+    if finding.test not in ("births-too-close", "exchanged-deaths", "remarried-too-early", "same-date-relatives"):
+        return None
+    people = [pid for pid in dict.fromkeys(finding.people) if pid != first and pid in facts.tree.people]
+    for a, b in combinations(people, 2):
+        children = bool(facts.homes[a] and facts.homes[b]) and finding.test in ("births-too-close", "same-date-relatives")
+        alike = gm.same_first_name(facts.tree.people[a].key, facts.tree.people[b].key) if children else tr.one_name(facts, a, b)
+        if alike and not {home.id for home in (*facts.homes[a], *facts.marriages[a])} & {home.id for home in (*facts.homes[b], *facts.marriages[b])}:
+            return a, b
+    return None
+
+
+def _two_sets_of_parents(gate: Gate, facts: tr.Facts, first: str, second: str) -> None:
+    """Nobody has two fathers. Two cards of one person, each with other parents, also mean one wrong link."""
+    for role in ("father", "mother"):
+        mine, others = tr.parent_ids(facts, first, role), tr.parent_ids(facts, second, role)
+        if not mine or not others or {*mine} & {*others}:
+            continue
+        shown = facts.show(*mine, *others, alike=[*mine, *others])
+        if tr.other_first_name(facts, mine, others):
+            gate.stop(f"In this tree they have not the same {role}: {facts.show(*mine, *others)}. Either these are two people, or one of the two links is wrong. Read the acts, and correct a wrong link before you join the records.")
+        elif all(not {a, b} & facts.living.keys() and tr.two_lives(facts, a, b) for a in mine for b in others):
+            gate.ask(f"Their {role}s have one name, but by the dates in this tree they are two people: {shown}. Then these are two people too, or a date or a link is wrong. Settle that first.")
+        elif any(tr.one_name(facts, a, b) for a in mine for b in others):
+            gate.note(f"Their {role}s are two records as well: {shown}. If those are one person, join them too. If they are not, these are two people.")
+        else:
+            gate.ask(f"Is this one {role} with two surnames? {shown}. If not, these are two people.")
 
 
 def _kin_already(facts: tr.Facts, first: str, second: str, relation: str) -> str:
@@ -698,7 +789,7 @@ def _namesakes(gate: Gate, facts: tr.Facts, ids: list[str]) -> None:
         key = facts.tree.people[pid].key
         others = [
             o.id for o in facts.tree.people.values()
-            if key.usable and o.id not in ids and o.key.full == key.full and tr.may_be_one(facts, pid, o.id, years=30)
+            if key.usable and o.id not in ids and o.key.full == key.full and tr.may_be_meant(facts, pid, o.id)
         ]
         shown, living = _with_this_name(facts, pid, others)
         gate.many(gate.stop, [f"Same name as {facts.show(pid)}, not mentioned in --namesakes: {_card(facts, o)}." for o in shown if not told(o)])

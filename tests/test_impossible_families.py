@@ -110,11 +110,14 @@ class Village:
                 self.facts[who][number] = Written(self.dice, fact.tag, min(add(fact.day, by), date(1999, 1, 1)))
         return self
 
-    def told(self) -> dict[str, list[str]]:
+    def facts_of_the_tree(self) -> tr.Facts:
         records = [person(who, f"N{who} /Melro{who}/", sex, *(f"{fact.tag} {fact.text}" for fact in self.facts[who])) for who, sex in self.sex.items()]
         records += [family(f"F{number}", man, woman, *children, wedding=wedding.text if wedding else "") for number, (man, woman, children, wedding) in enumerate(self.homes)]
+        return tr.Facts(gm.parse_tree(gedcom(*records)), gm.day_of(TODAY))
+
+    def told(self) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}
-        for finding in tc.run_tests(tr.Facts(gm.parse_tree(gedcom(*records)), gm.day_of(TODAY)), sorted(SPEAK)):
+        for finding in tc.run_tests(self.facts_of_the_tree(), sorted(SPEAK)):
             if finding.level in ("error", "review"):
                 found.setdefault(finding.test, []).append(finding.message)
         return found

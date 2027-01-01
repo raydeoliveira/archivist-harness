@@ -241,6 +241,24 @@ class HiddenDateTests(unittest.TestCase):
                     self.assertEqual([text for text in same - there if without_numbers(text) in numbers], [], (seed, people, relation))
         self.assertGreater(tried, TREES / 2)
 
+    def answers(self, relation: str, *trees: tuple[str, ...]) -> list[set[str]]:
+        """About @I1@ and @I2@. The trees differ only in a hidden date."""
+        return [answer_to_a_link({str(n): record for n, record in enumerate(tree)}, ("@I1@", "@I2@"), relation) for tree in trees]
+
+    def test_one_hidden_date_more_or_less_changes_no_answer(self) -> None:
+        """Found with many more trees than these tests make: each of them happens once in some hundred families."""
+        namesakes = [(person("I1", "Tomé /Papoila/", "M", "BIRT 1900", "DEAT 1970"), person("I2", "Rosa /Melro/", "F", "BIRT 1905", "DEAT 1980"), person("I3", "Tomé /Papoila/", "M", f"BIRT {year}")) for year in (1925, 1985)]
+        # Somebody with a later sign of life than the death may be living.
+        ages = [(person("I1", "Tomé /Papoila/", "M", "BIRT 1 MAY 1930", f"DEAT 3 MAY {year}", "RESI 1960"), person("I2", "Rosa /Melro/", "F", "BIRT 1932")) for year in (1942, 1943)]
+        # A dead and a possibly living record as one person. The death of the first one can be read. That of the wife is hidden, because her child was born later.
+        wife = family("F1", "I2", "I3", "I4"), person("I4", "Gil /Papoila/", "M", "BIRT 2024")
+        deaths = [(person("I1", "Tomé /Papoila/", "M", "BIRT 1985", "DEAT 7 APR 2018"), person("I2", "Tomé /Papoila/", "M"), person("I3", "Rosa /Melro/", "F", f"DEAT {day} APR 2018"), *wife) for day in (7, 9)]
+        for relation, trees in (("spouse-of", namesakes), ("spouse-of", ages), ("same-as", deaths)):
+            with self.subTest(relation=relation, first=trees[0][0]):
+                one, other = self.answers(relation, *trees)
+                self.assertEqual([text for text in one ^ other if dead_in(facts_of({str(n): record for n, record in enumerate(trees[0])}), text)], [])
+                self.assertEqual({without_numbers(text) for text in one - other} & {without_numbers(text) for text in other - one}, set())
+
     def test_no_report_names_somebody_who_may_be_living(self) -> None:
         for seed, facts, reports in self.trees:
             names = {pid: one.name for pid, one in facts.tree.people.items()}

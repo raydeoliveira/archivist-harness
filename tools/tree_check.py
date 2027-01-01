@@ -61,10 +61,13 @@ def _chosen_tests(only: Iterable[str]) -> list[str]:
     return names or list(tr.TESTS)
 
 
-def run_tests(facts: tr.Facts, names: Iterable[str]) -> list[tr.Finding]:
-    """Run the chosen tests. Two test names can share one function, and every comparison can end as `compare-with-living`."""
+def run_tests(facts: tr.Facts, names: Iterable[str], *, every_comparison: bool = True) -> list[tr.Finding]:
+    """Run the chosen tests. Two test names can share one function, and every comparison can end as `compare-with-living`.
+
+    Without `every_comparison`, that one holds only what the other chosen tests compared. This is twenty times as fast.
+    """
     wanted = set(names)
-    functions = dict.fromkeys(test.run for name, test in tr.TESTS.items() if name in wanted or tr.COMPARE in wanted)
+    functions = dict.fromkeys(test.run for name, test in tr.TESTS.items() if name in wanted or every_comparison and tr.COMPARE in wanted)
     found = [tr.for_a_report(facts, finding) for run in functions for finding in run(facts)]
     compared = {tuple(finding.people): finding for finding in found if finding.test == tr.COMPARE}  # one line for each pair: two would say how much is equal
     chosen = [finding for finding in found if finding.test in wanted and finding.test != tr.COMPARE]

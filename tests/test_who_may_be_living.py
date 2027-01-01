@@ -210,6 +210,11 @@ class ExampleTests(unittest.TestCase):
     def lia(self, *facts: str, others: tuple = ()) -> dict[str, str]:
         return living(person("A", "Lia /Melro/", "F", *facts), *others)
 
+    def test_the_reason_says_whether_there_is_a_date(self) -> None:
+        self.assertEqual(self.lia(), {"@A@": "no death and no date at all, for this person or any relative"})
+        for dated in ("RESI AFT 1850", "BIRT AFT 1715"):
+            self.assertEqual(self.lia(dated), {"@A@": "no death, and no date shows a birth more than 110 years ago"}, dated)
+
     def test_every_dated_line_of_late_shows_somebody_alive(self) -> None:
         """An old mother by a wrong link. The first rule knew only some kinds of facts, so a divorce of 1985 did not count."""
         for fact in ("RESI 1990", "CENS 1950", "EVEN 1995", "FACT 1995", "PROP 1995", "ADOP 1995", "_MILT 1995", "_EMPLOY 1995", "RESI TO 1995", "RESI FROM 1890 TO 1995", "DEAT AFT 1990"):

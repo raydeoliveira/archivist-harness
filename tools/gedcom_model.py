@@ -137,6 +137,17 @@ def years_earlier(day: int, years: int) -> int:
     return day_number(year, *((3, 1) if (found.month, found.day) == (2, 29) and _month_length(year, 2, False) == 28 else (found.month, found.day)))
 
 
+def years_between(first: int, last: int) -> float:
+    """Years by the calendar. On the 14th birthday it is 14, however the leap years fall."""
+    if first > last:
+        return -years_between(last, first)
+    if last - first > 10 ** 6:  # one side is open
+        return (last - first) / YEAR
+    full = year_of(last) - year_of(first)
+    full -= years_earlier(first, -full) > last
+    return full + (last - years_earlier(first, -full)) / 367
+
+
 def _month_length(year: int, month: int, julian: bool) -> int:
     if month == 2:
         leap = year % 4 == 0 and (julian or year % 100 != 0 or year % 400 == 0)
@@ -781,6 +792,22 @@ class Tree:
                     sex = self.people[pid].sex
                     out.append((pid, {"M": "father", "F": "mother"}.get(sex, role)))
         return out
+
+
+def join_people(tree: Tree, kept: str, other: str) -> None:
+    """Make one record of two, to try out what it brings. The most exact dates stand first, because many tests read only the first one."""
+    mine, theirs = tree.people[kept], tree.people.pop(other)
+    mine.sex, mine.cited, mine.associated = mine.sex or theirs.sex, (*mine.cited, *theirs.cited), mine.associated or theirs.associated
+    for name in ("names", "events", "famc", "fams", "texts", "sources", "other_dates", "fields", "other_names"):
+        getattr(mine, name).extend(getattr(theirs, name))
+    mine.events.sort(key=lambda event: 2 - event.date.closed - bool(event.date.ymd) if event.date else 3)
+    for family in tree.families.values():
+        by_birth = {kept, other} & {*family.children} - family.special_children
+        for people in (family.husbands, family.wives, family.children):
+            people[:] = dict.fromkeys(kept if pid == other else pid for pid in people)
+        if {kept, other} & family.special_children:
+            family.special_children -= {kept, other}
+            family.special_children |= set() if by_birth else {kept}
 
 
 def circles(parents: dict[str, list[str]]) -> list[list[str]]:

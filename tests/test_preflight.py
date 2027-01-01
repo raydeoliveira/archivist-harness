@@ -635,6 +635,86 @@ class LinkTests(GateCase):
         self.says(self.link("STOP", *proof, person=["@C@", "@L@"], relation="same-as", gedcom=tree), "cannot be one person")
         self.link("GO", self.ACT, self.PARENTS, person=["@C@", "@H@"], gedcom=tree, namesakes=who)
 
+    def joined(self, expected: str, *records: str) -> dict:
+        """Two records, @A@ and @B@, as one person."""
+        proof = "parents=named in the wedding of 1750, f. 9", "spouse=named in the burial of 1780, f. 3"
+        return self.link(expected, *proof, person=["@A@", "@B@"], relation="same-as", gedcom=self.tree(*records), namesakes="Nobody else of this name in the books of 1690 to 1760")
+
+    def test_two_records_are_joined_on_trial(self) -> None:
+        """One record has the birth, the other one a wedding or children. Each of them is right, and together they are impossible."""
+        def man(xref: str, *facts: str) -> str:
+            return person(xref, "Tomé /Papoila/", "M", *facts)
+
+        def child(name: str, *facts: str) -> str:
+            return person("C", f"{name} /Papoila/", "F", *facts)
+
+        wife, his = person("W", "Zita /Melro/", "F"), family("F", "B", "W", "C")
+        self.says(self.joined("STOP", man("A", "BIRT 31 OCT 1722"), man("B"), wife, family("F", "B", "W", wedding="12 MAY 1723")), "As one person: @A@ Tomé Papoila (born 31 OCT 1722) was at most 0 at the wedding (12 MAY 1723)")
+        self.says(self.joined("STOP", man("A", "BIRT 1700"), man("B"), wife, child("Rosa", "BIRT 1690"), his), "As one person: Age of the father @A@ Tomé Papoila (born 1700) does not fit", "not yet born")
+        self.says(self.joined("STOP", man("A", "DEAT 1720"), man("B"), wife, child("Rosa", "BIRT 1730"), his), "As one person: The father @A@ Tomé Papoila (died 1720) was dead at the birth")
+        parents = person("H", "Rui /Papoila/", "M"), person("M", "Inês /Cotovia/", "F")
+        self.says(self.joined("STOP", man("A"), man("B"), *parents, child("Rosa"), family("F1", "H", "M", "A", "C"), family("F2", "B", "C")), "As one person: ", "have the same parents")
+        line = [person("C", "Rui /Papoila/", "M"), person("D", "Gil /Papoila/", "M"), person("E", "Ivo /Papoila/", "M")]
+        line += [family("F1", "A", "", "C"), family("F2", "C", "", "D"), family("F3", "D", "", "E"), family("F4", "E", "", "B")]
+        self.says(self.joined("STOP", man("A"), man("B"), *line), "As one person: ", "own ancestor")
+        self.joined("GO", man("A", "BIRT 31 OCT 1700"), man("B"), wife, child("Rosa", "BIRT 1730"), his)
+
+    def test_the_wife_and_the_child_can_stand_twice_as_well(self) -> None:
+        records = [record for n, day in (("A", "BIRT 3 MAY 1730"), ("B", "BAPM 12 MAY 1730")) for record in (
+            person(n, "Tomé /Papoila/", "M", *["BIRT 1700"] * (n == "A")), person(f"W{n}", "Zita /Melro/", "F", "DEAT 1760"), person(f"C{n}", "Rosa /Papoila/", "F", day), family(f"F{n}", n, f"W{n}", f"C{n}"))]
+        self.says(self.joined("GO", *records), "Then @WA@ Zita Melro and @WB@ Zita Melro stand in one family. Are these two records of one person as well?", "If not, @A@ Tomé Papoila and @B@ Tomé Papoila are two people.")
+        other = [record.replace("Zita", "Inês") if "@WB@ INDI" in record else record for record in records]
+        self.says(self.joined("ASK", *other), "As one person: @A@ Tomé Papoila was with @WB@ Inês Melro by the first child")
+
+    def test_two_records_with_other_parents(self) -> None:
+        def parents(first: str, second: str, *years: str) -> dict:
+            facts = [[f"BIRT {year}"] for year in years] or [["+1 DEAT Y"]] * 2
+            return self.tree_with_fathers(person("X", first, "M", *facts[0]), person("Y", second, "M", *facts[1]))
+
+        self.says(self.joined("STOP", *parents("Rui /Papoila/", "Gil /Papoila/")), "they have not the same father: @X@ Rui Papoila and @Y@ Gil Papoila", "correct a wrong link before you join")
+        self.says(self.joined("GO", *parents("Rui /Papoila/", "Rui /Papoila/")), "Their fathers are two records as well: @X@ Rui Papoila and @Y@ Rui Papoila", "join them too")
+        self.says(self.joined("ASK", *parents("Rui /Papoila/", "Rui /Papoila/", "1650", "1680")), "by the dates in this tree they are two people")
+        self.says(self.joined("STOP", *parents("Rui /Papoila/", "Rui /Papoila/", "1650", "1720")), "As one person: These dates do not fit together")
+        self.says(self.joined("ASK", *parents("Rui /Papoila/", "Rui /Lagarto/")), "Is this one father with two surnames? @X@ Rui Papoila and @Y@ Rui Lagarto")
+        living = self.joined("GO", *parents("Rui /Gaio/", "Rui /Gaio/", "1950", "1650"))
+        self.says(living, "Their fathers are two records as well: @X@")
+        self.hides(living, "Rui", "Gaio", "1950")
+
+    @staticmethod
+    def tree_with_fathers(*fathers: str) -> tuple[str, ...]:
+        return (*fathers, person("A", "Tomé /Papoila/", "M", "+1 DEAT Y"), person("B", "Tomé /Papoila/", "M", "+1 DEAT Y"), family("F1", "X", "", "A"), family("F2", "Y", "", "B"))
+
+    def test_a_child_is_tried_in_each_marriage_of_the_parent(self) -> None:
+        def link(expected: str, *second: str) -> dict:
+            tree = self.tree(
+                person("C", "Rosa /Papoila/", "F", "BIRT 3 MAY 1740"), person("H", "Tomé /Papoila/", "M", "BIRT 1700"), person("W", "Zita /Melro/", "F", "DEAT 1735"), person("V", "Inês /Cotovia/", "F"),
+                family("F1", "H", "W", wedding="4 MAY 1725"), *second)
+            return self.link(expected, self.ACT, self.PARENTS, person=["@C@", "@H@"], gedcom=tree)
+
+        why = "@F1@: The mother @W@ Zita Melro (died 1735) was dead at the birth of the only child: @C@ Rosa Papoila (born 3 MAY 1740)"
+        self.says(link("ASK"), f"This child does not fit the only marriage that @H@ Tomé Papoila has in this tree: {why}. Was there another marriage, or is this the wrong parent?")
+        self.says(link("GO", family("F2", "H", "V", wedding="8 JAN 1737")), f"This child cannot belong to this marriage of @H@ Tomé Papoila: {why}.")
+
+    def test_a_child_who_died_as_a_father(self) -> None:
+        """Without a birth date, the death of somebody with children still says something."""
+        def link(expected: str, died: str) -> dict:
+            tree = self.tree(
+                person("C", "Gil /Papoila/", "M", f"DEAT {died}"), person("H", "Tomé /Papoila/", "M", "BIRT 4 MAY 1697"), person("D", "Zita /Papoila/", "F"), family("F1", "C", "", "D"))
+            return self.link(expected, self.ACT, self.HAMLET, person=["@C@", "@H@"], gedcom=tree)
+
+        self.says(link("STOP", "13 NOV 1719"), "With this link: These dates do not fit together", "(died 13 NOV 1719 as a father)")
+        link("GO", "13 NOV 1749")
+
+    def test_a_father_with_signs_of_life_long_after_the_child(self) -> None:
+        """With the link the child of 1690 would count as possibly living. Then nothing was compared."""
+        def link(expected: str, *last: str) -> dict:
+            tree = self.tree(person("C", "Rui /Papoila/", "M", "BIRT 11 MAR 1690"), person("H", "Tomé /Papoila/", "M", *last))
+            return self.link(expected, self.ACT, self.HAMLET, person=["@C@", "@H@"], gedcom=tree)
+
+        self.says(link("STOP", "DEAT AFT 1850"), "With this link: These dates do not fit together")
+        self.hides(link("ASK", "+1 RESI", "+2 DATE AFT 1850"), "1850")
+        link("GO", "DEAT AFT 1750")
+
     def test_a_parent_who_married_twice_needs_the_name_of_the_other_parent(self) -> None:
         tree = self.tree(
             person("C", "Rosa /Papoila/", "F", "BIRT 3 MAY 1730"), person("H", "Tomé /Papoila/", "M", "BIRT 1700"),
